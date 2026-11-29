@@ -21,6 +21,9 @@ export function transform(html){
           if(pendingV148?.pendingSelectionV148){
             if(m2LayoutRenderFrame!=null){cancelAnimationFrame(m2LayoutRenderFrame);m2LayoutRenderFrame=null;}
             m2LayoutState.drag=null;m2DimensionDrag=null;
+            const selectionState=m2LayoutState;
+            m2QueueSelectionDetails(()=>{
+            if(selectionState!==m2LayoutState||m2LayoutState.selected!==pendingV148.id||m2LayoutState.drag)return;
             const rack=m2SelectedRack(),layer=$("m2LayoutContent");
             if(rack&&layer){
               layer.querySelectorAll('.m2-wall-guide[data-wall-rack],.m2-distance-guide[data-rack-gap]').forEach(n=>n.remove());
@@ -28,7 +31,8 @@ export function transform(html){
               const overlay=m2PerfEnsureDragOverlay(layer,rack.id);
               overlay.innerHTML=m2WallDistanceGuides(rack,{left:true,right:true,top:true,bottom:true,gap:true})+m2RackDistanceGuide(rack)+m2ColumnDistanceGuide(rack);
             }
-            m2PerfRefreshStaticSelectionUi(pendingV148.id);return;
+            m2PerfRefreshStaticSelectionUi(pendingV148.id);
+            });return;
           }
           if(m2LayoutState.drag)m2FlushLiveRackDrag(svg,event);`);
   // Reuse the exact selection styling, but do not rebuild inputs on pointerdown.
@@ -36,7 +40,7 @@ export function transform(html){
   const middle=html.indexOf('        const activeRack=m2SelectedRack();',start);
   if(start<0||middle<0)throw Error('v148 selection styling missing');
   const paint=html.slice(start,middle).replace('function m2PerfRefreshStaticSelectionUi(rackId){','function m2PaintSelectionV148(rackId){');
-  html=html.slice(0,start)+'      /* static-selection-v148 */\n'+paint+'      }\n      function m2PerfRefreshStaticSelectionUi(rackId){\n        m2PaintSelectionV148(rackId);\n'+html.slice(middle);
+  html=html.slice(0,start)+"      /* static-selection-v148 */\n      let m2SelectionDetailsTicket=0;\n      function m2QueueSelectionDetails(task){\n        const ticket=++m2SelectionDetailsTicket;\n        requestAnimationFrame(()=>{\n          if(ticket!==m2SelectionDetailsTicket)return;\n          const run=()=>{if(ticket===m2SelectionDetailsTicket)task();};\n          if(typeof requestIdleCallback===\"function\")requestIdleCallback(run,{timeout:180});\n          else setTimeout(run,0);\n        });\n      }\n"+paint+'      }\n      function m2PerfRefreshStaticSelectionUi(rackId){\n        m2PaintSelectionV148(rackId);\n'+html.slice(middle);
   replace('if(layer){const paint=(group,selected)=>{const rect=', 'if(layer){const changedV148=new Set();const paint=(group,selected)=>{const rect=');
   replace('if(!rect)return;rect.classList.toggle("selected",selected);', 'if(!rect||rect.classList.contains("selected")===selected)return;changedV148.add(group);rect.classList.toggle("selected",selected);');
   replace('forEach((rect)=>paint(rect.closest("[data-rack]"),false));paint(', 'forEach((rect)=>{const group=rect.closest("[data-rack]");if(Number(group?.dataset.rack)!==Number(rackId))paint(group,false)});paint(');

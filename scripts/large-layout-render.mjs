@@ -624,8 +624,7 @@ export function retainLayoutEdits(html) {
   replace("a=racks.find(function(r){return Number(r.id)===ids[0];}),b=racks.find(function(r){return Number(r.id)===ids[1];}),pair=pairCandidate(a,b);",
     "a=m2IndexedRackById(ids[0]),b=m2IndexedRackById(ids[1]),pair=pairCandidate(a,b);");
   replace('function m2RenderSelectionOnly(){\n        const previous=',
-    `let m2SelectionDetailsFrame=0;
-      function m2RenderSelectionOnly(){
+    `function m2RenderSelectionOnly(){
         const layer=$("m2LayoutContent"),id=m2LayoutState.selected;
         if(layer?.isConnected&&(!id||m2PerfRackDomTable.get(Number(id))?.node?.isConnected)&&!m2LayoutState.drag&&!Object.keys(m2PinnedDimensionsByRack||{}).length){
           m2PaintSelectionV148(id);
@@ -633,9 +632,9 @@ export function retainLayoutEdits(html) {
           if(m2SelectedSymbolId!=null)selected.add(String(m2SelectedSymbolId));
           layer.querySelectorAll('.m2-layout-symbol.selected').forEach(node=>node.classList.toggle('selected',selected.has(node.dataset.layoutSymbol)));
           for(const symbol of selected)m2PerfSymbolDomTable.get(symbol)?.node?.classList.add('selected');
-          cancelAnimationFrame(m2SelectionDetailsFrame);
-          m2SelectionDetailsFrame=requestAnimationFrame(()=>setTimeout(()=>{
-            if(id!==m2LayoutState.selected||m2LayoutState.drag||layer!==$("m2LayoutContent"))return;
+          const selectionState=m2LayoutState;
+          m2QueueSelectionDetails(()=>{
+            if(selectionState!==m2LayoutState||id!==m2LayoutState.selected||m2LayoutState.drag||layer!==$("m2LayoutContent"))return;
             const rack=m2SelectedRack();
             layer.querySelectorAll('.m2-wall-guide[data-wall-rack],.m2-distance-guide[data-rack-gap]').forEach(node=>node.remove());
             layer.querySelectorAll('[data-dimension-key^="column-gap:"]').forEach(node=>node.closest('.m2-distance-guide')?.remove());
@@ -645,7 +644,7 @@ export function retainLayoutEdits(html) {
               window.rafexDimensionLayoutV499?.(overlay);
             }
             m2PerfRefreshStaticSelectionUi(id);
-          },0));
+          });
           return;
         }
         const previous=`);

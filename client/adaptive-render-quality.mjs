@@ -8,9 +8,8 @@ export function adaptiveRenderQuality({renderer,render=()=>{},idleRatio=1.5,moti
  let motionRatio=Math.min(idle,1),error=motionPixelError,lastGpuSample=0,trianglePressure=1;
  const triangleTarget=()=>mode==="lite"?8000000:mode==="standard"?15000000:null;
  const pixelError=()=>{
-  if(!moving)return idleError();
-  const base=mode==="lite"?Math.max(3,error):error;
-  return triangleTarget()?Math.max(base,Math.min(mode==="lite"?8:6,base*trianglePressure)):base;
+  const base=moving?(mode==="lite"?Math.max(3,error):error):idleError();
+  return triangleTarget()?base*trianglePressure:base;
  };
  const publish=()=>Object.assign(renderer.domElement.dataset,{renderPixelRatio:String(ratio),renderQuality:moving?'moving':'settled',motionPixelError:String(pixelError()),triangleTarget:String(triangleTarget()||'')});
  const setRatio=value=>{if(ratio!==value||renderer.getPixelRatio?.()!==value){ratio=value;renderer.setPixelRatio(value);}publish();};
@@ -45,9 +44,11 @@ export function adaptiveRenderQuality({renderer,render=()=>{},idleRatio=1.5,moti
   observeTriangles(count){
    const target=triangleTarget();
    if(!active||disposed||!target||!Number.isFinite(count))return;
-   // Apply on the next scheduled camera frame. Avoid retrying the same draw.
-   if(moving&&count>target)trianglePressure=Math.min(4,trianglePressure*1.5);
-   else if(!moving&&count<target/4)trianglePressure=Math.max(1,trianglePressure/1.5);
+   if(count<=target||trianglePressure>=64)return;
+   // Only one draw per frame. An idle camera still converges without new input.
+   trianglePressure=Math.min(64,trianglePressure*Math.max(2,Math.sqrt(count/target)));
+   publish();
+   render();
   },
   pixelError,
   stats(){const sorted=[...samples].sort((a,b)=>a-b),p=q=>sorted.length?sorted[Math.min(sorted.length-1,Math.floor((sorted.length-1)*q))]:null;return {moving,pixelRatio:ratio,motionPixelRatio:motionRatio,pixelError:pixelError(),triangleTarget:triangleTarget(),frameSamples:sorted.length,frameP50Ms:p(.5),frameP95Ms:p(.95)};},

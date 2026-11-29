@@ -147,7 +147,7 @@ export async function createFacingBatch(scene,geometry,material,matrices,budget,
     // look artificially close when their length runs across the screen.
     const {min,max}=worldBounds[i];
     const depth=-(m[2]*(m[2]>0?max.x:min.x)+m[6]*(m[6]>0?max.y:min.y)+m[10]*(m[10]>0?max.z:min.z)+m[14]);
-    if(depth<=0)continue;
+    if(depth<=0||(options.protectedLod&&depth<4))continue;
     const maxError=error*depth/focalLength;
     for(let level=lods.length-1;level>=0;level--)if(lods[level].error*scales[level][i]<=maxError){coarse[i]=level+1;break;}
    }
