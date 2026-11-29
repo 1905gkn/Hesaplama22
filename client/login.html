@@ -2,47 +2,196 @@
 <html lang="tr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#173b2b">
-  <title>RAFEX</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#173c2d">
+  <title>Rafex Configurator</title>
   <style>
-    *{box-sizing:border-box}
-    body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:20px;background:#f0f4f1;color:#18382a;font:16px system-ui,sans-serif}
-    main{width:min(100%,420px);padding:28px;background:#fff;border:1px solid #d6e2da;border-radius:16px}
-    img{display:block;width:116px;height:auto;margin-bottom:22px}
-    h1{font-size:24px;margin:16px 0}
-    form,label{display:grid;gap:8px}
-    form{gap:14px}
-    input,select,button{min-height:44px;padding:9px 12px;border:1px solid #aec2b4;border-radius:8px;font:inherit}
-    input,select{color:inherit;background:#fff;width:100%}
-    button{background:#194a35;color:#fff;font-weight:650;cursor:pointer}
+      :root {
+        --g: #214f3b;
+        --g2: #173c2d;
+        --y: #f2c500;
+        --bg: #f2f4f1;
+        --line: #dfe5e0;
+        --ink: #17201b;
+        --muted: #68736c;
+        --red: #b43a3a;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          14px Arial,
+          sans-serif;
+      }
+      button,
+      input {
+        font: inherit;
+      }
+      button {
+        border: 0;
+        border-radius: 9px;
+        padding: 11px 15px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .hidden {
+        display: none !important;
+      }
+      .auth {
+        min-height: 100vh;
+        display: grid;
+        grid-template-columns: 1.1fr 0.9fr;
+      }
+      .auth-brand {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        padding: 8vw;
+        background: var(--g);
+        color: #fff;
+      }
+      .auth-brand .brand-logo-auth {
+        display: block;
+        width: min(440px, 86%);
+        height: auto;
+        padding: 18px;
+        background: #fff;
+        border-radius: 18px;
+        box-shadow: 0 20px 54px #07150e35;
+      }
+      .auth-brand .portal-name {
+        margin: 26px 0 18px;
+        color: #d8e2dc;
+        font-size: clamp(34px, 4.5vw, 62px);
+        line-height: 1;
+        letter-spacing: -0.045em;
+        font-weight: 400;
+      }
+      .auth-brand p {
+        color: #c4d0c8;
+        max-width: 520px;
+        line-height: 1.7;
+      }
+      .auth-side {
+        display: grid;
+        place-items: center;
+        padding: 30px;
+      }
+      .auth-card {
+        width: min(410px, 100%);
+        background: #fff;
+        padding: 34px;
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        box-shadow: 0 20px 60px #17201b16;
+      }
+      .auth-card h2 {
+        margin: 0 0 8px;
+        font-size: 25px;
+      }
+      .auth-card > p {
+        color: var(--muted);
+        line-height: 1.6;
+        margin: 0 0 24px;
+      }
+      .field {
+        display: block;
+        margin-top: 14px;
+        color: #536058;
+        font-size: 11px;
+        font-weight: 700;
+      }
+      .field input {
+        width: 100%;
+        margin-top: 6px;
+        padding: 12px;
+        border: 1px solid #d8dfda;
+        border-radius: 9px;
+        outline: 0;
+      }
+      .language-field {
+        display: grid;
+        gap: 6px;
+        margin: 0 0 18px;
+        color: #536058;
+        font-size: 11px;
+        font-weight: 800;
+      }
+      .language-field select {
+        width: 100%;
+        padding: 10px 11px;
+        border: 1px solid #d8dfda;
+        border-radius: 9px;
+        background: #fff;
+        color: var(--ink);
+        font: inherit;
+      }
+      .primary {
+        width: 100%;
+        margin-top: 20px;
+        background: var(--g);
+        color: #fff;
+      }
+      .msg {
+        min-height: 18px;
+        margin-top: 13px;
+        color: var(--red);
+        font-size: 11px;
+      }
     button:disabled{opacity:.65;cursor:wait}
     [hidden]{display:none!important}
-    #message{min-height:1.5em;margin:0;color:#8a2535}
+    @media(max-width:1000px){
+      .auth{grid-template-columns:1fr}
+      .auth-brand{display:none}
+    }
+    @media(max-width:720px){
+      .auth{display:block;min-height:100dvh;background:linear-gradient(160deg,var(--g2),var(--g))}
+      .auth-side{min-height:100dvh;padding:calc(24px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom))}
+      .auth-card{padding:28px 22px;border:0;border-radius:24px;box-shadow:0 24px 70px #07150e55}
+      .auth-card::before{content:"";display:block;width:170px;height:78px;margin:0 0 24px;background:#fff url("/rafex-logo.png") center/contain no-repeat}
+      input,select{font-size:16px!important}
+      button{min-height:42px}
+    }
   </style>
 </head>
 <body>
-<main>
-  <img src="/rafex-logo.png" width="116" alt="RAFEX" loading="lazy">
-  <label><span id="language-label">Program dili</span>
-    <select id="language"><option value="tr">Türkçe</option><option value="en">English</option><option value="fr">Français</option></select>
-  </label>
-  <h1 id="title">Giriş Yap</h1>
-  <form id="login" action="/api/login" method="post">
-    <label id="full-name-field" hidden><span id="full-name-label">Ad Soyad</span><input id="full-name" autocomplete="name"></label>
-    <label><span id="username-label">Kullanıcı adı</span><input id="username" autocomplete="username" required></label>
-    <label><span id="password-label">Şifre</span><input id="password" type="password" autocomplete="current-password" minlength="8" required></label>
-    <button id="submit" type="submit">Giriş Yap</button>
-    <p id="message" role="status" aria-live="polite"></p>
-  </form>
-  <noscript>Giriş yapmak için JavaScript’i etkinleştirin.</noscript>
+<main class="auth">
+  <div class="auth-brand">
+    <img class="brand-logo-auth" src="/rafex-logo.png" alt="Rafex Raf Sistemleri">
+    <h1 id="brand-title" class="portal-name">Hesaplama Portalı</h1>
+    <p id="brand-text">Raf sistemleri için merkezi hesaplama, proje kaydı ve kullanıcı yönetim platformu.</p>
+  </div>
+  <div class="auth-side">
+    <form id="login" class="auth-card" action="/api/login" method="post">
+      <label class="language-field"><span id="language-label">Program Dili</span>
+        <select id="language"><option value="tr">Türkçe</option><option value="en">English</option><option value="fr">Français</option></select>
+      </label>
+      <h2 id="title">Giriş Yap</h2>
+      <p id="intro">Size tanımlanan kullanıcı adı ve şifreyle devam edin.</p>
+      <label class="field" id="full-name-field" hidden><span id="full-name-label">Ad Soyad</span><input id="full-name" autocomplete="name"></label>
+      <label class="field"><span id="username-label">Kullanıcı adı</span><input id="username" autocomplete="username" required></label>
+      <label class="field"><span id="password-label">Şifre</span><input id="password" type="password" autocomplete="current-password" minlength="8" required></label>
+      <button id="submit" class="primary" type="submit">Giriş Yap</button>
+      <div id="message" class="msg" role="status" aria-live="polite"></div>
+      <noscript>Giriş yapmak için JavaScript’i etkinleştirin.</noscript>
+    </form>
+  </div>
 </main>
 <script>
 (() => {
   const translations = {
-    tr: ['Program dili', 'Giriş Yap', 'İlk Kurulum', 'Süper Kullanıcı Oluştur', 'Ad Soyad', 'Kullanıcı adı', 'Şifre', 'Kullanıcı oluşturuldu. Şimdi giriş yapın.', 'Kullanıcı adı veya şifre hatalı.', 'Bağlantı kurulamadı. Tekrar deneyin.'],
+    tr: ['Program Dili', 'Giriş Yap', 'İlk Kurulum', 'Süper Kullanıcı Oluştur', 'Ad Soyad', 'Kullanıcı adı', 'Şifre', 'Kullanıcı oluşturuldu. Şimdi giriş yapın.', 'Kullanıcı adı veya şifre hatalı.', 'Bağlantı kurulamadı. Tekrar deneyin.'],
     en: ['Language', 'Sign in', 'Initial setup', 'Create administrator', 'Full name', 'Username', 'Password', 'Account created. You can now sign in.', 'Incorrect username or password.', 'Unable to connect. Try again.'],
     fr: ['Langue', 'Se connecter', 'Configuration initiale', 'Créer un administrateur', 'Nom complet', 'Identifiant', 'Mot de passe', 'Compte créé. Vous pouvez vous connecter.', 'Identifiant ou mot de passe incorrect.', 'Connexion impossible. Réessayez.']
+  };
+  const descriptions = {
+    tr: ['Hesaplama Portalı', 'Raf sistemleri için merkezi hesaplama, proje kaydı ve kullanıcı yönetim platformu.', 'Size tanımlanan kullanıcı adı ve şifreyle devam edin.', 'İlk süper kullanıcı hesabını oluşturun. Bu ekran yalnızca bir kez görünür.'],
+    en: ['Calculation Portal', 'Platform for rack calculations, project records and user management.', 'Continue with your assigned username and password.', 'Create the first administrator account. This screen appears only once.'],
+    fr: ['Portail de calcul', 'Plateforme de calcul des rayonnages, de suivi des projets et de gestion des utilisateurs.', 'Utilisez votre identifiant et votre mot de passe.', 'Créez le premier compte administrateur. Cet écran ne s’affiche qu’une fois.']
   };
   const el = id => document.getElementById(id);
   const language = el('language');
@@ -59,6 +208,10 @@
     const [lang, signIn, setupTitle, create, fullName, username, pass] = translations[language.value];
     document.documentElement.lang = language.value;
     el('language-label').textContent = lang;
+    const [brand, description, intro, setupIntro] = descriptions[language.value];
+    el('brand-title').textContent = brand;
+    el('brand-text').textContent = description;
+    el('intro').textContent = needsSetup ? setupIntro : intro;
     el('title').textContent = needsSetup ? setupTitle : signIn;
     button.textContent = needsSetup ? create : signIn;
     el('full-name-label').textContent = fullName;
