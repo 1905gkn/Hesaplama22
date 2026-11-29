@@ -566,6 +566,30 @@ export function retainLayoutEdits(html) {
   replace('nearest=rackGapSearchV148(rack,a,table.racks,','nearest=rackGapSearchV148(rack,a,m2LayoutState.drag?table.racks:m2IndexedGapCandidates(a,table.racks),');
   replace('return rackGapSearchV148(owner,m2CombinedGapBoundsV346(owner),table.racks,',
     'const bounds=m2CombinedGapBoundsV346(owner);return rackGapSearchV148(owner,bounds,m2LayoutState.drag?table.racks:m2IndexedGapCandidates(bounds,table.racks),');
+  replace('      function m2IndexedGapCandidates(bounds,racks){', `      function m2IndexedRackById(id){
+        const racks=m2LayoutState.racks,records=m2EditingIndex.records;
+        if(m2EditingIndex.racks===racks&&records.size===racks.length){
+          const candidate=records.get(Number(id))??records.get(id);
+          return candidate?.rack;
+        }
+        return racks.find(rack=>String(rack.id)===String(id));
+      }
+      function m2PinnedLayoutRacks(){
+        const racks=m2LayoutState.racks,records=m2EditingIndex.records;
+        if(m2EditingIndex.racks!==racks||records.size!==racks.length)
+          return racks.filter(rack=>Object.hasOwn(m2PinnedDimensionsByRack||{},String(rack.id)));
+        return Object.keys(m2PinnedDimensionsByRack||{}).map(id=>records.get(Number(id))??records.get(id))
+          .filter(Boolean).sort((a,b)=>a.order-b.order).map(entry=>entry.rack);
+      }
+      function m2IndexedGapCandidates(bounds,racks){`);
+  replace('overlay.innerHTML=m2LayoutState.racks.map(rack=>{const p=m2PinnedForRack(rack.id);',
+    'overlay.innerHTML=m2PinnedLayoutRacks().map(rack=>{const p=m2PinnedForRack(rack.id);');
+  replace('m2LayoutState.racks.forEach((rack)=>{if(selectedRack||rack.id===selectedRack?.id)return;const pinned=m2PinnedForRack(rack.id);',
+    'if(!selectedRack)m2PinnedLayoutRacks().forEach((rack)=>{const pinned=m2PinnedForRack(rack.id);');
+  replace('var active=activeId==null?null:racks.find(function(rack){return Number(rack.id)===Number(activeId);});',
+    'var active=activeId==null?null:m2IndexedRackById(activeId);');
+  replace("a=racks.find(function(r){return Number(r.id)===ids[0];}),b=racks.find(function(r){return Number(r.id)===ids[1];}),pair=pairCandidate(a,b);",
+    "a=m2IndexedRackById(ids[0]),b=m2IndexedRackById(ids[1]),pair=pairCandidate(a,b);");
   replace('function m2RenderSelectionOnly(){\n        const previous=',
     `let m2SelectionDetailsFrame=0;
       function m2RenderSelectionOnly(){

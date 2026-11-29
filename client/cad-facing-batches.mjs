@@ -86,6 +86,13 @@ export async function createFacingBatch(scene,geometry,material,matrices,budget,
  if(options.screenLod&&!material.map&&!material.vertexColors&&(repeatedHeavy||triangles>=50000))for(const tolerance of [.02,.08]){const previous=lods.at(-1);if(previous&&previous.geometry.index.count<3000)break;const next=await prepareScreenLod(previous?.geometry||geometry,budget,{tolerance,allowProtected:!!options.protectedLod});if(next){const error=next.error+(previous?.error||0);lods.push({...next,error});}}
  const inverse=matrices.map(m=>m.determinant()>0?m.clone().invert():null),cameraPoints=inverse.map(()=>new THREE.Vector3()),meshes=[];
  if(!geometry.boundingBox)geometry.computeBoundingBox();
+ if(options.protectedLod&&options.screenLod&&!material.map&&!material.vertexColors){
+  const size=geometry.boundingBox.getSize(new THREE.Vector3()),center=geometry.boundingBox.getCenter(new THREE.Vector3());
+  const errorAxes=['x','y','z'].sort((a,b)=>size[a]-size[b]).slice(0,2);
+  const proxy=new THREE.BoxGeometry(size.x,size.y,size.z);
+  proxy.translate(center.x,center.y,center.z);
+  lods.push({geometry:proxy,error:Math.hypot(...errorAxes.map(axis=>size[axis])),errorAxes,owned:true});
+ }
  const worldBounds=matrices.map(m=>geometry.boundingBox.clone().applyMatrix4(m)),inView=new Uint8Array(matrices.length),lastPlanes=new Float64Array(24).fill(Infinity);
  for(const part of parts){const mesh=new THREE.InstancedMesh(part.geometry,material,matrices.length);await populateInstances(mesh,matrices,budget);mesh.computeBoundingSphere();mesh.userData.cadFacing=true;scene.add(mesh);meshes.push(mesh);}
  const coarse=new Uint8Array(matrices.length),scales=lods.length?lods.map(lod=>matrices.map(m=>cadLodScale607(m,lod))):[];
@@ -124,14 +131,14 @@ export async function createFacingBatch(scene,geometry,material,matrices,budget,
  return {update(camera,frustum,view){
   for(let parent=scene;parent;parent=parent.parent)if(!parent.visible)return;
   let changed=!last.equals(camera);
-  const height=view?.viewportHeight,fov=view?.camera.fov,aspect=view?.camera.aspect,error=view?.maxPixelError??.35;
+  const height=view?.viewportHeight,fov=view?.camera.fov,aspect=view?.camera.aspect,error=options.protectedLod&&view?.exactProtected?0:view?.maxPixelError??.35;
   if(height!==lastHeight||fov!==lastFov||aspect!==lastAspect||error!==lastError){lastHeight=height;lastFov=fov;lastAspect=aspect;lastError=error;changed=true;}
   if(frustum)for(let i=0;i<6;i++){const p=frustum.planes[i];for(let j=0;j<4;j++){const k=i*4+j,value=j===0?p.normal.x:j===1?p.normal.y:j===2?p.normal.z:p.constant;if(value!==lastPlanes[k])changed=true;lastPlanes[k]=value;}}
   else if(lastPlanes[0]!==Infinity){lastPlanes.fill(Infinity);changed=true;}
   if(!changed)return;last.copy(camera);
   for(let i=0;i<worldBounds.length;i++)inView[i]=!frustum||frustum.intersectsBox(worldBounds[i]);
   coarse.fill(0);
-  if(view&&lods.length){
+  if(view&&error>0&&lods.length){
    const m=view.camera.matrixWorldInverse.elements;
    const focalLength=height/(2*Math.tan(fov*Math.PI/360));
    for(let i=0;i<coarse.length;i++){
@@ -158,5 +165,5 @@ export async function createFacingBatch(scene,geometry,material,matrices,budget,
    for(const i of source)if(inView[i]&&coarse[i]===level+1)visible[count++]=i;
    applyVisibility(mesh,count);
   }
- },stats(){const drawn=[...meshes,...coarseMeshes].flatMap(targets);return {batches:drawn.length,visible:drawn.filter(m=>m.count>0).length,coarseInstances:coarseMeshes.flatMap(targets).reduce((sum,m)=>sum+m.count,0),triangles:drawn.reduce((sum,m)=>sum+Math.min(m.geometry.index.count,m.geometry.drawRange.count)/3*m.count,0),fullTriangles:(geometry.index?.count??geometry.attributes.position.count)/3*matrices.length};}};
+ },dispose(){for(const level of lods)if(level.owned)level.geometry.dispose();},stats(){const drawn=[...meshes,...coarseMeshes].flatMap(targets);return {batches:drawn.length,visible:drawn.filter(m=>m.count>0).length,coarseInstances:coarseMeshes.flatMap(targets).reduce((sum,m)=>sum+m.count,0),triangles:drawn.reduce((sum,m)=>sum+Math.min(m.geometry.index.count,m.geometry.drawRange.count)/3*m.count,0),fullTriangles:(geometry.index?.count??geometry.attributes.position.count)/3*matrices.length};}};
 }
