@@ -99,7 +99,7 @@ export async function createFacingBatch(scene,geometry,material,matrices,budget,
  const worldBounds=matrices.map(m=>geometry.boundingBox.clone().applyMatrix4(m)),inView=new Uint8Array(matrices.length),lastPlanes=new Float64Array(24).fill(Infinity);
  for(const part of parts){const mesh=new THREE.InstancedMesh(part.geometry,material,matrices.length);await populateInstances(mesh,matrices,budget);mesh.computeBoundingSphere();mesh.userData.cadFacing=true;scene.add(mesh);meshes.push(mesh);}
  const coarse=new Uint8Array(matrices.length),scales=lods.length?lods.map(lod=>matrices.map(m=>cadLodScale607(m,lod))):[];
- const coarseMeshes=[];let lastHeight,lastFov,lastAspect,lastError,lastExactProtected;for(const level of lods){const mesh=new THREE.InstancedMesh(level.geometry,level.material||material,matrices.length);await populateInstances(mesh,matrices,budget);mesh.userData.cadFacing=true;mesh.computeBoundingSphere();scene.add(mesh);mesh.count=0;coarseMeshes.push(mesh);}
+ const coarseMeshes=[];let lastHeight,lastFov,lastAspect,lastError,lastExactProtected,lastHd,lastMoving,lastPixelRatio;for(const level of lods){const mesh=new THREE.InstancedMesh(level.geometry,level.material||material,matrices.length);await populateInstances(mesh,matrices,budget);mesh.userData.cadFacing=true;mesh.computeBoundingSphere();scene.add(mesh);mesh.count=0;coarseMeshes.push(mesh);}
  const last=new THREE.Vector3(Infinity,Infinity,Infinity);
  const allIndices=matrices.map((_,i)=>i),previous=new WeakMap();
  const visible=new Uint32Array(matrices.length);
@@ -135,7 +135,7 @@ export async function createFacingBatch(scene,geometry,material,matrices,budget,
   for(let parent=scene;parent;parent=parent.parent)if(!parent.visible)return;
   let changed=!last.equals(camera);
   const height=view?.viewportHeight,fov=view?.camera.fov,aspect=view?.camera.aspect,error=options.protectedLod&&view?.exactProtected?0:view?.maxPixelError??.35;
-  if(height!==lastHeight||fov!==lastFov||aspect!==lastAspect||error!==lastError||view?.exactProtected!==lastExactProtected){lastExactProtected=view?.exactProtected;lastHeight=height;lastFov=fov;lastAspect=aspect;lastError=error;changed=true;}
+  if(height!==lastHeight||fov!==lastFov||aspect!==lastAspect||error!==lastError||view?.exactProtected!==lastExactProtected||view?.hd!==lastHd||view?.moving!==lastMoving||view?.pixelRatio!==lastPixelRatio){lastExactProtected=view?.exactProtected;lastHd=view?.hd;lastMoving=view?.moving;lastPixelRatio=view?.pixelRatio;lastHeight=height;lastFov=fov;lastAspect=aspect;lastError=error;changed=true;}
   if(frustum)for(let i=0;i<6;i++){const p=frustum.planes[i];for(let j=0;j<4;j++){const k=i*4+j,value=j===0?p.normal.x:j===1?p.normal.y:j===2?p.normal.z:p.constant;if(value!==lastPlanes[k])changed=true;lastPlanes[k]=value;}}
   else if(lastPlanes[0]!==Infinity){lastPlanes.fill(Infinity);changed=true;}
   if(!changed)return;last.copy(camera);
@@ -150,9 +150,17 @@ export async function createFacingBatch(scene,geometry,material,matrices,budget,
     // look artificially close when their length runs across the screen.
     const {min,max}=worldBounds[i];
     const depth=-(m[2]*(m[2]>0?max.x:min.x)+m[6]*(m[6]>0?max.y:min.y)+m[10]*(m[10]>0?max.z:min.z)+m[14]);
-    if(depth<=0||(options.protectedLod&&depth<4))continue;
+    if(depth<=0)continue;
+    if(!view.moving){
+     if(options.protectedLod&&depth<4)continue;
+     if(options.shaderLod){
+      const detailDistance=view.hd?4:options.shaderLod.minDepth||0;
+      const holePixels=(options.shaderLod.holeSize||0)*focalLength*(view.pixelRatio||1)/depth;
+      if(depth<detailDistance&&(!view.hd||holePixels>=3))continue;
+     }
+    }
     const maxError=error*depth/focalLength;
-    for(let level=lods.length-1;level>=0;level--)if(!((lods[level].boxProxy||lods[level].shaderProxy)&&view.exactProtected)&&depth>=(lods[level].minDepth||0)&&lods[level].error*scales[level][i]<=maxError){coarse[i]=level+1;break;}
+    for(let level=lods.length-1;level>=0;level--)if(!((lods[level].boxProxy||lods[level].shaderProxy)&&view.exactProtected)&&lods[level].error*scales[level][i]<=maxError){coarse[i]=level+1;break;}
    }
   }
   for(let i=0;i<inverse.length;i++)if(inView[i]&&inverse[i]&&!coarse[i])cameraPoints[i].copy(camera).applyMatrix4(inverse[i]);

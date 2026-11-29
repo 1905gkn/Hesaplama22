@@ -22,14 +22,17 @@ const nearCad=new T.BoxGeometry(.09,5,.08,4,100,4);
 const shaderProfile=new T.BoxGeometry(.09,5,.08).toNonIndexed();
 const cadMaterial=new T.MeshStandardMaterial(),shaderMaterial=new T.MeshStandardMaterial();
 const mixedScene=new T.Scene(),mixedCamera=new T.PerspectiveCamera(45,1,.01,1000);
-const hybrid=await createFacingBatch(mixedScene,nearCad,cadMaterial,[new T.Matrix4()],createPreparationBudget(),{screenLod:true,shaderLod:{geometry:shaderProfile,material:shaderMaterial,minDepth:2}});
-function atDistance(z,exactProtected=false){
+const hybrid=await createFacingBatch(mixedScene,nearCad,cadMaterial,[new T.Matrix4()],createPreparationBudget(),{screenLod:true,shaderLod:{geometry:shaderProfile,material:shaderMaterial,minDepth:2,holeSize:.018}});
+function atDistance(z,exactProtected=false,options={}){
  mixedCamera.position.set(0,0,z);mixedCamera.lookAt(0,0,0);mixedCamera.updateMatrixWorld(true);
- hybrid.update(mixedCamera.position,null,{camera:mixedCamera,viewportHeight:1080,maxPixelError:1.25,exactProtected});
+ hybrid.update(mixedCamera.position,null,{camera:mixedCamera,viewportHeight:1080,maxPixelError:1.25,exactProtected,...options});
  return mixedScene.children.find(mesh=>mesh.material===shaderMaterial).count;
 }
 assert.equal(atDistance(.5),0);
 assert.equal(atDistance(4),1);
 assert.equal(hybrid.stats().triangles,12);
 assert.equal(atDistance(4,true),0);
+assert.equal(atDistance(3,false,{hd:true}),0);
+assert.equal(atDistance(3,false,{hd:true,moving:true}),1);
+assert.equal(atDistance(4.5,false,{hd:true}),1);
 console.log(JSON.stringify({pass:true,report}));

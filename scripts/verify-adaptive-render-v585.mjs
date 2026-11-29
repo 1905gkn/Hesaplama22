@@ -28,7 +28,7 @@ const motionGpu=createRenderGpuTimer({getContext:()=>gl});disjoint=false;started
 for(let i=0;i<10;i++){motionGpu.begin(true);motionGpu.end();}
 assert.equal(started,4,'GPU sampling is more frequent during interaction');
 motionGpu.dispose();
-for(const [mode,target] of [['standard',15000000],['lite',8000000]]){
+for(const [mode,target] of [['standard',15000000],['lite',8000000],['hd',30000000]]){
  let redraws=0;
  const quality=adaptiveRenderQuality({renderer,env,mode,render:()=>redraws++});
  const base=quality.pixelError();

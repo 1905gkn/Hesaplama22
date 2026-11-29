@@ -7,7 +7,7 @@ export function adaptiveRenderQuality({renderer,render=()=>{},idleRatio=1.5,moti
  let ratio=idle,moving=false,active=true,timer=null,last=null,samples=[],slow=0,disposed=false;
  let motionRatio=Math.min(idle,1),error=motionPixelError,lastGpuSample=0,trianglePressure=1;
  let recoveryBlocked=false,recoveryFrom=null;
- const triangleTarget=()=>mode==="lite"?8000000:mode==="standard"?15000000:null;
+ const triangleTarget=()=>mode==="lite"?8000000:mode==="standard"?15000000:mode==="hd"?30000000:null;
  const pixelError=()=>{
   const base=moving?(mode==="lite"?Math.max(3,error):error):idleError();
   return triangleTarget()?base*trianglePressure:base;
