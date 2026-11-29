@@ -317,10 +317,20 @@ const runtime = String.raw`<style data-rafex-common-independent="v44">
   window.rafexRefreshPairDistances=function(){if(isFree()){var pairs=allPairs();renderPairControls(pairs);renderPairGuides(pairs);}};
 
   var previousRender=typeof m2RenderLayout==='function'?m2RenderLayout:null;
+  var renderedPairs=null;
   function commonRender(){
-    if(isFree())layoutGroups(true);
+    var viewportOnly=window.rafexViewportV248?.viewportOnly;
+    if(isFree()&&!viewportOnly)layoutGroups(true);
     var result=previousRender?previousRender.apply(this,arguments):undefined;
-    if(isFree()){var pairs=allPairs();renderPairControls(pairs);renderPairGuides(pairs);}
+    if(!isFree()){renderedPairs=null;return result;}
+    var state=m2LayoutState,selected=state.selected,revision=typeof m2EditingIndex==='undefined'?null:m2EditingIndex.revision;
+    var cached=revision!==null&&renderedPairs&&renderedPairs.revision===revision&&renderedPairs.state===state&&renderedPairs.selected===selected&&renderedPairs.scale===state.scale;
+    var pairs=viewportOnly&&cached?renderedPairs.pairs:allPairs();
+    if(!viewportOnly){
+      renderedPairs={state:state,selected:selected,scale:state.scale,revision:revision,pairs:pairs};
+      renderPairControls(pairs);
+    }
+    renderPairGuides(pairs);
     return result;
   }
   if(previousRender){try{m2RenderLayout=commonRender}catch(error){}window.m2RenderLayout=commonRender;}
