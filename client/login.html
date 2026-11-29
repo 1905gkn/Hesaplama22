@@ -222,8 +222,14 @@
     password.autocomplete = needsSetup ? 'new-password' : 'current-password';
   }
 
+  const address = new URL(location.href);
+  if (address.searchParams.get('giris') === '1') {
+    address.searchParams.delete('giris');
+    history.replaceState(history.state, '', address.pathname + address.search + address.hash);
+  }
+
   function openWorkspace() {
-    location.replace('/workspace.html' + location.search + location.hash);
+    location.replace('/' + address.search + address.hash);
   }
 
   function checkSetup() {

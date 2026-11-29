@@ -91,6 +91,12 @@
   "rewrites": [
     {
       "source": "/",
+      "has": [{ "type": "cookie", "key": "rafex_session" }],
+      "missing": [{ "type": "query", "key": "giris", "value": "1" }],
+      "destination": "/workspace.html"
+    },
+    {
+      "source": "/",
       "destination": "/index.html"
     },
     {
