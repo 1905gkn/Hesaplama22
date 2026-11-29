@@ -528,4 +528,5 @@ node scripts/verify-drive-frame-capacity.mjs dist/index.html
 node scripts/manual-straight-ties.mjs
 node scripts/large-layout-render.mjs
 node scripts/verify-group-placement-worker.mjs
+node scripts/verify-narrow-layout-viewport.mjs
 node scripts/split-login-entry.mjs

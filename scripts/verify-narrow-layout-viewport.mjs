@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const source=fs.readFileSync(new URL('./layout-speed-v248.js',import.meta.url),'utf8');
+const start=source.indexOf(' function compute(){'),end=source.indexOf(' const key=',start);
+let rect={left:30,top:1046,right:505,bottom:1975,width:475,height:929};
+const racks=Array.from({length:100},(_,i)=>({id:i+1,x:110+i,y:300+i,w:3,h:3}));
+const node={getBoundingClientRect:()=>rect,viewBox:{baseVal:{x:0,y:0,width:475,height:929}},getScreenCTM:()=>({inverse:()=>null})};
+const context={full:0,state:()=>({racks}),document:{getElementById:()=>node},innerWidth:536,innerHeight:1000,DOMPoint:class{constructor(x,y){this.x=x;this.y=y;}matrixTransform(){return{x:this.x-rect.left,y:this.y-rect.top};}},m2MultiSelect:{rackIds:new Set()},m2RackBounds:r=>({left:r.x,top:r.y,right:r.x+r.w,bottom:r.y+r.h})};
+vm.createContext(context);
+vm.runInContext(source.slice(start,end),context);
+assert.equal(context.compute().size,100,'A drawing below the fold uses its viewBox, never inverted screen bounds');
+rect={...rect,top:850,bottom:1779};
+assert.equal(context.compute().size,0,'A visible top sliver still culls racks below it');
+rect={...rect,top:250,bottom:1179};
+assert.equal(context.compute().size,100,'Scrolling to the rack region restores its racks');
+assert.match(source,/addEventListener\('scroll',\(\)=>\{invalidatePointer\(\);if\(svg&&state\(\)\?\.racks\.length>=80\)schedule\(\)/);
+console.log('PASS narrow viewport: offscreen canvas, visible sliver, and scroll-driven rack visibility');

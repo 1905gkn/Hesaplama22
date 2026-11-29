@@ -2,12 +2,24 @@
  const ns='http://www.w3.org/2000/svg';let svg=null,observer=null,resize=null,viewportTimer=0,rendering=false,visible=null,signature='',scene=null,full=0,finishing=false,viewportOnly=false;
  let pointerMatrix=null;
  const oldPoint=m2SvgPoint;m2SvgPoint=function(event){const drag=state()?.drag,node=document.getElementById('m2LayoutSvg');if(!drag||!node)return oldPoint.apply(this,arguments);const box=node.getAttribute('viewBox');if(!pointerMatrix||pointerMatrix.drag!==drag||pointerMatrix.node!==node||pointerMatrix.box!==box){const matrix=node.getScreenCTM();if(!matrix)return oldPoint.apply(this,arguments);pointerMatrix={drag,node,box,inverse:matrix.inverse()};}const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(pointerMatrix.inverse);return{x:p.x,y:p.y};};
- const invalidatePointer=()=>{pointerMatrix=null;};window.addEventListener('scroll',invalidatePointer,{capture:true,passive:true});window.addEventListener('resize',invalidatePointer,{passive:true});
+ const invalidatePointer=()=>{pointerMatrix=null;};window.addEventListener('scroll',()=>{invalidatePointer();if(svg&&state()?.racks.length>=80)schedule();},{capture:true,passive:true});window.addEventListener('resize',invalidatePointer,{passive:true});
  const state=()=>typeof m2LayoutState==='undefined'?null:m2LayoutState;
  function compute(){
   const s=state(),node=document.getElementById('m2LayoutSvg');if(full||!s||!node||s.racks.length<80)return null;
   const rect=node.getBoundingClientRect(),matrix=node.getScreenCTM();if(!matrix||rect.width<2||rect.height<2)return null;
-  const inv=matrix.inverse(),a=new DOMPoint(Math.max(0,rect.left),Math.max(0,rect.top)).matrixTransform(inv),b=new DOMPoint(Math.min(innerWidth,rect.right),Math.min(innerHeight,rect.bottom)).matrixTransform(inv),margin=Math.max(5,Math.max(Math.abs(b.x-a.x),Math.abs(b.y-a.y))*.18);
+  const left=Math.max(0,rect.left),top=Math.max(0,rect.top),right=Math.min(innerWidth,rect.right),bottom=Math.min(innerHeight,rect.bottom);
+  let a,b;
+  if(right>left&&bottom>top){
+   const inv=matrix.inverse();
+   a=new DOMPoint(left,top).matrixTransform(inv);
+   b=new DOMPoint(right,bottom).matrixTransform(inv);
+  }else{
+   // Opening an area above its canvas must still prepare the current drawing view.
+   const box=node.viewBox.baseVal;
+   a={x:box.x,y:box.y};
+   b={x:box.x+box.width,y:box.y+box.height};
+  }
+  const margin=Math.max(5,Math.max(b.x-a.x,b.y-a.y)*.18);
   const selected=s.racks.find(r=>r.id===s.selected),moving=new Set((s.drag?.groupMembers||[]).map(r=>Number(r.id))),ids=new Set();if(s.drag)moving.add(Number(s.drag.id));
   for(const r of s.racks){const box=m2RackBounds(r),keep=moving.has(Number(r.id))||r.id===s.selected||m2MultiSelect.rackIds.has(r.id)||(selected?.joinGroup&&r.joinGroup===selected.joinGroup);if(keep||!(box.right<a.x-margin||box.left>b.x+margin||box.bottom<a.y-margin||box.top>b.y+margin))ids.add(Number(r.id));}
   // A visible child's shared frame may be painted by its preceding module.
