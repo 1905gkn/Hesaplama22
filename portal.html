@@ -4893,7 +4893,7 @@
         [["m2ShowTotalLength","length"],["m2ShowTotalDepth","depth"]].forEach(([id,kind])=>{const button=$(id),active=Boolean(activeDimensionRack&&m2VisibleRackDimensions[kind].has(activeDimensionRack.id));if(button){button.classList.toggle("active",active);button.setAttribute("aria-pressed",String(active));}});
         const sharedFootButton=$("m2SharedFootLabelButton");if(sharedFootButton){sharedFootButton.textContent=m2ShowSharedFootLabels?"Ortak Ayağı Gizle":"Ortak Ayağı Göster";sharedFootButton.classList.toggle("active",!m2ShowSharedFootLabels);sharedFootButton.setAttribute("aria-pressed",String(!m2ShowSharedFootLabels));}
         const wallEditor = $("m2WallEditor");
-        if (wallEditor) {
+        if (wallEditor && !window.rafexViewportV248?.viewportOnly) {
           wallEditor.hidden=false;if(m2ActiveModule==="b2b")wallEditor.style.display="grid";else wallEditor.style.display="";
           if (!measurementRack) wallEditor.innerHTML = m2ActiveModule==="b2b"?`<div class="m2-wall-editor-title"><span>RAF / DUVAR UZAKLIKLARI</span></div><div class="m2-wall-editor-empty">Uzaklıkları görmek için yerleşime bir raf bloğu ekle.</div>`:"";
           else {
