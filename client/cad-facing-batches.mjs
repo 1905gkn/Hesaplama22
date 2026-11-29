@@ -77,26 +77,28 @@ export async function createFacingBatch(scene,geometry,material,matrices,budget,
  // Judge the repeated draw cost, not only the size of one prototype.
  const triangles=(geometry.index?.count??geometry.attributes.position.count)/3;
  const repeatedHeavy=triangles>=128&&triangles*matrices.length>=500000;
- let parts=await cadFacingParts(geometry,budget,{threshold:repeatedHeavy?128:geometry.userData.renderCopy?50000:100000});if(!parts)return null;
+ const canUseScreenLod=options.screenLod&&!material.map&&!material.vertexColors;
+ const heavyScreenLod=canUseScreenLod&&(repeatedHeavy||triangles>=50000);
+ let parts=await cadFacingParts(geometry,budget,{threshold:repeatedHeavy?128:heavyScreenLod||geometry.userData.renderCopy?50000:100000});if(!parts)return null;
  // Repeated medium prototypes favour a few exact plane batches over many normal cones.
  // Curved surfaces remain together and are always drawn, retaining every detail.
  if(repeatedHeavy&&triangles<50000)parts=planeOnlyParts(geometry,parts);
- const lod=options.screenLod&&!material.map&&!material.vertexColors&&(repeatedHeavy||triangles>=50000)?await prepareScreenLod(geometry,budget,{allowProtected:!!options.protectedLod}):null;
+ const lod=heavyScreenLod?await prepareScreenLod(geometry,budget,{allowProtected:!!options.protectedLod}):null;
  const lods=lod?[lod]:[];
- if(options.screenLod&&!material.map&&!material.vertexColors&&(repeatedHeavy||triangles>=50000))for(const tolerance of [.02,.08]){const previous=lods.at(-1);if(previous&&previous.geometry.index.count<3000)break;const next=await prepareScreenLod(previous?.geometry||geometry,budget,{tolerance,allowProtected:!!options.protectedLod});if(next){const error=next.error+(previous?.error||0);lods.push({...next,error});}}
+ if(heavyScreenLod)for(const tolerance of [.02,.08]){const previous=lods.at(-1);if(previous&&previous.geometry.index.count<3000)break;const next=await prepareScreenLod(previous?.geometry||geometry,budget,{tolerance,allowProtected:!!options.protectedLod});if(next){const error=next.error+(previous?.error||0);lods.push({...next,error});}}
  const inverse=matrices.map(m=>m.determinant()>0?m.clone().invert():null),cameraPoints=inverse.map(()=>new THREE.Vector3()),meshes=[];
  if(!geometry.boundingBox)geometry.computeBoundingBox();
- if(options.protectedLod&&options.screenLod&&!material.map&&!material.vertexColors){
+ if(heavyScreenLod||(options.protectedLod&&canUseScreenLod)){
   const size=geometry.boundingBox.getSize(new THREE.Vector3()),center=geometry.boundingBox.getCenter(new THREE.Vector3());
   const errorAxes=['x','y','z'].sort((a,b)=>size[a]-size[b]).slice(0,2);
   const proxy=new THREE.BoxGeometry(size.x,size.y,size.z);
   proxy.translate(center.x,center.y,center.z);
-  lods.push({geometry:proxy,error:Math.hypot(...errorAxes.map(axis=>size[axis])),errorAxes,owned:true});
+  lods.push({geometry:proxy,error:Math.hypot(...errorAxes.map(axis=>size[axis])),errorAxes,owned:true,boxProxy:true});
  }
  const worldBounds=matrices.map(m=>geometry.boundingBox.clone().applyMatrix4(m)),inView=new Uint8Array(matrices.length),lastPlanes=new Float64Array(24).fill(Infinity);
  for(const part of parts){const mesh=new THREE.InstancedMesh(part.geometry,material,matrices.length);await populateInstances(mesh,matrices,budget);mesh.computeBoundingSphere();mesh.userData.cadFacing=true;scene.add(mesh);meshes.push(mesh);}
  const coarse=new Uint8Array(matrices.length),scales=lods.length?lods.map(lod=>matrices.map(m=>cadLodScale607(m,lod))):[];
- const coarseMeshes=[];let lastHeight,lastFov,lastAspect,lastError;for(const level of lods){const mesh=new THREE.InstancedMesh(level.geometry,material,matrices.length);await populateInstances(mesh,matrices,budget);mesh.userData.cadFacing=true;mesh.computeBoundingSphere();scene.add(mesh);mesh.count=0;coarseMeshes.push(mesh);}
+ const coarseMeshes=[];let lastHeight,lastFov,lastAspect,lastError,lastExactProtected;for(const level of lods){const mesh=new THREE.InstancedMesh(level.geometry,material,matrices.length);await populateInstances(mesh,matrices,budget);mesh.userData.cadFacing=true;mesh.computeBoundingSphere();scene.add(mesh);mesh.count=0;coarseMeshes.push(mesh);}
  const last=new THREE.Vector3(Infinity,Infinity,Infinity);
  const allIndices=matrices.map((_,i)=>i),previous=new WeakMap();
  const visible=new Uint32Array(matrices.length);
@@ -132,7 +134,7 @@ export async function createFacingBatch(scene,geometry,material,matrices,budget,
   for(let parent=scene;parent;parent=parent.parent)if(!parent.visible)return;
   let changed=!last.equals(camera);
   const height=view?.viewportHeight,fov=view?.camera.fov,aspect=view?.camera.aspect,error=options.protectedLod&&view?.exactProtected?0:view?.maxPixelError??.35;
-  if(height!==lastHeight||fov!==lastFov||aspect!==lastAspect||error!==lastError){lastHeight=height;lastFov=fov;lastAspect=aspect;lastError=error;changed=true;}
+  if(height!==lastHeight||fov!==lastFov||aspect!==lastAspect||error!==lastError||view?.exactProtected!==lastExactProtected){lastExactProtected=view?.exactProtected;lastHeight=height;lastFov=fov;lastAspect=aspect;lastError=error;changed=true;}
   if(frustum)for(let i=0;i<6;i++){const p=frustum.planes[i];for(let j=0;j<4;j++){const k=i*4+j,value=j===0?p.normal.x:j===1?p.normal.y:j===2?p.normal.z:p.constant;if(value!==lastPlanes[k])changed=true;lastPlanes[k]=value;}}
   else if(lastPlanes[0]!==Infinity){lastPlanes.fill(Infinity);changed=true;}
   if(!changed)return;last.copy(camera);
@@ -149,7 +151,7 @@ export async function createFacingBatch(scene,geometry,material,matrices,budget,
     const depth=-(m[2]*(m[2]>0?max.x:min.x)+m[6]*(m[6]>0?max.y:min.y)+m[10]*(m[10]>0?max.z:min.z)+m[14]);
     if(depth<=0||(options.protectedLod&&depth<4))continue;
     const maxError=error*depth/focalLength;
-    for(let level=lods.length-1;level>=0;level--)if(lods[level].error*scales[level][i]<=maxError){coarse[i]=level+1;break;}
+    for(let level=lods.length-1;level>=0;level--)if(!(lods[level].boxProxy&&view.exactProtected)&&lods[level].error*scales[level][i]<=maxError){coarse[i]=level+1;break;}
    }
   }
   for(let i=0;i<inverse.length;i++)if(inView[i]&&inverse[i]&&!coarse[i])cameraPoints[i].copy(camera).applyMatrix4(inverse[i]);
