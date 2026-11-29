@@ -616,6 +616,10 @@ export function retainLayoutEdits(html) {
           return;
         }
         const previous=`);
+  replace('Number(symbol.rackId)===Number(rackId)&&/^(uaks|uakz)$/.test(symbol.type)',
+    'Number(symbol.rackId)===Number(rackId)&&(/^(uaks|uakz)$/.test(symbol.type)||symbol.type==="barrier"&&symbol.barrierScan)');
+  replace('!movingIds.has(Number(symbol.rackId))||!/^(uaks|uakz)$/.test(symbol.type)',
+    '!movingIds.has(Number(symbol.rackId))||!(/^(uaks|uakz)$/.test(symbol.type)||symbol.type==="barrier"&&symbol.barrierScan)');
   replace('if(Number(group?.dataset.rack)!==Number(rackId))paint(group,false)});paint(layer.querySelector(\'[data-rack="\'+rackId+\'"]\'),true);',
     'if(!selected.has(Number(group?.dataset.rack)))paint(group,false)});for(const id of selected)paint(m2PerfRackDomTable.get(id)?.node,true);');
   replace('if(layer){const changedV148=new Set();',

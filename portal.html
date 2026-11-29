@@ -4314,7 +4314,18 @@
           for (let y = minY; y <= maxY - copy.h && !placed; y += 10) for (let x = minX; x <= maxX - copy.w; x += 10) if (m2RackInsideArea(copy, x, y, copy.angle) && !m2RackOverlaps(copy, x, y, copy.angle)) { copy.x = x; copy.y = y; placed = true; break; }
           if (!placed) { $("m2FloorStatus").textContent = "Kopya raf, diğer raflarla çakışmadan yerleştirilemiyor."; return; }
         }
-        m2PushUndo("Raf çoğaltma");m2LayoutState.racks.push(copy); m2LayoutState.selected = copy.id; $("m2FloorStatus").textContent = "Raf çakışmasız bir konuma çoğaltıldı."; m2RenderLayout();
+        m2PushUndo("Raf çoğaltma");m2LayoutState.racks.push(copy);
+        const attached=m2LayoutSymbols.filter(symbol=>symbol.rackId!=null&&String(symbol.rackId)===String(rack.id)&&(/^(uaks|uakz)$/.test(symbol.type)||symbol.type==="barrier"&&symbol.barrierScan));
+        if(attached.length){
+          let nextId=m2LayoutSymbols.reduce((max,symbol)=>Math.max(max,Number(symbol.id)||0),copyId)+1;
+          for(const symbol of attached){
+            const protection={...structuredClone(symbol),id:nextId++,rackId:copy.id,x:symbol.x+copy.x-rack.x,y:symbol.y+copy.y-rack.y};
+            if(protection.tunnelRackId!=null)protection.tunnelRackId=String(protection.tunnelRackId)===String(rack.id)?copy.id:null;
+            m2LayoutSymbols.push(protection);
+          }
+          m2SyncAttachedProtections();
+        }
+        m2LayoutState.selected = copy.id; $("m2FloorStatus").textContent = "Raf çakışmasız bir konuma çoğaltıldı."; m2RenderLayout();
       }
       function m2DeleteRack() {
         if(m2SelectedSymbolId!=null||m2SelectedNoteId!=null||m2LayoutState.selected!=null||m2MultiSelect.rackIds.size||m2MultiSelect.symbolIds.size)m2PushUndo("Silme");
