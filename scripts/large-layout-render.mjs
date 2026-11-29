@@ -158,7 +158,13 @@ export function shareLayoutPlanGeometry(html){
         const name=String(rack.blockName||"").trim()||rack.typeName||("RAF "+(index+1));
         const labelSize=Math.min(h*.52,w*.70/Math.max(1,name.length*.58));
         const color=m2TypeColor(rack.typeName);
-        return \`<g data-rack="\${id}" data-rack-type="\${esc(rack.typeName||name)}" data-type-color="\${color}" data-rafex-b2b-outline="" transform="rotate(\${angle} \${cx} \${cy})"><rect class="m2-layout-rack\${selected?" selected":""}" x="\${x}" y="\${y}" width="\${w}" height="\${h}"/><text x="\${cx}" y="\${cy}" font-size="\${labelSize}" transform="rotate(\${-angle} \${cx} \${cy})">\${esc(name)}</text></g>\`;
+        const layout=rack.b2bLayout;
+        const double=Number(layout.rowCount)===2||(layout.rowCount==null&&rack.b2b?.rowType==="double");
+        const palletDepth=Number(layout.palletDepth)||Number(rack.palD)||1200;
+        const gap=Math.max(0,(Number(layout.rowGap)||0)-2*(Number(layout.palletOverhang)||0));
+        const rowHeight=h*palletDepth/(2*palletDepth+gap);
+        const rows=double?\`<rect class="m2-b2b-outline-row" x="\${x}" y="\${y}" width="\${w}" height="\${rowHeight}"/><rect class="m2-b2b-outline-row" x="\${x}" y="\${y+h-rowHeight}" width="\${w}" height="\${rowHeight}"/>\`:"";
+        return \`<g data-rack="\${id}" data-rack-type="\${esc(rack.typeName||name)}" data-type-color="\${color}" data-rafex-b2b-outline="\${double?"double":"single"}" transform="rotate(\${angle} \${cx} \${cy})"><rect class="m2-layout-rack\${selected?" selected":""}" x="\${x}" y="\${y}" width="\${w}" height="\${h}"/>\${rows}<text x="\${cx}" y="\${cy}" font-size="\${labelSize}" transform="rotate(\${-angle} \${cx} \${cy})">\${esc(name)}</text></g>\`;
       }
       const m2SharedPlanRegistries=new WeakMap();`);
   replace('          const dimensionsV212=',`          if(m2B2BOutline&&!exporting&&rack.b2bLayout&&!rack.b2b?.mr&&rack.rafexSystem!=="mr"){
@@ -167,7 +173,7 @@ export function shareLayoutPlanGeometry(html){
           }
           const dimensionsV212=`);
   replace('        const sharedPlans=!exporting','        planSvg?.toggleAttribute("data-rafex-b2b-outline-view",m2B2BOutline&&!exporting);\n        const sharedPlans=!exporting');
-  const outlineCss='<style data-rafex-b2b-outline-style>.m2-outline-toolbar{display:flex;flex-wrap:wrap;align-items:stretch;justify-content:flex-end;gap:8px;margin:0 0 6px}.m2-outline-toolbar button{background:#f1f6f2;border:1px solid #b8cbbd;color:#194a35}.m2-outline-toolbar button[aria-pressed="true"]{background:#194a35;color:#fff}[data-rafex-b2b-outline]>.m2-layout-rack{fill:transparent!important;stroke:#305548!important;stroke-width:1;vector-effect:non-scaling-stroke}[data-rafex-b2b-outline]>.m2-layout-rack.selected{stroke:#e05524!important;stroke-width:2.5!important}[data-rafex-b2b-outline]>text{fill:#183f32;font-weight:700;text-anchor:middle;dominant-baseline:central;pointer-events:none}</style>';
+  const outlineCss='<style data-rafex-b2b-outline-style>.m2-outline-toolbar{display:flex;flex-wrap:wrap;align-items:stretch;justify-content:flex-end;gap:8px;margin:0 0 6px}.m2-outline-toolbar button{background:#f1f6f2;border:1px solid #b8cbbd;color:#194a35}.m2-outline-toolbar button[aria-pressed="true"]{background:#194a35;color:#fff}[data-rafex-b2b-outline]>.m2-layout-rack{fill:transparent!important;stroke:#305548!important;stroke-width:1;vector-effect:non-scaling-stroke}[data-rafex-b2b-outline]>.m2-layout-rack.selected{stroke:#e05524!important;stroke-width:2.5!important}[data-rafex-b2b-outline="double"]>.m2-layout-rack,[data-rafex-b2b-outline="double"]>.m2-layout-rack.selected{stroke:transparent!important}[data-rafex-b2b-outline]>.m2-b2b-outline-row{fill:none;stroke:#305548;stroke-width:1;vector-effect:non-scaling-stroke;pointer-events:none}[data-rafex-b2b-outline]>.m2-layout-rack.selected~.m2-b2b-outline-row{stroke:#e05524;stroke-width:2.5}[data-rafex-b2b-outline]>text{fill:#183f32;font-weight:700;text-anchor:middle;dominant-baseline:central;pointer-events:none;paint-order:stroke;stroke:#f8faf9;stroke-width:2;vector-effect:non-scaling-stroke}</style>';
   replace('</head>',outlineCss+'</head>');
   const sharedFeetStart=html.indexOf('  function renderSharedFeet(state,svg){');
   const sharedFeetEnd=html.indexOf('  function decorate(){',sharedFeetStart);
