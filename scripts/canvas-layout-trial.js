@@ -28,7 +28,10 @@
    button.setAttribute('aria-pressed',String(enabled));
    if(enabled)schedule();else clear();
   };
-  (svg.closest('.m2-floor-canvas-wrap')||svg).before(button);
+  const wrap=svg.closest('.m2-floor-canvas-wrap');
+  const toolbar=wrap?.querySelector('.m2-outline-toolbar');
+  if(toolbar)toolbar.prepend(button);
+  else (wrap||svg).before(button);
  }
  async function paint(){
   const svg=document.getElementById('m2LayoutSvg');
