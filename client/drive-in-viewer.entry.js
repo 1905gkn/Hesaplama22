@@ -306,8 +306,8 @@ class DriveInFrontViewer {
       }
     }
     const groundPallet=stepped?.groundPallet;
-    if(groundPallet&&c.showPallets){
-      const x=uprightWidth+bayClear/2,y=frontY-groundPallet.position-c.palletDepth/2-40;
+    if(groundPallet&&c.showPallets)for(let bay=0;bay<FRONT_DISPLAY_BAYS;bay++){
+      const x=uprightWidth+bayClear/2+bay*bayPitch,y=frontY-(groundPallet.positions?.[0]??groundPallet.position??0)-c.palletDepth/2-40;
       this.addPart(this.models.palet,paletScale,new THREE.Vector3(x,y,palletThickness/2),technicalMaterials.palet,{rotateY:false,rotationZ:-Math.PI/2});
       const height=groundPallet.height-palletThickness;
       if(height>0)this.addLoadBox(new THREE.Vector3(c.palletWidth*.94,c.palletDepth*.94,height),new THREE.Vector3(x,y,palletThickness+height/2),groundPallet.weight);

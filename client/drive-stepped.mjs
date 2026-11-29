@@ -46,6 +46,6 @@ export function driveStepped(r){
  if(r.hasExtra)add('Ayak Profili',cols-Number(shared.extra),'L '+fmt(Math.max(height,...base.frames.map(f=>f.height)))+' mm');
  const first=base.floors[0],groundHeight=n(c.groundPalletHeight,first?.palletHeight??ph);
  const groundPallet=c.groundPallet===true&&first&&first.y-n(r.railHeight,150)>=groundHeight
-  ?{height:groundHeight,weight:first.palletWeight??r.palletWeight??null,position:first.positions[0]??0}:null;
- return {...base,groundPallet,capacity:base.capacity+(groundPallet?1:0),version:521,system:'drive',rows,height:Math.max(height,...base.frames.map(f=>f.height)),automatic:minimum,minimum,errors};
+  ?{height:groundHeight,weight:first.palletWeight??r.palletWeight??null,positions:base.positions}:null;
+ return {...base,groundPallet,capacity:base.capacity+(groundPallet?.positions.length??0)*bays,version:521,system:'drive',rows,height:Math.max(height,...base.frames.map(f=>f.height)),automatic:minimum,minimum,errors};
 }

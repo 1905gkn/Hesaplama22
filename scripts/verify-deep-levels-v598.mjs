@@ -17,18 +17,33 @@ const groundRack={...base,id:2,rafexSystem:'drive',systemType:'drive',firstRailH
 const groundModel=driveStepped(JSON.parse(JSON.stringify(groundRack)));
 assert.equal(groundModel.groundPallet.height,900);
 assert.equal(groundModel.floors[0].palletHeight,1050);
-assert.equal(groundModel.capacity,driveStepped({...groundRack,driveCustomizationV521:{...groundRack.driveCustomizationV521,groundPallet:false}}).capacity+1);
+assert.equal(groundModel.capacity,driveStepped({...groundRack,driveCustomizationV521:{...groundRack.driveCustomizationV521,groundPallet:false}}).capacity+base.bays*base.depth);
 const raised=driveStepped({...groundRack,firstRailHeight:1000});
 assert.equal(raised.groundPallet.height,900);
 assert.equal(raised.floors[0].y,1180);
 const legacy={...groundRack,firstRailHeight:430};delete legacy.driveCustomizationV521;
 const legacySnap=layoutSnapshot({scale:1,racks:[legacy]}).racks[0];
 assert.equal(legacySnap.driveStepped.groundPallet.height,1200);
-assert.equal(legacySnap.driveStepped.capacity,driveStepped({...legacy,driveCustomizationV521:{groundPallet:false}}).capacity+1);
+assert.equal(legacySnap.driveStepped.capacity,driveStepped({...legacy,driveCustomizationV521:{groundPallet:false}}).capacity+base.bays*base.depth);
 assert(rackParts(legacySnap,{cad:true,palletInstances:true}).some(p=>p.kind==='palletTimber'&&p.y===0));
 const groundSnap=layoutSnapshot({scale:1,racks:[groundRack]}).racks[0];
 const groundParts=rackParts(groundSnap,{cad:true,palletInstances:true});
-assert.equal(groundParts.filter(p=>p.kind==='palletTimber'&&p.y===0).length,1);
-assert.equal(groundParts.filter(p=>p.kind==='load').length,rackParts({...groundSnap,driveStepped:{...groundSnap.driveStepped,groundPallet:null}},{cad:true,palletInstances:true}).filter(p=>p.kind==='load').length+1);
+assert.equal(groundParts.filter(p=>p.kind==='palletTimber'&&p.y===0).length,base.bays*base.depth);
+assert.equal(groundParts.filter(p=>p.kind==='load').length,rackParts({...groundSnap,driveStepped:{...groundSnap.driveStepped,groundPallet:null}},{cad:true,palletInstances:true}).filter(p=>p.kind==='load').length+base.bays*base.depth);
 assert.equal(rackParts({...groundSnap,showPallets:false},{cad:true,palletInstances:true}).filter(p=>p.kind==='palletTimber').length,0);
-console.log('PASS one optional Drive-In floor pallet, existing pallet height, clearance, visibility toggle and saved data.');
+const legacyGeometry={...groundSnap,driveStepped:{...groundSnap.driveStepped,groundPallet:{height:900,weight:1000,position:0}}};
+assert.equal(rackParts(legacyGeometry,{cad:true,palletInstances:true}).filter(p=>p.kind==='palletTimber'&&p.y===0).length,base.bays*base.depth);
+const nativeSource=fs.readFileSync('client/drive-in-viewer.entry.js','utf8');
+const groundStart=nativeSource.indexOf('    const groundPallet=stepped?.groundPallet;');
+const groundEnd=nativeSource.indexOf('    addPalletWeights599',groundStart);
+assert(groundStart>=0&&groundEnd>groundStart);
+const planks=[],boxes=[];
+const nativeGround=vm.runInNewContext('(function(){'+nativeSource.slice(groundStart,groundEnd)+'})',{
+ stepped:groundModel,c:{showPallets:true,palletDepth:800,palletWidth:1200},FRONT_DISPLAY_BAYS:5,
+ uprightWidth:90,bayClear:1350,bayPitch:1440,frontY:0,palletThickness:160,paletScale:{},
+ THREE:{Vector3:class{constructor(x,y,z){Object.assign(this,{x,y,z});}}},technicalMaterials:{palet:{}},
+});
+nativeGround.call({models:{palet:{}},addPart(_model,_scale,point){planks.push(point)},addLoadBox(_size,point){boxes.push(point)}});
+assert.deepEqual(planks.map(p=>p.x),[765,2205,3645,5085,6525]);
+assert.equal(boxes.length,5);
+console.log('PASS Drive-In floor pallets in all lanes and depths, existing pallet height, clearance, visibility toggle and saved data.');
