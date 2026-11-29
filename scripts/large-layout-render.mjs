@@ -142,6 +142,33 @@ export function shareLayoutPlanGeometry(html){
       if(node.hasAttribute('data-rafex-known-rack'))return old.get(node.dataset.rafexKnownRack);
       return node;
     });`);
+  replace('<div class="m2-floor-canvas"><svg id="m2LayoutSvg"',
+    '<div class="m2-outline-toolbar"><button type="button" id="m2B2BOutlineButton" aria-pressed="false" onclick="m2ToggleB2BOutline()">B2B Çizgi Görünümü</button></div><div class="m2-floor-canvas"><svg id="m2LayoutSvg"');
+  replace('      const m2SharedPlanRegistries=new WeakMap();',`      let m2B2BOutline=false;
+      function m2ToggleB2BOutline(){
+        m2B2BOutline=!m2B2BOutline;
+        const button=$("m2B2BOutlineButton");
+        button.setAttribute("aria-pressed",String(m2B2BOutline));
+        button.textContent=m2B2BOutline?"Ayrıntılı Görünüme Dön":"B2B Çizgi Görünümü";
+        m2RenderLayout();
+      }
+      function m2B2BOutlineRack(rack,index){
+        const {id,x,y,w,h}=rack,angle=Number(rack.angle)||0,cx=x+w/2,cy=y+h/2;
+        const selected=id===m2LayoutState.selected||m2MultiSelect.rackIds.has(id);
+        const name=String(rack.blockName||"").trim()||rack.typeName||("RAF "+(index+1));
+        const labelSize=Math.min(h*.52,w*.70/Math.max(1,name.length*.58));
+        const color=m2TypeColor(rack.typeName);
+        return \`<g data-rack="\${id}" data-rack-type="\${esc(rack.typeName||name)}" data-type-color="\${color}" data-rafex-b2b-outline="" transform="rotate(\${angle} \${cx} \${cy})"><rect class="m2-layout-rack\${selected?" selected":""}" x="\${x}" y="\${y}" width="\${w}" height="\${h}"/><text x="\${cx}" y="\${cy}" font-size="\${labelSize}" transform="rotate(\${-angle} \${cx} \${cy})">\${esc(name)}</text></g>\`;
+      }
+      const m2SharedPlanRegistries=new WeakMap();`);
+  replace('          const dimensionsV212=',`          if(m2B2BOutline&&!exporting&&rack.b2bLayout&&!rack.b2b?.mr&&rack.rafexSystem!=="mr"){
+            html+=m2B2BOutlineRack(rack,index);
+            return;
+          }
+          const dimensionsV212=`);
+  replace('        const sharedPlans=!exporting','        planSvg?.toggleAttribute("data-rafex-b2b-outline-view",m2B2BOutline&&!exporting);\n        const sharedPlans=!exporting');
+  const outlineCss='<style data-rafex-b2b-outline-style>.m2-outline-toolbar{display:flex;justify-content:flex-end;margin:0 0 6px}.m2-outline-toolbar button{background:#f1f6f2;border:1px solid #b8cbbd;color:#194a35}.m2-outline-toolbar button[aria-pressed="true"]{background:#194a35;color:#fff}[data-rafex-b2b-outline]>.m2-layout-rack{fill:transparent!important;stroke:#305548!important;stroke-width:1;vector-effect:non-scaling-stroke}[data-rafex-b2b-outline]>.m2-layout-rack.selected{stroke:#e05524!important;stroke-width:2.5!important}[data-rafex-b2b-outline]>text{fill:#183f32;font-weight:700;text-anchor:middle;dominant-baseline:central;pointer-events:none}</style>';
+  replace('</head>',outlineCss+'</head>');
   const sharedFeetStart=html.indexOf('  function renderSharedFeet(state,svg){');
   const sharedFeetEnd=html.indexOf('  function decorate(){',sharedFeetStart);
   if(sharedFeetStart<0||sharedFeetEnd<0)throw Error('Shared frame layer missing');

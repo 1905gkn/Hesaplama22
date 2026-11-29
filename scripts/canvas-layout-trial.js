@@ -90,7 +90,7 @@
   if(!project144()){button?.remove();button=null;return;}
   const svg=document.getElementById('m2LayoutSvg');
   if(svg)toggleButton(svg);
-  if(enabled&&!window.rafexViewportV248?.exporting)
+  if(enabled&&!svg?.hasAttribute('data-rafex-b2b-outline-view')&&!window.rafexViewportV248?.exporting)
    timer=setTimeout(()=>void paint().catch(()=>clear()),180);
  }
  const render=m2RenderLayout;

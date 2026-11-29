@@ -4317,7 +4317,7 @@
         m2PushUndo("Raf çoğaltma");m2LayoutState.racks.push(copy);
         const attached=m2LayoutSymbols.filter(symbol=>symbol.rackId!=null&&String(symbol.rackId)===String(rack.id)&&(/^(uaks|uakz)$/.test(symbol.type)||symbol.type==="barrier"&&symbol.barrierScan));
         if(attached.length){
-          let nextId=m2LayoutSymbols.reduce((max,symbol)=>Math.max(max,Number(symbol.id)||0),copyId)+1;
+          let nextId=m2LayoutSymbols.reduce((max,entry)=>Math.max(max,Number(entry.id)||0),copyId)+1;
           for(const symbol of attached){
             const protection={...structuredClone(symbol),id:nextId++,rackId:copy.id,x:symbol.x+copy.x-rack.x,y:symbol.y+copy.y-rack.y};
             if(protection.tunnelRackId!=null)protection.tunnelRackId=String(protection.tunnelRackId)===String(rack.id)?copy.id:null;
