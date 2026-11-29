@@ -638,6 +638,8 @@ export function retainLayoutEdits(html) {
           });
         });
         if(barrierDependsOnMovement)return false;`);
+  replace('movingV135.has(Number(s.rackId))&&/^(uaks|uakz)$/.test(s.type)',
+    'movingV135.has(Number(s.rackId))&&(/^(uaks|uakz)$/.test(s.type)||s.type==="barrier"&&s.barrierScan)');
   replace('(drag.perfSharedFootEntries||[]).forEach(rebase);',
     `(drag.perfSharedFootEntries||[]).forEach(rebase);
         for(const member of members)m2UpdateIndexedRack(member);`);
