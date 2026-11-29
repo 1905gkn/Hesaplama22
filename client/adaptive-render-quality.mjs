@@ -6,6 +6,7 @@ export function adaptiveRenderQuality({renderer,render=()=>{},idleRatio=1.5,moti
  let idle=ratioForMode();
  let ratio=idle,moving=false,active=true,timer=null,last=null,samples=[],slow=0,disposed=false;
  let motionRatio=Math.min(idle,1),error=motionPixelError,lastGpuSample=0,trianglePressure=1;
+ let recoveryBlocked=false,recoveryFrom=null;
  const triangleTarget=()=>mode==="lite"?8000000:mode==="standard"?15000000:null;
  const pixelError=()=>{
   const base=moving?(mode==="lite"?Math.max(3,error):error):idleError();
@@ -14,11 +15,11 @@ export function adaptiveRenderQuality({renderer,render=()=>{},idleRatio=1.5,moti
  const publish=()=>Object.assign(renderer.domElement.dataset,{renderPixelRatio:String(ratio),renderQuality:moving?'moving':'settled',motionPixelError:String(pixelError()),triangleTarget:String(triangleTarget()||'')});
  const setRatio=value=>{if(ratio!==value||renderer.getPixelRatio?.()!==value){ratio=value;renderer.setPixelRatio(value);}publish();};
  const clear=()=>{if(timer!==null)env.clearTimeout(timer);timer=null;};
- const settle=()=>{clear();timer=env.setTimeout(()=>{timer=null;if(!active||disposed)return;moving=false;last=null;setRatio(idle);render();},220);};
+ const settle=()=>{clear();timer=env.setTimeout(()=>{timer=null;if(!active||disposed)return;moving=false;last=null;recoveryBlocked=false;recoveryFrom=null;setRatio(idle);render();},220);};
  return {
   move(){if(!active||disposed)return;if(!moving){last=null;slow=0;samples=[];}moving=true;setRatio(motionRatio);settle();},
   isMoving(){return moving;},
-  setMode(value){if(mode===value)return;mode=value;trianglePressure=1;idle=ratioForMode();motionRatio=Math.min(idle,1);setRatio(moving?motionRatio:idle);render();},
+  setMode(value){if(mode===value)return;mode=value;trianglePressure=1;recoveryBlocked=false;recoveryFrom=null;idle=ratioForMode();motionRatio=Math.min(idle,1);setRatio(moving?motionRatio:idle);render();},
   frame(now){
    if(!active||disposed||!moving){last=null;return;}
    const interval=last===null?0:now-last;last=now;
@@ -44,15 +45,27 @@ export function adaptiveRenderQuality({renderer,render=()=>{},idleRatio=1.5,moti
   observeTriangles(count){
    const target=triangleTarget();
    if(!active||disposed||!target||!Number.isFinite(count))return;
-   if(count<=target||trianglePressure>=64)return;
-   // Only one draw per frame. An idle camera still converges without new input.
-   trianglePressure=Math.min(64,trianglePressure*Math.max(2,Math.sqrt(count/target)));
+   if(count>target){
+    if(recoveryFrom!==null){
+     trianglePressure=recoveryFrom;
+     recoveryFrom=null;
+     recoveryBlocked=true;
+    }else{
+     if(trianglePressure>=64)return;
+     trianglePressure=Math.min(64,trianglePressure*Math.max(2,Math.sqrt(count/target)));
+    }
+   }else{
+    recoveryFrom=null;
+    if(moving||recoveryBlocked||trianglePressure<=1||count>=target/2)return;
+    recoveryFrom=trianglePressure;
+    trianglePressure=Math.max(1,trianglePressure/2);
+   }
    publish();
    render();
   },
   pixelError,
   stats(){const sorted=[...samples].sort((a,b)=>a-b),p=q=>sorted.length?sorted[Math.min(sorted.length-1,Math.floor((sorted.length-1)*q))]:null;return {moving,pixelRatio:ratio,motionPixelRatio:motionRatio,pixelError:pixelError(),triangleTarget:triangleTarget(),frameSamples:sorted.length,frameP50Ms:p(.5),frameP95Ms:p(.95)};},
-  pause(value=true){active=!value;clear();moving=false;last=null;if(active){setRatio(idle);render();}},
+  pause(value=true){active=!value;clear();moving=false;last=null;if(active){recoveryBlocked=false;recoveryFrom=null;setRatio(idle);render();}},
   dispose(){disposed=true;active=false;clear();}
  };
 }

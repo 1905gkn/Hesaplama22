@@ -28,5 +28,35 @@ const motionGpu=createRenderGpuTimer({getContext:()=>gl});disjoint=false;started
 for(let i=0;i<10;i++){motionGpu.begin(true);motionGpu.end();}
 assert.equal(started,4,'GPU sampling is more frequent during interaction');
 motionGpu.dispose();
+for(const [mode,target] of [['standard',15000000],['lite',8000000]]){
+ let redraws=0;
+ const quality=adaptiveRenderQuality({renderer,env,mode,render:()=>redraws++});
+ const base=quality.pixelError();
+ for(let i=0;i<12;i++)quality.observeTriangles(151000000);
+ assert.equal(quality.pixelError(),base*64);
+ quality.pause(true);
+ quality.observeTriangles(12000);
+ assert.equal(quality.pixelError(),base*64);
+ quality.pause(false);
+ for(let i=0;i<7;i++)quality.observeTriangles(12000);
+ assert.equal(quality.pixelError(),base);
+ quality.observeTriangles(target*2);
+ assert.equal(quality.pixelError(),base*2);
+ quality.observeTriangles(target/4);
+ assert.equal(quality.pixelError(),base);
+ quality.observeTriangles(target*2);
+ assert.equal(quality.pixelError(),base*2);
+ const stopped=redraws;
+ for(let i=0;i<8;i++)quality.observeTriangles(target/4);
+ assert.equal(redraws,stopped,'Rejected detail must not reappear until the view changes');
+ quality.move();
+ quality.observeTriangles(target/4);
+ assert.equal(redraws,stopped,'Recovery runs only after motion settles');
+ timers.values().next().value();
+ timers.clear();
+ quality.observeTriangles(target/4);
+ assert.equal(quality.pixelError(),base);
+ quality.dispose();
+}
 const source=fs.readFileSync('client/layout-3d.entry.js','utf8');assert(source.includes('mobileQuality.frame(rafTime)'));assert(source.includes('maxPixelError:mobileQuality.pixelError()'));assert(source.includes('mobileQuality.pause(paused)'));assert(source.includes('gpuTimer.dispose()'));
 console.log('PASS adaptive motion resolution, slow-frame response, idle restoration, cached-area isolation, low DPR, disposal and asynchronous GPU timing.');
