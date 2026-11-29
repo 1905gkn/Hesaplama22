@@ -9,10 +9,7 @@ let workspace = source.replace(boot,`async function boot() {
         try {
           const response = await fetch("/api/me", { cache: "no-store" });
           if (response.status === 401) {
-            const login = new URL(location.href);
-            login.pathname = "/";
-            login.searchParams.set("giris", "1");
-            location.replace(login.pathname + login.search + login.hash);
+            location.replace("/" + location.search + location.hash);
             return;
           }
           if (response.ok) {
