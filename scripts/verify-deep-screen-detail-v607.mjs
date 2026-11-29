@@ -18,4 +18,18 @@ for(const original of template.geometries.filter(g=>g.userData.uprightCandidate5
 assert.equal(cadLodScale607(new T.Matrix4().makeScale(1,10,1),lod),1,'Taller uprights do not enlarge lateral hole error');assert.equal(cadLodScale607(new T.Matrix4().makeScale(2,10,3),lod),3);
 const size=source.boundingBox.getSize(new T.Vector3());assert(lod.error>=Math.hypot(size.x,size.z),'Conservative cross-section error bound covers every removed hole');
 const scene=new T.Scene(),batch=await createFacingBatch(scene,source,new T.MeshStandardMaterial(),[new T.Matrix4()],budget,{screenLod:true,protectedLod:true}),camera=new T.PerspectiveCamera(45,1,.01,10000);camera.position.set(0,3,1000);camera.lookAt(0,3,0);camera.updateMatrixWorld(true);batch.update(camera.position,null,{camera,viewportHeight:1080,maxPixelError:.35});assert.equal(batch.stats().coarseInstances,1);const far=batch.stats().triangles;camera.position.set(0,3,.2);camera.lookAt(0,3,0);camera.updateMatrixWorld(true);batch.update(camera.position,null,{camera,viewportHeight:1080,maxPixelError:.35});assert.equal(batch.stats().coarseInstances,0,'Close camera restores actual holes and every source triangle');assert.deepEqual(source.attributes.position.array,saved);report.push({system,far,full:batch.stats().fullTriangles,closeDetailRestored:true});}}
+const nearCad=new T.BoxGeometry(.09,5,.08,4,100,4);
+const shaderProfile=new T.BoxGeometry(.09,5,.08).toNonIndexed();
+const cadMaterial=new T.MeshStandardMaterial(),shaderMaterial=new T.MeshStandardMaterial();
+const mixedScene=new T.Scene(),mixedCamera=new T.PerspectiveCamera(45,1,.01,1000);
+const hybrid=await createFacingBatch(mixedScene,nearCad,cadMaterial,[new T.Matrix4()],createPreparationBudget(),{screenLod:true,shaderLod:{geometry:shaderProfile,material:shaderMaterial,minDepth:2}});
+function atDistance(z,exactProtected=false){
+ mixedCamera.position.set(0,0,z);mixedCamera.lookAt(0,0,0);mixedCamera.updateMatrixWorld(true);
+ hybrid.update(mixedCamera.position,null,{camera:mixedCamera,viewportHeight:1080,maxPixelError:1.25,exactProtected});
+ return mixedScene.children.find(mesh=>mesh.material===shaderMaterial).count;
+}
+assert.equal(atDistance(.5),0);
+assert.equal(atDistance(4),1);
+assert.equal(hybrid.stats().triangles,12);
+assert.equal(atDistance(4,true),0);
 console.log(JSON.stringify({pass:true,report}));

@@ -1,3 +1,5 @@
+import {prepareUprightGeometry594} from './upright-side-holes-v594.mjs';
+import {applyUprightHoleShader,shaderUprightTemplate,uprightShaderSources} from './upright-hole-shader.mjs';
 import {mekikBraceSeats} from './mekik-entry-facing.mjs';
 import {straightTieTemplate} from './deep-straight-tie.mjs';
 
@@ -75,6 +77,7 @@ async function makeViewer(host,data,templates,accessoryGeometries=new Map(),opti
   if(!cadGroups.has(key)){
    let template=innerPostTemplate605(templates[p.name],p.innerPosts605);
    if(deepPost)template=uprightTemplate597(template,p.sy);
+   else if(p.name==='b2bFrame')template=shaderUprightTemplate(template);
    else if(p.name==='deepStraightTie')template=straightTieTemplate(template,p.tieSpan);
    else if(p.name==='driveConsole')template=driveConsoleTemplate597(template,p.consoleSpan);
    else if(p.name==='mekikBeam')template=connectorTemplate597(template,0,p.profileHeight598);
@@ -95,7 +98,10 @@ async function makeViewer(host,data,templates,accessoryGeometries=new Map(),opti
   }
   await yieldPreparation();
  }
- for(const {geometry,tint,finish,matrices,protectedLod} of prepared605.values()){const surface=new Surface({color:tint,roughness:.42,metalness:finish==='galvanized'?.6:.4});materials.push(surface);const facing=await createFacingBatch(scene,geometry,surface,matrices,budget,{screenLod:true,protectedLod});if(facing){facingBatches.push(facing);continue;}const mesh=new THREE.InstancedMesh(geometry,surface,matrices.length);await populateInstances(mesh,matrices,budget);scene.add(mesh);await yieldPreparation();}
+ renderer.domElement.dataset.shaderUprights=String([...prepared605.values()].reduce((sum,batch)=>sum+(batch.geometry.userData.postHoleShader?batch.matrices.length:0),0));
+ for(const {geometry,tint,finish,matrices,protectedLod} of prepared605.values()){const surface=new Surface({color:tint,roughness:.42,metalness:finish==='galvanized'?.6:.4});materials.push(surface);const pattern=geometry.userData.postHoleShader,source=pattern&&uprightShaderSources.get(pattern);let shaderLod;
+ if(source){const material=applyUprightHoleShader(surface.clone(),pattern);materials.push(material);shaderLod={geometry,material,minDepth:2};}
+ const exactGeometry=source?prepareUprightGeometry594(source):geometry;const facing=await createFacingBatch(scene,exactGeometry,surface,matrices,budget,{screenLod:true,protectedLod,shaderLod});if(facing){facingBatches.push(facing);continue;}const mesh=new THREE.InstancedMesh(exactGeometry,surface,matrices.length);await populateInstances(mesh,matrices,budget);scene.add(mesh);await yieldPreparation();}
  for(const ring of data.floorLoops||[]){const shape=new THREE.Shape(ring.map(p=>new THREE.Vector2(p.x,-p.z))),floorGeometry=new THREE.ShapeGeometry(shape),floorMaterial=new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide});geometries.push(floorGeometry);materials.push(floorMaterial);const floor=new THREE.Mesh(floorGeometry,floorMaterial);floor.rotation.x=-Math.PI/2;floor.position.y=-.01;scene.add(floor);}
  const nativeBatches=nativeRenderBatches(data.racks,accessoryGeometries);
  for(const p of nativeBatches.batches){const mat=p.palletStop?new THREE.MeshLambertMaterial({color:p.color,emissive:p.color,emissiveIntensity:.22,side:THREE.DoubleSide}):new Surface({color:p.color,roughness:p.roughness,metalness:p.metalness});materials.push(mat);if(!geometries.includes(p.geometry))geometries.push(p.geometry);if(!p.load){const facing=await createFacingBatch(scene,p.geometry,mat,p.matrices,budget,{screenLod:true});if(facing){facingBatches.push(facing);continue;}}const mesh=new THREE.InstancedMesh(p.geometry,mat,p.matrices.length);await populateInstances(mesh,p.matrices,budget);mesh.name=p.name;scene.add(mesh);if(p.load)palletMeshes.push(mesh);}
