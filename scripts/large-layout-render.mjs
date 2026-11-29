@@ -142,8 +142,8 @@ export function shareLayoutPlanGeometry(html){
       if(node.hasAttribute('data-rafex-known-rack'))return old.get(node.dataset.rafexKnownRack);
       return node;
     });`);
-  replace('<div class="m2-floor-canvas"><svg id="m2LayoutSvg"',
-    '<div class="m2-outline-toolbar"><button type="button" id="m2B2BOutlineButton" aria-pressed="false" onclick="m2ToggleB2BOutline()">B2B Çizgi Görünümü</button></div><div class="m2-floor-canvas"><svg id="m2LayoutSvg"');
+  replace('<div class="m2-floor-canvas-wrap">',
+    '<div class="m2-outline-toolbar"><button type="button" id="m2B2BOutlineButton" aria-pressed="false" onclick="m2ToggleB2BOutline()">B2B Çizgi Görünümü</button></div><div class="m2-floor-canvas-wrap">');
   replace('      const m2SharedPlanRegistries=new WeakMap();',`      let m2B2BOutline=false;
       function m2ToggleB2BOutline(){
         m2B2BOutline=!m2B2BOutline;
@@ -173,7 +173,7 @@ export function shareLayoutPlanGeometry(html){
           }
           const dimensionsV212=`);
   replace('        const sharedPlans=!exporting','        planSvg?.toggleAttribute("data-rafex-b2b-outline-view",m2B2BOutline&&!exporting);\n        const sharedPlans=!exporting');
-  const outlineCss='<style data-rafex-b2b-outline-style>.m2-outline-toolbar{display:flex;flex-wrap:wrap;align-items:stretch;justify-content:flex-end;gap:8px;margin:0 0 6px}.m2-outline-toolbar button{background:#f1f6f2;border:1px solid #b8cbbd;color:#194a35}.m2-outline-toolbar button[aria-pressed="true"]{background:#194a35;color:#fff}[data-rafex-b2b-outline]>.m2-layout-rack{fill:transparent!important;stroke:#305548!important;stroke-width:1;vector-effect:non-scaling-stroke}[data-rafex-b2b-outline]>.m2-layout-rack.selected{stroke:#e05524!important;stroke-width:2.5!important}[data-rafex-b2b-outline="double"]>.m2-layout-rack,[data-rafex-b2b-outline="double"]>.m2-layout-rack.selected{stroke:transparent!important}[data-rafex-b2b-outline]>.m2-b2b-outline-row{fill:none;stroke:#305548;stroke-width:1;vector-effect:non-scaling-stroke;pointer-events:none}[data-rafex-b2b-outline]>.m2-layout-rack.selected~.m2-b2b-outline-row{stroke:#e05524;stroke-width:2.5}[data-rafex-b2b-outline]>text{fill:#183f32;font-weight:700;text-anchor:middle;dominant-baseline:central;pointer-events:none;paint-order:stroke;stroke:#f8faf9;stroke-width:2;vector-effect:non-scaling-stroke}</style>';
+  const outlineCss='<style data-rafex-b2b-outline-style>.m2-outline-toolbar{display:flex;flex-wrap:wrap;align-items:stretch;justify-content:flex-start;gap:8px;margin:0 0 6px}.m2-outline-toolbar button{background:#f1f6f2;border:1px solid #b8cbbd;color:#194a35}.m2-outline-toolbar button[aria-pressed="true"]{background:#194a35;color:#fff}[data-rafex-b2b-outline]>.m2-layout-rack{fill:transparent!important;stroke:#305548!important;stroke-width:1;vector-effect:non-scaling-stroke}[data-rafex-b2b-outline]>.m2-layout-rack.selected{stroke:#e05524!important;stroke-width:2.5!important}[data-rafex-b2b-outline="double"]>.m2-layout-rack,[data-rafex-b2b-outline="double"]>.m2-layout-rack.selected{stroke:transparent!important}[data-rafex-b2b-outline]>.m2-b2b-outline-row{fill:none;stroke:#305548;stroke-width:1;vector-effect:non-scaling-stroke;pointer-events:none}[data-rafex-b2b-outline]>.m2-layout-rack.selected~.m2-b2b-outline-row{stroke:#e05524;stroke-width:2.5}[data-rafex-b2b-outline]>text{fill:#183f32;font-weight:700;text-anchor:middle;dominant-baseline:central;pointer-events:none;paint-order:stroke;stroke:#f8faf9;stroke-width:2;vector-effect:non-scaling-stroke}</style>';
   replace('</head>',outlineCss+'</head>');
   const sharedFeetStart=html.indexOf('  function renderSharedFeet(state,svg){');
   const sharedFeetEnd=html.indexOf('  function decorate(){',sharedFeetStart);

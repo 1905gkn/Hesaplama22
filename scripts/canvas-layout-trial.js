@@ -29,8 +29,8 @@
    if(enabled)schedule();else clear();
   };
   const wrap=svg.closest('.m2-floor-canvas-wrap');
-  const toolbar=wrap?.querySelector('.m2-outline-toolbar');
-  if(toolbar)toolbar.prepend(button);
+  const toolbar=wrap?.previousElementSibling;
+  if(toolbar?.classList.contains('m2-outline-toolbar'))toolbar.prepend(button);
   else (wrap||svg).before(button);
  }
  async function paint(){
