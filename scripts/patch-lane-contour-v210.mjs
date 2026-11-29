@@ -53,7 +53,8 @@ export function selectedFramesV429(){
   }
   if(dirtyScenes.size||dirtyGroups.size)queue();
  });
- observer.observe(document.body,{subtree:true,childList:true,attributes:true,attributeOldValue:true,attributeFilter:['class','viewBox','x','y','width','height']});
+ const drawingPage=document.getElementById('page');
+ if(drawingPage)observer.observe(drawingPage,{subtree:true,childList:true,attributes:true,attributeOldValue:true,attributeFilter:['class','viewBox','x','y','width','height']});
  window.addEventListener('resize',schedule,{passive:true});schedule();
 }
 
