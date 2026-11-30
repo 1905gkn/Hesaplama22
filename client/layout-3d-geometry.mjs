@@ -2,7 +2,7 @@ import {isSharedDepthMember} from './depth-shared-support.mjs';
 import {upgradeMekikStepped} from './mekik-stepped.mjs';
 import {b2bFrameLayout} from './layout-3d-b2b-placement.mjs';
 // System-specific local geometry in metres. The viewer applies world placement.
-export function rackParts(r,{cad=false,driveConsole=false,driveRail=false,driveVisualLevel=y=>y,railSeats=null,railBearings=null,railScaleX=null,braceSeats=null,nativeAccessories=false,simple=false,palletInstances=false}={}){
+export function rackParts(r,{cad=false,driveConsole=false,driveRail=false,driveExtraCad=false,driveVisualLevel=y=>y,railSeats=null,railBearings=null,railScaleX=null,braceSeats=null,nativeAccessories=false,simple=false,palletInstances=false}={}){
  r=upgradeMekikStepped(r);
  const parts=[];
  const box=(kind,x,y,z,w,h,d,rx=0,rz=0)=>{if([x,y,z,w,h,d].every(Number.isFinite)&&w>0&&h>0&&d>0)parts.push({kind,x,y,z,w,h,d,rx,rz});};
@@ -96,6 +96,13 @@ export function rackParts(r,{cad=false,driveConsole=false,driveRail=false,driveV
  }
  // The terminal support is a single profile: no frame or diagonal bay.
  // CAD posts are supplied separately by cadPlacements.
+ if(r.system==='drive'&&r.hasExtra&&!driveExtraCad){
+  const pitch=(r.width-r.foot)/r.bays,z=(r.depth-r.foot)/2;
+  for(let lane=0;lane<=r.bays;lane++){
+   const x=-(r.width-r.foot)/2+lane*pitch;
+   if(!isSharedDepthMember(r,x,z))box('foot',x,r.height/2,z,r.foot,r.height,r.foot);
+  }
+ }
  if(r.system==='mekik2'&&r.mekikStepped&&r.hasExtra){const s=r.mekikStepped,pitch=(r.width-r.foot)/r.bays;for(let row=0;row<=r.bays;row++){const heights=s.lanes?.filter(l=>l.index===row-1||l.index===row).map(l=>l.model.height/1000);post(-r.width/2+r.foot/2+row*pitch,(r.depth-r.foot)/2,heights?Math.max(...heights):r.height);}}
  if(simple&&r.system==='b2b'){
   const {depth:fd,centers}=b2bFrameLayout(r);

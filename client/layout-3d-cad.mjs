@@ -11,20 +11,37 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {DRACOLoader} from 'three/examples/jsm/loaders/DRACOLoader.js';
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-const cache=new Map();let sharedLoader;
+const cache=new Map(),terminalPostCache=new WeakMap();let sharedLoader;
 function cadLoader(){
  if(!sharedLoader){const draco=new DRACOLoader();draco.setDecoderPath('/draco/');draco.setDecoderConfig({type:'wasm'});draco.setWorkerLimit(2);sharedLoader=new GLTFLoader();sharedLoader.setDRACOLoader(draco);sharedLoader.setMeshoptDecoder(MeshoptDecoder);}
  return sharedLoader;
 }
 export async function loadLayoutCad(racks){
  const names=new Set();for(const r of racks){if(['mekik2','drive'].includes(r.system))names.add('deepStraightTie');if(r.system==='b2b'){names.add('b2bFrame');names.add('b2bBeam');}if(r.system==='mr')names.add('mrBeam');if(r.system==='mekik2'){names.add('mekikPost');names.add('mekikBeam')}if(r.system==='drive'){names.add('drivePost');names.add('b2bBeam');names.add('driveConsole');names.add('driveRail')}}
- return Object.fromEntries(await Promise.all([...names].map(async name=>{
+ const templates=Object.fromEntries(await Promise.all([...names].map(async name=>{
   if(!cache.has(name))cache.set(name,(async()=>{
    const loader=cadLoader();
    const paths={deepStraightTie:'/deep-straight-tie.glb',b2bFrame:'/b2b-ayak.glb',b2bBeam:'/b2b-travers.glb',mrBeam:'/mr-zs-travers.glb',drivePost:'/drive-in/drive-in-ayak-top.glb',driveConsole:'/drive-in/drive-in-konsol.glb',driveRail:'/drive-in/drive-in-ray.glb',mekikPost:'/layout-mekik-post.glb',mekikBeam:'/mekik-front-travers.glb'};
    const gltf=await loader.loadAsync(paths[name]+'?v=layout445');return prepareCad(gltf.scene,name);
   })().catch(e=>{cache.delete(name);throw e}));return [name,await cache.get(name)];
  })));
+ if(templates.drivePost&&racks.some(r=>r.system==='drive'&&r.hasExtra))templates.driveExtraPost=driveTerminalPost(templates.drivePost);
+ return templates;
+}
+
+export function driveTerminalPost(frame){
+ if(terminalPostCache.has(frame))return terminalPostCache.get(frame);
+ const source=frame.geometries.filter(g=>g.userData.uprightCandidate594).sort((a,b)=>b.boundingBox.max.z-a.boundingBox.max.z)[0];
+ if(!source)return null;
+ const origin=source.boundingBox.getCenter(new THREE.Vector3());
+ origin.y=source.boundingBox.min.y;
+ const geometry=source.clone().translate(-origin.x,-origin.y,-origin.z);
+ geometry.computeBoundingBox();
+ const size=geometry.boundingBox.getSize(new THREE.Vector3());
+ const postHoleFaces=(frame.postHoleFaces||[]).filter(f=>f.at>=source.boundingBox.min.z-.00002&&f.at<=source.boundingBox.max.z+.00002).map(f=>({...f,at:f.at-origin.z}));
+ const template={cadKind:'drivePost',geometries:[geometry],finishes:['paint'],width:size.x,height:size.y,depth:size.z,postHoleFaces};
+ terminalPostCache.set(frame,template);
+ return template;
 }
 // Scan CAD contact planes without allocating vectors/arrays per triangle.
 export function cadPlanarFaces(g,axis){
@@ -110,6 +127,13 @@ export function cadPlacements(r,templates){
   for(let lane=0;lane<r.bays;lane++)for(const y of ys)for(const mount of postMounts){add(beamName,-r.width/2+r.foot/2+(lane+.5)*pitch,y,r.system==='drive'?mount.z-mount.side*(beam.connectorContactZ??beam.connectorMinZ??-(beam.depth||.063)/2)+mount.side*.0002:mount.z-(t.postCenters?.[0]??.02)+(t.frontHoleFace??t.postHoleFaces?.[0]?.at??.06)-(beam.connectorContactZ??.0275)+.0002,deepBeamScale(r,t,beam),sy,1);out.at(-1).ry=r.system==='drive'?(mount.side<0?Math.PI:0):0;if(r.system==='mekik2')out.at(-1).connectorDy=connectorPhase597(t,beam,r.height/t.height,out.at(-1).y);}
 
 
+ }
+ if(r.system==='drive'&&r.hasExtra&&templates.driveExtraPost){
+  const t=templates.driveExtraPost,pitch=(r.width-r.foot)/r.bays,z=(r.depth-r.foot)/2;
+  for(let lane=0;lane<=r.bays;lane++){
+   const x=-(r.width-r.foot)/2+lane*pitch;
+   if(!isSharedDepthMember(r,x,z))add('driveExtraPost',x,0,z,r.foot/t.width,r.height/t.height,1);
+  }
  }
  if(r.system==='drive'&&templates.driveConsole){
   const pitch=(r.width-r.foot)/r.bays,t=templates.driveConsole,factor=70/59,rail=templates.driveRail,railScale=rail?.height ? .15/rail.height : 1,seatDrop=t.consoleLip!=null ? t.consoleLip-t.consoleBearing.at : rail?.consoleBearing?(rail.consoleBearing.at-rail.consoleBearing.bottom)*railScale:.15;
