@@ -61,6 +61,17 @@ function prepareFrontTopTraverse(model){
   oriented.add(source);
   return {model:oriented,span:2000*(beam.mountHalfSpan||1.35),height:1000*(beam.referenceHeight||.12),contact:1000*(beam.connectorContactZ??beam.connectorMinZ??-beam.depth/2)};
 }
+const frontMounts=new WeakMap();
+function frontUprightMount(source){
+  if(frontMounts.has(source))return frontMounts.get(source);
+  const {center,size}=metricsOf(source),post=new THREE.Box3();
+  source.traverse(part=>{
+    if(part.isMesh&&/HR[_\s-]*\d+[_\s-]*AYAK/i.test(part.name))post.union(new THREE.Box3().setFromObject(part));
+  });
+  const mount=post.isEmpty()?{width:1,inset:0}:{width:post.getSize(new THREE.Vector3()).x/size.x,inset:center.y+size.y/2-post.max.y};
+  frontMounts.set(source,mount);
+  return mount;
+}
 function cloneAtPhysicalScale(source, scale, material, orientation = {}) {
   const clone = source.clone(true);
   clone.traverse((part) => {
@@ -202,7 +213,7 @@ class DriveInFrontViewer {
           loader.loadAsync(source("drive-in-konsol")),
           loader.loadAsync(source("drive-in-arabag")),
           loader.loadAsync(source("drive-in-palet")),
-          loader.loadAsync("/b2b-travers.glb").then(({scene})=>prepareFrontTopTraverse(scene)),
+          loader.loadAsync("/b2b-travers.glb").then(({scene})=>prepareFrontTopTraverse(scene)).catch(error=>{console.warn("Drive-In üst traversi yüklenemedi",error);return null;}),
         ]).finally(() => draco.dispose());
       }
       const [ayak, ray, konsol, arabag, palet, topTraverse] = await sharedModelsPromise;
@@ -293,9 +304,11 @@ class DriveInFrontViewer {
     if(topTraverse){
       const firstFrame=stepped?.frames?.[0];
       const height=firstFrame?.height||rackHeight;
-      const scale=new THREE.Vector3(bayClear/topTraverse.span,1,140/topTraverse.height);
+      const mount=frontUprightMount(this.models.ayak);
+      const scale=new THREE.Vector3((bayPitch-uprightWidth*mount.width)/topTraverse.span,1,140/topTraverse.height);
       const {size,center}=metricsOf(topTraverse.model);
-      const y=frontY-(firstFrame?.start||0)-topTraverse.contact-center.y+.2;
+      const inset=mount.inset*(firstFrame?firstFrame.depth/ayakSize.y:1);
+      const y=frontY-(firstFrame?.start||0)-inset-topTraverse.contact-center.y+.2;
       for(let bay=0;bay<FRONT_DISPLAY_BAYS;bay++){
         const x=uprightWidth/2+(bay+.5)*bayPitch;
         this.addPart(topTraverse.model,scale,new THREE.Vector3(x,y,height-size.z*scale.z/2),technicalMaterials.topTraverse,{rotateY:false,rotationZ:Math.PI});
