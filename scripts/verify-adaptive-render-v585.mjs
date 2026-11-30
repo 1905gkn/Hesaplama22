@@ -8,7 +8,7 @@ const env={devicePixelRatio:2,setTimeout:fn=>{timers.set(++sequence,fn);return s
 const q=adaptiveRenderQuality({renderer,render:()=>renders++,env});q.pause(false);assert.equal(ratio,1.5);
 q.move();assert.equal(ratio,1);assert.equal(q.pixelError(),1.5);
 for(let i=0;i<20;i++){q.move();q.frame(i*40);q.cost(40,null);}
-assert.equal(ratio,.7);assert(q.pixelError()>1.5);assert.equal(q.stats().frameP95Ms,40);
+assert.equal(ratio,.8);assert(q.pixelError()>1.5);assert.equal(q.stats().frameP95Ms,40);
 assert.equal(timers.size,1);timers.values().next().value();timers.clear();assert.equal(ratio,1.5);assert.equal(q.pixelError(),.35);
 q.move();q.frame(1000);q.frame(2000);assert.equal(q.stats().frameSamples,0,'Idle/event gaps are not reported as slow rendered frames');
 q.pause(true);const before=changes.length;q.move();assert.equal(timers.size,0);assert.equal(changes.length,before,'Hidden cached area must not resize shared renderer');
@@ -18,7 +18,7 @@ const noGpu=createRenderGpuTimer(renderer);noGpu.begin();noGpu.end();assert.equa
 const events=adaptiveRenderQuality({renderer,env});events.pause(false);events.move();for(let i=0;i<25;i++)events.frame(i*100);assert.equal(ratio,1,'Sparse input events alone must not lower quality');
 for(let i=0;i<25;i++)events.cost(2,40,1);assert.equal(ratio,1,'A stale GPU sample must not repeatedly lower quality');
 events.cost(2,40,2);assert.equal(ratio,.85,'Two fresh expensive samples reduce motion detail');
-events.cost(2,60,3);assert.equal(ratio,.7,'One very slow GPU sample triggers a response');events.dispose();
+events.cost(2,60,3);assert.equal(ratio,.75,'A measured expensive GPU draw permits the 0.75 fallback');events.dispose();
 let available=false,disjoint=false,deleted=0,started=0,ended=0;
 const gl={QUERY_RESULT_AVAILABLE:1,QUERY_RESULT:2,CURRENT_QUERY:3,getExtension:()=>({GPU_DISJOINT_EXT:4,TIME_ELAPSED_EXT:5}),getParameter:()=>disjoint,getQuery:()=>null,createQuery:()=>({}),beginQuery:()=>started++,endQuery:()=>ended++,deleteQuery:()=>deleted++,getQueryParameter:(_,key)=>key===1?available:12000000};
 const gpu=createRenderGpuTimer({getContext:()=>gl});gpu.begin();gpu.end();assert.equal(started,1);assert.equal(ended,1);assert.equal(deleted,0);

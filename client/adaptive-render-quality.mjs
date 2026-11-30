@@ -1,5 +1,5 @@
 // Rendering quality only: saved engineering geometry and export data stay exact.
-export function adaptiveRenderQuality({renderer,render=()=>{},idleRatio=1.5,motionPixelError=1.5,mode,env=globalThis}){
+export function adaptiveRenderQuality({renderer,render=()=>{},idleRatio=1.5,motionPixelError=1.5,mode,standardTriangleTarget=15000000,env=globalThis}){
  const deviceRatio=Number(env.devicePixelRatio)||1;
  const ratioForMode=()=>Math.min(deviceRatio,mode==="lite"?.75:mode==="standard"?1:idleRatio);
  const idleError=()=>mode==="lite"?2.5:mode==="standard"?1.25:.35;
@@ -7,7 +7,8 @@ export function adaptiveRenderQuality({renderer,render=()=>{},idleRatio=1.5,moti
  let ratio=idle,moving=false,active=true,timer=null,last=null,samples=[],slow=0,disposed=false;
  let motionRatio=Math.min(idle,1),error=motionPixelError,lastGpuSample=0,trianglePressure=1;
  let recoveryBlocked=false,recoveryFrom=null;
- const triangleTarget=()=>mode==="lite"?8000000:mode==="standard"?15000000:mode==="hd"?30000000:null;
+ let motionRatioFloor=.8;
+ const triangleTarget=()=>mode==="lite"?8000000:mode==="standard"?standardTriangleTarget:mode==="hd"?30000000:null;
  const pixelError=()=>{
   const base=moving?(mode==="lite"?Math.max(3,error):error):idleError();
   return triangleTarget()?base*trianglePressure:base;
@@ -31,12 +32,13 @@ export function adaptiveRenderQuality({renderer,render=()=>{},idleRatio=1.5,moti
   cost(cpuMs,gpuMs,gpuSample=0){
    if(!active||disposed||!moving)return;
    const freshGpu=gpuSample!==lastGpuSample&&gpuMs!==null;lastGpuSample=gpuSample;
+   if(freshGpu&&gpuMs>16)motionRatioFloor=.75;
    if(freshGpu&&gpuMs>=50)slow+=8;
    else if(freshGpu&&gpuMs>25)slow+=4;
    else if(cpuMs>25)slow++;
    else if(freshGpu)slow=Math.max(0,slow-2);
    if(slow>=8){
-    const nextRatio=Math.max(Math.min(idle,.65),Math.round((motionRatio-.15)*100)/100);
+    const nextRatio=Math.max(Math.min(idle,motionRatioFloor),Math.round((motionRatio-.15)*100)/100);
     const nextError=Math.min(3,error+.5);slow=0;
     if(nextRatio===motionRatio&&nextError===error)return;
     motionRatio=nextRatio;error=nextError;setRatio(motionRatio);render();

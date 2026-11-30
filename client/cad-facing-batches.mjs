@@ -89,7 +89,7 @@ export async function createFacingBatch(scene,geometry,material,matrices,budget,
  if(heavyScreenLod&&!options.shaderLod)for(const tolerance of [.02,.08]){const previous=lods.at(-1);if(previous&&previous.geometry.index.count<3000)break;const next=await prepareScreenLod(previous?.geometry||geometry,budget,{tolerance,allowProtected:!!options.protectedLod});if(next){const error=next.error+(previous?.error||0);lods.push({...next,error});}}
  const inverse=matrices.map(m=>m.determinant()>0?m.clone().invert():null),cameraPoints=inverse.map(()=>new THREE.Vector3()),meshes=[];
  if(!geometry.boundingBox)geometry.computeBoundingBox();
- if(heavyScreenLod||(options.protectedLod&&canUseScreenLod)){
+ if(!options.shaderLod&&!options.uprightPart&&(heavyScreenLod||(options.protectedLod&&canUseScreenLod))){
   const size=geometry.boundingBox.getSize(new THREE.Vector3()),center=geometry.boundingBox.getCenter(new THREE.Vector3());
   const errorAxes=['x','y','z'].sort((a,b)=>size[a]-size[b]).slice(0,2);
   const proxy=new THREE.BoxGeometry(size.x,size.y,size.z);
@@ -131,7 +131,7 @@ export async function createFacingBatch(scene,geometry,material,matrices,budget,
    mesh.instanceMatrix.needsUpdate=true;
   }
  }
- return {update(camera,frustum,view){
+ return {uprightPart:Boolean(options.uprightPart||options.shaderLod),update(camera,frustum,view){
   for(let parent=scene;parent;parent=parent.parent)if(!parent.visible)return;
   let changed=!last.equals(camera);
   const height=view?.viewportHeight,fov=view?.camera.fov,aspect=view?.camera.aspect,error=options.protectedLod&&view?.exactProtected?0:view?.maxPixelError??.35;
@@ -140,11 +140,12 @@ export async function createFacingBatch(scene,geometry,material,matrices,budget,
   else if(lastPlanes[0]!==Infinity){lastPlanes.fill(Infinity);changed=true;}
   if(!changed)return;last.copy(camera);
   for(let i=0;i<worldBounds.length;i++)inView[i]=!frustum||frustum.intersectsBox(worldBounds[i]);
-  coarse.fill(0);
+  if(!view||error<=0||!lods.length)coarse.fill(0);
   if(view&&error>0&&lods.length){
    const m=view.camera.matrixWorldInverse.elements;
    const focalLength=height/(2*Math.tan(fov*Math.PI/360));
    for(let i=0;i<coarse.length;i++){
+    const previousLevel=coarse[i];coarse[i]=0;
     if(!inView[i]||!inverse[i])continue;
     // Closest camera-space corner of the world bounds. Long rails no longer
     // look artificially close when their length runs across the screen.
@@ -154,13 +155,13 @@ export async function createFacingBatch(scene,geometry,material,matrices,budget,
     if(!view.moving){
      if(options.protectedLod&&depth<4)continue;
      if(options.shaderLod){
-      const detailDistance=view.hd?4:options.shaderLod.minDepth||0;
+      const detailDistance=options.shaderLod.minDepth||0;
       const holePixels=(options.shaderLod.holeSize||0)*focalLength*(view.pixelRatio||1)/depth;
       if(depth<detailDistance&&(!view.hd||holePixels>=3))continue;
      }
     }
     const maxError=error*depth/focalLength;
-    for(let level=lods.length-1;level>=0;level--)if(!((lods[level].boxProxy||lods[level].shaderProxy)&&view.exactProtected)&&lods[level].error*scales[level][i]<=maxError){coarse[i]=level+1;break;}
+    for(let level=lods.length-1;level>=0;level--)if(!((lods[level].boxProxy||lods[level].shaderProxy)&&view.exactProtected)&&lods[level].error*scales[level][i]*(previousLevel===level+1?.8:1)<=maxError){coarse[i]=level+1;break;}
    }
   }
   for(let i=0;i<inverse.length;i++)if(inView[i]&&inverse[i]&&!coarse[i])cameraPoints[i].copy(camera).applyMatrix4(inverse[i]);
@@ -176,5 +177,5 @@ export async function createFacingBatch(scene,geometry,material,matrices,budget,
    for(const i of source)if(inView[i]&&coarse[i]===level+1)visible[count++]=i;
    applyVisibility(mesh,count);
   }
- },dispose(){for(const level of lods)if(level.owned)level.geometry.dispose();},stats(){const drawn=[...meshes,...coarseMeshes].flatMap(targets);return {batches:drawn.length,visible:drawn.filter(m=>m.count>0).length,coarseInstances:coarseMeshes.flatMap(targets).reduce((sum,m)=>sum+m.count,0),triangles:drawn.reduce((sum,m)=>sum+Math.min(m.geometry.index?.count??m.geometry.attributes.position.count,m.geometry.drawRange.count)/3*m.count,0),fullTriangles:(geometry.index?.count??geometry.attributes.position.count)/3*matrices.length};}};
+ },dispose(){for(const level of lods)if(level.owned)level.geometry.dispose();},stats(){const drawn=[...meshes,...coarseMeshes].flatMap(targets);return {batches:drawn.length,visible:drawn.filter(m=>m.count>0).length,boxProxyInstances:coarseMeshes.reduce((sum,mesh,i)=>sum+(lods[i].boxProxy?targets(mesh).reduce((n,part)=>n+part.count,0):0),0),coarseInstances:coarseMeshes.flatMap(targets).reduce((sum,m)=>sum+m.count,0),triangles:drawn.reduce((sum,m)=>sum+Math.min(m.geometry.index?.count??m.geometry.attributes.position.count,m.geometry.drawRange.count)/3*m.count,0),fullTriangles:(geometry.index?.count??geometry.attributes.position.count)/3*matrices.length};}};
 }

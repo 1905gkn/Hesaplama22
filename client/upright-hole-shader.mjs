@@ -1,3 +1,5 @@
+import {DataTexture,RedFormat,UnsignedByteType,RepeatWrapping,LinearFilter,LinearMipmapLinearFilter} from 'three';
+import {cadPlanarFaces} from './layout-3d-cad.mjs';
 import {planeHoles597} from './hook-hole-joint-v597.mjs';
 import {solidInnerPost605} from './inner-post-v605.mjs';
 
@@ -6,11 +8,10 @@ const patterns=new WeakMap();
 export const uprightShaderSources=new WeakMap();
 const period=.1;
 
-function repeatingPattern(source,face){
- if(patterns.has(source))return patterns.get(source);
+function facePattern(source,face,axis){
  const bounds=source.boundingBox;
  const bottom=bounds.min.y;
- const holes=planeHoles597(source,'z',face.at,'y',true,.00035);
+ const holes=planeHoles597(source,axis,face.at,'y',true,.00035);
  const rows=new Map();
  for(const hole of holes){
   if(hole.width<.005||hole.width>.035||hole.height<.005||hole.height>.035)continue;
@@ -28,10 +29,25 @@ function repeatingPattern(source,face){
   const hole=group[Math.floor(group.length/2)];
   return {x:hole.x,phase:hole.phase,width:hole.width,height:hole.height,first:group[0].physicalY,contour:hole.contour.map(([x,y])=>[x-hole.x,y-hole.y])};
  });
- const section=solidInnerPost605(source);
+ const across=axis==='z'?'x':'z';
+ return {axis,depth:face.at,shapes,bounds:[bounds.min[across],bounds.max[across]]};
+}
+
+function repeatingPattern(source,face){
+ if(patterns.has(source))return patterns.get(source);
+ const front=facePattern(source,face,'z');
+ if(!front)return null;
+ const bounds=source.boundingBox,faces=[front];
+ const sides=cadPlanarFaces(source,'x');
+ for(const edge of [bounds.min.x,bounds.max.x]){
+  const candidate=sides.find(surface=>Math.abs(surface.at-edge)<.001);
+  const side=candidate&&facePattern(source,candidate,'x');
+  if(side)faces.push(side);
+ }
+ const section=solidInnerPost605(source,'y',.001);
  if(section===source)return null;
  const solid=section.clone();
- const pattern={bottom,depth:face.at,shapes};
+ const pattern={bottom:bounds.min.y,depth:front.depth,shapes:front.shapes,faces,bounds:[bounds.min.x,bounds.max.x,bounds.min.z,bounds.max.z]};
  solid.userData={...solid.userData,postHoleShader:pattern};
  uprightShaderSources.set(pattern,source);
  patterns.set(source,solid);
@@ -55,34 +71,82 @@ export function shaderUprightTemplate(template){
 }
 
 const scalar=value=>"("+value.toFixed(8)+")";
+const sdfTextures=new WeakMap();
+const sdfRange=.008;
+
+function contourDistance(x,y,ring){
+ let square=Infinity,inside=false;
+ for(let i=0;i<ring.length;i++){
+  const [ax,ay]=ring[i],[bx,by]=ring[(i+1)%ring.length];
+  const dx=bx-ax,dy=by-ay,px=x-ax,py=y-ay;
+  const t=Math.min(1,Math.max(0,(px*dx+py*dy)/Math.max(dx*dx+dy*dy,1e-16)));
+  square=Math.min(square,(px-t*dx)**2+(py-t*dy)**2);
+  if((ay>y)!==(by>y)&&x<ax+(y-ay)*dx/dy)inside=!inside;
+ }
+ return Math.sqrt(square)*(inside?-1:1);
+}
+
+export function uprightHoleSdf(pattern){
+ if(sdfTextures.has(pattern))return sdfTextures.get(pattern);
+ const width=64,height=128,data=new Uint8Array(width*height);
+ const [left,right]=pattern.bounds;
+ const first=Math.min(...pattern.shapes.map(hole=>hole.first));
+ for(let row=0;row<height;row++)for(let col=0;col<width;col++){
+  const y=(row+.5)*period/height+first,x=left+(col+.5)*(right-left)/width;
+  let distance=sdfRange;
+  for(const hole of pattern.shapes){
+   const dx=x-hole.x;
+   if(Math.abs(dx)>hole.width/2+sdfRange)continue;
+   const dy=((y-hole.first+period*1.5)%period)-period/2;
+   if(Math.abs(dy)>hole.height/2+sdfRange)continue;
+   distance=Math.min(distance,contourDistance(dx,dy,hole.contour));
+  }
+  data[row*width+col]=Math.round((.5+Math.max(-sdfRange,distance)/(2*sdfRange))*255);
+ }
+ const texture=new DataTexture(data,width,height,RedFormat,UnsignedByteType);
+ texture.wrapS=texture.wrapT=RepeatWrapping;
+ texture.minFilter=LinearMipmapLinearFilter;
+ texture.magFilter=LinearFilter;
+ texture.generateMipmaps=true;
+ texture.needsUpdate=true;
+ const result={texture,first};
+ sdfTextures.set(pattern,result);
+ return result;
+}
 
 export function applyUprightHoleShader(material,pattern){
- const signature=JSON.stringify(pattern);
- material.alphaToCoverage=true;
- material.customProgramCacheKey=()=>signature;
- const holeCode=pattern.shapes.map(hole=>{
-  const edges=hole.contour.map(([ax,ay],i)=>{
-   const [bx,by]=hole.contour[(i+1)%hole.contour.length];
-   return 'rafexHoleEdge(p,vec2('+[ax,ay].map(scalar).join(',')+'),vec2('+[bx,by].map(scalar).join(',')+'),distanceSquared,inside);';
-  }).join('\n');
-  return `
-   {
-    vec2 p=vec2(rafexPost.x-${scalar(hole.x)},mod(rafexPost.y-${scalar(hole.phase)}+.05,.10)-.05);
-    float widthOnScreen=min(${scalar(hole.height)}/rafexPixel.y,${scalar(hole.width)}/rafexPixel.x);
-    if(rafexPost.y>=${scalar(hole.first-hole.height/2)}&&abs(p.x)<${scalar(hole.width/2+.002)}&&abs(p.y)<${scalar(hole.height/2+.002)}){
-     float distanceSquared=1.0;bool inside=false;
-     ${edges}
-     float signedDistance=sqrt(distanceSquared)*(inside?-1.0:1.0);
-     float pixel=max(rafexPixel.x,rafexPixel.y);
-     if(widthOnScreen>=1.5){
-      float coverage=smoothstep(-pixel*.5,pixel*.5,signedDistance);
-      if(coverage<=0.0)discard;
+ const [left,right,near,far]=pattern.bounds;
+ const faceEntries=(pattern.faces||[{...pattern,axis:'z'}]).map((face,i)=>({...face,...uprightHoleSdf(face),uniform:'rafexUprightSdf'+i}));
+ const uniforms=faceEntries.map(face=>'uniform sampler2D '+face.uniform+';').join('\n');
+ const faceCode=faceEntries.map(face=>{
+  const axis=face.axis,along=axis==='z'?'x':'z',[min,max]=face.bounds;
+  const holeSize=Math.min(...face.shapes.map(hole=>Math.min(hole.width,hole.height)));
+  const columns=[...new Set(face.shapes.map(hole=>hole.x.toFixed(4)))];
+  const columnDistance=columns.map(x=>'abs(rafexPost.'+along+'-'+scalar(Number(x))+')').reduce((a,b)=>'min('+a+','+b+')');
+  const firstEdge=Math.min(...face.shapes.map(hole=>hole.first-hole.height/2));
+  return `if(abs(postNormal.${axis})>.995&&abs(rafexPost.${axis}-${scalar(face.depth)})<.004&&rafexPost.y>=${scalar(firstEdge)}){
+     vec2 holeUv=vec2((rafexPost.${along}-${scalar(min)})/${scalar(max-min)},(rafexPost.y-${scalar(face.first)})/.1);
+     vec2 holeDx=vec2(postDx.${along}/${scalar(max-min)},postDx.y/.1);
+     vec2 holeDy=vec2(postDy.${along}/${scalar(max-min)},postDy.y/.1);
+     float distance=(textureGrad(${face.uniform},holeUv,holeDx,holeDy).r-.5)*.016;
+     float pixel=max(postPixel.${along},postPixel.y);
+     float holePixels=${scalar(holeSize)}/pixel;
+     if(holePixels>=1.5){
+      float coverage=smoothstep(-pixel*.5,pixel*.5,distance);
+      if(coverage<=0.)discard;
       diffuseColor.a*=coverage;
-     }else if(inside)diffuseColor.rgb*=.76;
-    }
-   }`;
- }).join('\n');
+      diffuseColor.rgb*=1.0-.2*(1.0-smoothstep(.0002,.0025,max(distance,0.)));
+     }else{
+      float lineWidth=max(.001,postPixel.${along}*.45);
+      float line=1.0-smoothstep(lineWidth,lineWidth+postPixel.${along},${columnDistance});
+      diffuseColor.rgb*=1.0-.22*line;
+     }
+    }`;
+ }).join(' else ');
+ material.alphaToCoverage=true;
+ material.customProgramCacheKey=()=>JSON.stringify(pattern);
  material.onBeforeCompile=shader=>{
+  for(const face of faceEntries)shader.uniforms[face.uniform]={value:face.texture};
   const varyings='varying vec3 rafexPost; varying vec3 rafexPostNormal;';
   shader.vertexShader=varyings+'\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    float rafexPostScale=1.0;
@@ -91,18 +155,16 @@ export function applyUprightHoleShader(material,pattern){
    #endif
    rafexPost=vec3(position.x,(position.y-${scalar(pattern.bottom)})*rafexPostScale,position.z);
    rafexPostNormal=normal;`);
-  shader.fragmentShader=varyings+`
-   void rafexHoleEdge(vec2 p,vec2 a,vec2 b,inout float distanceSquared,inout bool inside){
-    vec2 edge=b-a,offset=p-a;
-    vec2 delta=offset-edge*clamp(dot(offset,edge)/max(dot(edge,edge),1e-12),0.0,1.0);
-    distanceSquared=min(distanceSquared,dot(delta,delta));
-    if((a.y>p.y)!=(b.y>p.y)){
-     if(p.x<a.x+(p.y-a.y)*edge.x/edge.y)inside=!inside;
-    }
-   }
-  `+shader.fragmentShader.replace('#include <alphatest_fragment>',`
-    vec2 rafexPixel=max(fwidth(rafexPost.xy),vec2(.000001));
-    if(abs(normalize(rafexPostNormal).z)>.995&&abs(rafexPost.z-${scalar(pattern.depth)})<.004){${holeCode}}
+  shader.fragmentShader=varyings+'\n'+uniforms+'\n'+shader.fragmentShader.replace('#include <alphatest_fragment>',`
+    vec3 postNormal=normalize(rafexPostNormal);
+    vec3 postDx=dFdx(rafexPost),postDy=dFdy(rafexPost);
+    vec3 postPixel=max(abs(postDx)+abs(postDy),vec3(.000001));
+    float edgeX=min(rafexPost.x-${scalar(left)},${scalar(right)}-rafexPost.x);
+    float edgeZ=min(rafexPost.z-${scalar(near)},${scalar(far)}-rafexPost.z);
+    float edge=mix(edgeX,edgeZ,abs(postNormal.x));
+    float edgePixel=mix(postPixel.x,postPixel.z,abs(postNormal.x));
+    diffuseColor.rgb*=1.0-(.15+.1*abs(postNormal.x))*(1.0-smoothstep(.001,.004+edgePixel,edge));
+    ${faceCode}
     #include <alphatest_fragment>`);
  };
  return material;

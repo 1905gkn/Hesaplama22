@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
 import {adaptiveRenderQuality} from '../client/adaptive-render-quality.mjs';
+import {createLazyUprightBatch} from '../client/lazy-upright-batch.mjs';
 import {createFacingBatch} from '../client/cad-facing-batches.mjs';
 
 const viewer=fs.readFileSync('client/layout-3d.entry.js','utf8');
@@ -27,4 +28,27 @@ for(let i=0;i<12;i++){
 }
 assert.equal(quality.stats().triangleTarget,30000000);
 assert(triangles<30000000,'HD full scene must draw fewer than 30 million triangles');
+const lazyScene=new THREE.Scene(),profile=new THREE.BoxGeometry(.09,5,.08);
+profile.computeBoundingBox();
+const differentHeights=Array.from({length:2000},(_,i)=>new THREE.Matrix4().makeScale(1,1+(i%8)*.05,1).setPosition((i%40)*.2,0,-i*.2));
+let exactPrepared=0,requestedRender;
+const ready=new Promise(resolve=>{requestedRender=resolve;});
+const lazy=createLazyUprightBatch(lazyScene,{
+ geometry:profile,material,exactMaterial:material,matrices:differentHeights,source:dense,deep:true,
+ requestRender:requestedRender,prepareExact(){exactPrepared++;return dense;},
+});
+lazy.update(new THREE.Vector3(0,0,45),null,{moving:false});
+assert.equal(lazyScene.children.length,1,'The eight heights share one instanced profile');
+assert.equal(lazy.stats().exactGeometries,0,'Opening prepares no exact upright geometries');
+assert(lazy.stats().triangles+triangles<3000000,'The combined opening scene stays under 3M');
+lazy.update(new THREE.Vector3(0,0,.35),null,{moving:true});
+assert.equal(lazy.stats().boxProxyInstances,0,'Moving uprights never become boxes');
+assert.equal(exactPrepared,0,'Moving proxy does not start exact preparation');
+lazy.update(new THREE.Vector3(0,0,.35),null,{moving:false});
+assert.equal(exactPrepared,0,'Near view begins with the shader proxy while CAD is prepared asynchronously');
+await ready;
+lazy.update(new THREE.Vector3(0,0,.35),null,{moving:false});
+assert.equal(lazy.stats().exactGeometries,1);
+assert(lazy.stats().triangles+triangles<4000000,'The combined close scene stays under 4M');
+lazy.dispose();
 console.log('PASS HD full-scene triangle budget',JSON.stringify({original,triangles}));
