@@ -184,7 +184,7 @@ export function cadPlacements(r,templates){
  const oriented=faceMekikCadToPlan(out,r,templates);
  if(templates.deepStraightTie&&['mekik2','drive'].includes(r.system)){
   const postName=r.system==='drive'?'drivePost':'mekikPost';
-  visible.push(...deepStraightTiePlacements(r,oriented.filter(p=>p.name===postName),templates[postName],templates.deepStraightTie.height));
+  visible.push(...deepStraightTiePlacements(r,oriented.filter(p=>p.name===postName),templates[postName],templates.deepStraightTie.height,templates.driveExtraPost));
  }
  return classifyDepthPosts605(visible,templates,r.system,true);
 }

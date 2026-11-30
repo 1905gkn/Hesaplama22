@@ -1,3 +1,4 @@
+import {driveStepped} from '../client/drive-stepped.mjs';
 import {rackParts} from '../client/layout-3d-geometry.mjs';
 import fs from'node:fs';import zlib from'node:zlib';import assert from'node:assert/strict';import{createRequire}from'node:module';import * as T from'three';import{GLTFLoader}from'three/examples/jsm/loaders/GLTFLoader.js';import{MeshoptDecoder}from'three/examples/jsm/libs/meshopt_decoder.module.js';import{nodeDraco}from'./kat-wire-test-decoder-v392.mjs';import{prepareCad,cadPlacements,driveVisualLevel609,driveTerminalPost}from'../client/layout-3d-cad.mjs';import{driveConsoleTemplate597}from'../client/hook-hole-joint-v597.mjs';import{consoleBearing608}from'../client/drive-console-seat-v608.mjs';import{layoutSnapshot}from'../client/layout-3d-data.mjs';
 const loader=new GLTFLoader().setDRACOLoader(await nodeDraco(createRequire(import.meta.url),T)).setMeshoptDecoder(MeshoptDecoder),templates={};
@@ -7,6 +8,7 @@ assert.equal(terminal.geometries.length,1,'Drive-In terminal is one upright CAD 
 assert.equal(terminal.geometries[0].boundingBox.min.y,0);
 assert.equal(driveTerminalPost(templates.drivePost),terminal);
 templates.driveExtraPost=terminal;
+templates.deepStraightTie={height:.08};
 assert(templates.driveConsole.consoleBearing.at<.004,'Console broad shelf is below its triangular support, facing upward');const report=[];
 for(const palW of [1000,1200,1300]){const rack={id:1,rafexSystem:'drive',bays:3,levels:3,depth:4,palW,palD:800,palletHeight:1200,firstRailHeight:430,railHeight:150,railLength:3550,totalWidth:3*(palW+150)+127,footType:127,levelH:1600,sideUprightHeight:5500,plan:{feet:[1100,1100],braces:[1150]},x:0,y:0,w:4500,h:3550};templates.b2bBeam={width:2.7,height:.18,referenceHeight:.18,geometries:[]};const r=layoutSnapshot({scale:1,racks:[rack]}).racks[0],p=cadPlacements(r,templates),rails=p.filter(p=>p.name==='driveRail'),consoles=p.filter(p=>p.name==='driveConsole');assert(rails.length&&consoles.length);const consoleTemplate=driveConsoleTemplate597(templates.driveConsole,consoles[0].consoleSpan),bearing=consoleBearing608(consoleTemplate.geometries),rail=templates.driveRail;
 for(const c of consoles)for(const seat of bearing.seats){const candidate=rails.find(p=>Math.abs(p.x+Math.cos(p.ry||0)*rail.consoleBearing.seats[0].x*p.sx-c.x-(seat.x+(Math.sign(seat.x)*templates.driveConsole.consoleLipCenter-templates.driveConsole.consoleBearing.seats.find(b=>Math.sign(b.x)===Math.sign(seat.x)).x)*70/59))<1e-5&&Math.abs(p.y+Math.min(...rail.geometries.map(g=>g.boundingBox.min.y))*p.sy-c.y-bearing.at)<1e-5);assert(Math.abs(c.y+templates.driveConsole.consoleHoles[0].y-(templates.drivePost.holeBase+templates.drivePost.holeFirstOffset)-Math.round((c.y+templates.driveConsole.consoleHoles[0].y-templates.drivePost.holeBase-templates.drivePost.holeFirstOffset)/templates.drivePost.holePitch)*templates.drivePost.holePitch)<1e-6);assert(candidate,'Rail underside rests on the bracket seat');assert.equal(candidate.ry,seat.x>0?Math.PI:0,'Each bracket gets the opposite rail profile');assert(r.floors.some(y=>Math.abs(candidate.y+rail.consoleBearing.at*candidate.sy-driveVisualLevel609(y,templates))<1e-6),'Pallet bottom and upper load-bearing rail face share the same floor datum');assert(Math.abs(rail.consoleBearing.seats[0].width*candidate.sx-templates.driveConsole.consoleLipWidth*70/59)<1e-6);}
@@ -17,5 +19,16 @@ assert.equal(placements.filter(p=>p.name==='drivePost').length,p.filter(p=>p.nam
 assert.equal(rackParts(extra,{cad:true}).length-rackParts(extra,{cad:true,driveExtraCad:true}).length,r.bays+1);
 const shared={...extra,depthSharedSupport:{side:'left',feet:[],braces:[],extra:true,intervals:[]}};
 assert.equal(cadPlacements(shared,templates).filter(p=>p.name==='driveExtraPost').length,r.bays);
+const terminalFace=posts[0].z+terminal.geometries[0].boundingBox.min.z;
+const terminalTies=items=>items.filter(p=>p.name==='deepStraightTie'&&Math.abs(p.z+p.tieSpan/2-terminalFace)<1e-9);
+assert.equal(terminalTies(p).length,0);
+assert.equal(terminalTies(placements).length,(r.bays+1)*r.floors.length);
+assert.equal(terminalTies(cadPlacements(shared,templates)).length,(r.bays+1)*r.floors.length);
+const sharedTie={...shared,depthSharedSupport:{...shared.depthSharedSupport,braces:[1]}};
+assert.equal(terminalTies(cadPlacements(sharedTie,templates)).length,r.bays*r.floors.length);
+for(const [fixture,count] of [[{...rack,hasExtra:true},r.bays+1],[{...rack,hasExtra:true,depthSharedSupport:sharedTie.depthSharedSupport},r.bays]]){
+ const ties=driveStepped(fixture).rows.filter(row=>row.name==='Düz arabağ'&&row.spec==='200 mm');
+ assert.equal(ties.reduce((total,row)=>total+row.qty,0),count*r.floors.length);
+}
 report.push({palW,rails:rails.length,consoles:consoles.length,railPalletContact:true,consoleRailContact:true});}
 console.log(JSON.stringify({pass:true,report}));

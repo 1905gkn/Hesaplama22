@@ -20,7 +20,12 @@ export function straightTieTemplate(template,span){
  const result={...template,geometries};cache.set(key,result);return result;
 }
 
-export function deepStraightTiePlacements(r,posts,template,tieHeight){
+export function driveTerminalTieLength(depth,frameEnd,foot){
+ const gap=depth-frameEnd;
+ return gap>foot?gap:0;
+}
+
+export function deepStraightTiePlacements(r,posts,template,tieHeight,driveExtraPost){
  const shaft=post=>template.geometries.filter(g=>g.userData.uprightCandidate594).map(g=>{
   const box=g.boundingBox,axis=Math.cos(post.ry||0)*post.sz;
   const a=post.z+box.min.z*axis,b=post.z+box.max.z*axis;
@@ -37,14 +42,18 @@ export function deepStraightTiePlacements(r,posts,template,tieHeight){
   const frames=stepped?(drive?stepped.frames:stepped.frameRows?.[lane]||stepped.frames).map(f=>[f.start/1000,f.end/1000]):r.footFrames||[];
   const levels=stepped?(drive?stepped.floors:stepped.lanes?.filter(l=>l.index===lane||l.index===lane-1).flatMap(l=>l.model.floors)||stepped.floors):r.floors.map((y,index)=>({y:y*1000,index}));
   const floors=levels?.length?levels:stepped?.floors||[];
-  const terminal=!drive&&r.hasExtra&&frames.length&&r.depth-frames.at(-1)[1]>r.foot?[...frames,[r.depth-r.foot/2,r.depth]]:frames;
+  const terminal=r.hasExtra&&frames.length&&(drive?driveExtraPost&&driveTerminalTieLength(r.depth,frames.at(-1)[1],r.foot):r.depth-frames.at(-1)[1]>r.foot)?[...frames,[r.depth-r.foot/2,r.depth]]:frames;
   for(let i=0;i+1<terminal.length;i++){
    const [end,start]=[terminal[i][1],terminal[i+1][0]];
    if(start-end<.008)continue;
    const shared=r.depthSharedSupport;
    if(shared?.braces?.includes(i)&&Math.abs(x-(shared.side==='left'?-1:1)*(r.width-r.foot)/2)<.001)continue;
    const near=z=>shafts.reduce((best,s)=>!best||Math.abs(s.center-z)<Math.abs(best.center-z)?s:best,null);
-   const back=near(end-r.depth/2),front=near(start-r.depth/2);
+   const back=near(end-r.depth/2);
+   const terminalTie=drive&&i===frames.length-1;
+   const front=terminalTie
+    ?{min:(r.depth-r.foot)/2+driveExtraPost.geometries[0].boundingBox.min.z}
+    :near(start-r.depth/2);
    if(!back||!front||back===front||front.min-back.max<.008)continue;
    const seen=new Set();
    for(const floor of floors){

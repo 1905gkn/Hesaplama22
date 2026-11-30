@@ -1,5 +1,6 @@
 import {deepLevelModel598,driveGroundClearance} from './deep-levels-v598.mjs';
 import {mekikStepped} from './mekik-stepped.mjs';
+import {driveTerminalTieLength} from './deep-straight-tie.mjs';
 
 // Shared rear-anchored placement, with Drive-In height and product rules.
 // Millimetres throughout. No shuttle FIFO accessory multipliers enter here.
@@ -33,10 +34,13 @@ export function driveStepped(r){
  for(const [key,qty]of feet){const [d,h]=key.split('|').map(Number);add('Ayak takımı',qty,(r.footProfile?r.footProfile+' · ':'')+'Yükseklik '+fmt(h)+' mm · Derinlik '+fmt(d)+' mm');}
  const profile=typeof r.traverseRecommendation==='string'?r.traverseRecommendation:r.traverseRecommendation?.label||r.traverseType||'';
  const pitch=(n(r.totalWidth||r.widthMm)-n(r.footType,90))/bays;
+ const lastFrame=base.frames.at(-1);
+ const terminalTie=r.hasExtra&&lastFrame?driveTerminalTieLength(n(r.railLength||r.depthMm,base.depth*(n(r.palD,800)+50)-50),lastFrame.end,n(r.footType,100)):0;
  for(const floor of base.floors)for(const run of floor.runs){
   add('Travers',run.stations.length*bays,(floor.traverseType?.replace('|',' ')||profile)+' · '+fmt(pitch)+' mm');
   add('Ray',bays*2,fmt(n(r.railThickness,2.5))+' mm kalınlık · H '+fmt(n(r.railHeight,150))+' mm · L '+fmt(run.end-run.start)+' mm · '+floor.positions.filter(p=>p>=run.start&&p+n(r.palD,800)<=run.end+1).length+' derinlik');
   for(let j=run.firstFrame;j<run.lastFrame;j++)add('Düz arabağ',cols-Number(shared.braces.includes(j)),fmt(n(r.plan.braces[j]))+' mm');
+  if(terminalTie&&run.lastFrame===lastFrame.index)add('Düz arabağ',cols-Number(shared.braces.includes(lastFrame.index)),fmt(n(r.plan.braces[lastFrame.index])||terminalTie)+' mm');
  }
  const railQty=base.floors.reduce((sum,l)=>sum+l.runs.length*bays*2,0);
  add('Palet yastığı',railQty);add('Arka stoper',railQty);
