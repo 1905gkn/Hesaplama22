@@ -1,3 +1,4 @@
+import {prepareCad} from '../client/layout-3d-cad.mjs';
 import {objectBearing608} from '../client/drive-console-seat-v608.mjs';
 import {addPalletWeights599,disposePalletWeights599,nativeWeightBoxes599} from '../client/pallet-weight-labels-v599.mjs';
 import fs from 'node:fs';
@@ -53,7 +54,9 @@ async function source(file){
 }
 const models={};for(const [key,name]of Object.entries({ayak:'ayak-top',ray:'ray',konsol:'konsol',arabag:'arabag',palet:'palet'}))models[key]=await source('dist/drive-in/drive-in-'+name+'.glb');models.ayak=await prepareDriveNativePost(models.ayak);
 const code=fs.readFileSync('client/drive-in-viewer.entry.js','utf8'),body=code.replace(/^import .*;\r?\n/gm,'').split('let active = null;')[0];
-const Viewer=vm.runInNewContext(body+'\nDriveInFrontViewer',{objectBearing608,addPalletWeights599,disposePalletWeights599,nativeWeightBoxes599,THREE,driveInUprightHeight,prepareDriveNativePost,createDriveNativeFacing,batchDriveStaticParts,createDemandFrame,createStaticSceneTransforms});
+const context={prepareCad,objectBearing608,addPalletWeights599,disposePalletWeights599,nativeWeightBoxes599,THREE,driveInUprightHeight,prepareDriveNativePost,createDriveNativeFacing,batchDriveStaticParts,createDemandFrame,createStaticSceneTransforms};
+const Viewer=vm.runInNewContext(body+'\nDriveInFrontViewer',context);
+models.topTraverse=context.prepareFrontTopTraverse(await source('assets/b2b-travers.glb'));
 export function harness(config,Type=Viewer){
  const viewer=Object.create(Type.prototype),queue=clock();Object.assign(viewer,{config:viewer.normalize(config),models,root:new THREE.Group(),scene:new THREE.Scene(),canvas:{dataset:{},getBoundingClientRect:()=>({width:1260,height:760})},destroyed:false,lastWidth:1260,lastHeight:760,cachedBounds:new THREE.Box3(),layoutSignature:null,renderCount:0,layoutEvents:0,boundsScans:0});viewer.scene.add(viewer.root);
  viewer.camera=new THREE.OrthographicCamera(-1,1,1,-1,1,100000);viewer.camera.up.set(0,0,1);viewer.controls={target:new THREE.Vector3(),update(){viewer.renderScene();}};
@@ -63,7 +66,7 @@ export function harness(config,Type=Viewer){
 }
 const results=[];
 for(const config of [{levels:4,bays:4},{levels:12,bays:30,depthPallets:20,footColor:'pgv',traverseColor:'ral2004'},{levels:8,bays:15,showPallets:false},{levels:4,bays:6,driveStepped:{height:7000,frames:[{start:0,end:1100,depth:1100,height:7000},{start:2000,end:3100,depth:1100,height:5000}],floors:Array.from({length:4},(_,i)=>({positions:[i>1?2000:0],runs:[{start:i>1?2000:0,end:4000,supports:[2000,3000],firstFrame:0,lastFrame:1}]}))}}]){
- const {viewer:v,queue,events}=harness(config);v.rebuild();assert.equal(queue.size,1);assert.equal(v.renderCount,0);queue.run();assert.equal(v.renderCount,1);assert.equal(v.layoutEvents,1);assert.equal(v.boundsScans,1);
+ const {viewer:v,queue,events}=harness(config);const top=[];const add=v.addPart.bind(v);v.addPart=(...args)=>{if(args[0]===models.topTraverse.model)top.push(args);return add(...args)};v.rebuild();assert.equal(top.length,5);assert(top.every(([,scale,position])=>Math.abs(position.z+new THREE.Box3().setFromObject(models.topTraverse.model).getSize(new THREE.Vector3()).z*scale.z/2-(config.driveStepped?.frames[0].height||driveInUprightHeight(v.config)))<1e-6));assert.equal(queue.size,1);assert.equal(v.renderCount,0);queue.run();assert.equal(v.renderCount,1);assert.equal(v.layoutEvents,1);assert.equal(v.boundsScans,1);
  const first=JSON.parse(JSON.stringify(events.at(-1).detail)),batches=v.staticBatches;assert(batches.remainingDraws<batches.sourceMeshes/2,'Real Drive-In repeated parts must collapse');
  for(let i=0;i<10;i++)v.renderScene();queue.run();assert.equal(v.renderCount,2);assert.equal(v.layoutEvents,1);assert.equal(v.boundsScans,1,'Unchanged render must never rescan model bounds');
  v.resize(true);v.render();assert.equal(queue.size,0,'Capture immediately flushes prepared image');assert.equal(v.layoutEvents,1);assert.deepEqual(JSON.parse(JSON.stringify(events.at(-1).detail)),first,'Capture framing and measurements stay stable');

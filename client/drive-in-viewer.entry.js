@@ -1,3 +1,4 @@
+import {prepareCad} from './layout-3d-cad.mjs';
 import {objectBearing608} from './drive-console-seat-v608.mjs';
 import {addPalletWeights599,disposePalletWeights599,nativeWeightBoxes599} from './pallet-weight-labels-v599.mjs';
 import {driveInUprightHeight} from './drive-in-height.mjs';
@@ -22,6 +23,7 @@ const technicalMaterials = {
   konsol: new THREE.MeshStandardMaterial({ color: 0xb96e18, metalness: 0.38, roughness: 0.4 }),
   arabag: new THREE.MeshStandardMaterial({ color: 0x465963, metalness: 0.58, roughness: 0.4 }),
   palet: new THREE.MeshStandardMaterial({ color: 0x9a6028, metalness: 0.04, roughness: 0.94 }),
+  topTraverse: new THREE.MeshStandardMaterial(),
   yuk: new THREE.MeshStandardMaterial({ color: 0xc58b47, metalness: 0, roughness: 0.94 }),
 };
 // Immutable finish pairs are shared by captures and live views without recoloring each other.
@@ -32,7 +34,7 @@ function selectedDriveMaterialsV500(c){
   const finish=(color,metalness=.34,roughness=.42)=>new THREE.MeshStandardMaterial({color,metalness,roughness});
   const galvanized=finish(0xaeb8bd,.45,.62),upright=c.footColor==='pgv'?galvanized:finish(0x004f7c);
   const beam=finish(c.traverseColor==='ral2004'?0xe25303:0xe5a100);
-  const result={ayak:part=>/HR[_\s-]*\d+[_\s-]*AYAK/i.test(part.name)?upright:galvanized,ray:beam,konsol:beam,arabag:beam};
+  const result={ayak:part=>/HR[_\s-]*\d+[_\s-]*AYAK/i.test(part.name)?upright:galvanized,ray:beam,konsol:beam,arabag:beam,topTraverse:beam};
   driveFinishMaterialsV500.set(key,result);return result;
 }
 const loadBoxGeometry = new THREE.BoxGeometry(1, 1, 1);
@@ -50,6 +52,15 @@ function metricsOf(source) {
   return metrics;
 }
 
+function prepareFrontTopTraverse(model){
+  const beam=prepareCad(model,'b2bBeam'),source=new THREE.Group();
+  for(const geometry of beam.geometries)source.add(new THREE.Mesh(geometry));
+  source.rotation.x=Math.PI/2;
+  source.scale.setScalar(1000);
+  const oriented=new THREE.Group();
+  oriented.add(source);
+  return {model:oriented,span:2000*(beam.mountHalfSpan||1.35),height:1000*(beam.referenceHeight||.12),contact:1000*(beam.connectorContactZ??beam.connectorMinZ??-beam.depth/2)};
+}
 function cloneAtPhysicalScale(source, scale, material, orientation = {}) {
   const clone = source.clone(true);
   clone.traverse((part) => {
@@ -191,15 +202,16 @@ class DriveInFrontViewer {
           loader.loadAsync(source("drive-in-konsol")),
           loader.loadAsync(source("drive-in-arabag")),
           loader.loadAsync(source("drive-in-palet")),
+          loader.loadAsync("/b2b-travers.glb").then(({scene})=>prepareFrontTopTraverse(scene)),
         ]).finally(() => draco.dispose());
       }
-      const [ayak, ray, konsol, arabag, palet] = await sharedModelsPromise;
+      const [ayak, ray, konsol, arabag, palet, topTraverse] = await sharedModelsPromise;
       if (this.destroyed) return;
       const optimizedPost=await prepareDriveNativePost(ayak.scene);const innerPosts605={};this.postSource605=ayak.scene;
       if (this.destroyed) return;
-      this.models = { innerPosts605, ayak: optimizedPost, ray: ray.scene, konsol: konsol.scene, arabag: arabag.scene, palet: palet.scene };
+      this.models = { innerPosts605, ayak: optimizedPost, ray: ray.scene, konsol: konsol.scene, arabag: arabag.scene, palet: palet.scene, topTraverse };
       this.rebuild();
-      this.emit("drive-in-ready", { sources: ["DRIVE IN AYAK TOP", "DRIVE IN RAY BÜKÜMLÜ", "KONSOL", "ARABAĞ DRIVEIN", "DRIVE IN PALET"] });
+      this.emit("drive-in-ready", { sources: ["DRIVE IN AYAK TOP", "DRIVE IN RAY BÜKÜMLÜ", "KONSOL", "ARABAĞ DRIVEIN", "DRIVE IN PALET", "ÜST TRAVERS"] });
     } catch (error) {
       sharedModelsPromise = null;
       console.error("Drive In GLB yükleme hatası", error);
@@ -216,7 +228,7 @@ class DriveInFrontViewer {
 
   addPart(source, scale, position, material, orientation) {
     const finishes=selectedDriveMaterialsV500(this.config);
-    for(const key of ["ayak","ray","konsol","arabag"])if(material===technicalMaterials[key]){material=finishes[key];break;}
+    for(const key of ["ayak","ray","konsol","arabag","topTraverse"])if(material===technicalMaterials[key]){material=finishes[key];break;}
     const holder = new THREE.Group();
     holder.position.copy(position);
     holder.add(cloneAtPhysicalScale(source, scale, material, orientation));
@@ -277,6 +289,18 @@ class DriveInFrontViewer {
       if(stepped){for(const f of stepped.frames)this.addPart(this.models.innerPosts605?.[(f.index<stepped.frames.length-1?1:0)|(f.index>0?2:0)]||this.models.ayak,new THREE.Vector3(uprightWidth/ayakSize.x,f.depth/ayakSize.y,f.height/ayakSize.z),new THREE.Vector3(x,frontY-(f.start+f.end)/2,f.height/2),technicalMaterials.ayak);}else this.addPart(this.models.ayak, ayakScale, new THREE.Vector3(x, frontY - ayakSize.y / 2, rackHeight / 2), technicalMaterials.ayak);
     }
 
+    const topTraverse=this.models.topTraverse;
+    if(topTraverse){
+      const firstFrame=stepped?.frames?.[0];
+      const height=firstFrame?.height||rackHeight;
+      const scale=new THREE.Vector3(bayClear/topTraverse.span,1,140/topTraverse.height);
+      const {size,center}=metricsOf(topTraverse.model);
+      const y=frontY-(firstFrame?.start||0)-topTraverse.contact-center.y+.2;
+      for(let bay=0;bay<FRONT_DISPLAY_BAYS;bay++){
+        const x=uprightWidth/2+(bay+.5)*bayPitch;
+        this.addPart(topTraverse.model,scale,new THREE.Vector3(x,y,height-size.z*scale.z/2),technicalMaterials.topTraverse,{rotateY:false,rotationZ:Math.PI});
+      }
+    }
     for (let level = 0; level < c.levels; level += 1) {
       const supportZ = c.driveStepped?.floors?.[level]?.y ?? c.deepLevels?.[level]?.y ?? c.firstLevelHeight + level * c.levelSpacing;const levelPalletHeight598=c.driveStepped?.floors?.[level]?.palletHeight??c.deepLevels?.[level]?.palletHeight??c.palletHeight;const floor=stepped?.floors[level],firstPallet=floor?.positions[0]||0,runs=floor?.runs||[{start:0,end:depth,supports:[0]}];
       // Formdaki ilk kat ve kat aralığı değerleri taşıma üst kotunu belirtir.
