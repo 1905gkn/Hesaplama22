@@ -29,3 +29,9 @@ const tallWalls=environmentParts({...data,wallHeight:3.5}).filter(p=>p.kind==='w
 assert.equal(snap.floorLoops.length,1);assert.equal(environmentSnapshot({...state,closed:false},[]).floorLoops.length,0);assert.equal(cadEnv.floorLoops.length,1);console.log('PASS white floors only inside closed wall outlines; open workspace stays unfilled.');
 
 assert.deepEqual(gridOutsideWalls([-2,0,0,2,0,0],[[{x:-1,z:-1},{x:1,z:-1},{x:1,z:1},{x:-1,z:1}]]),[-2,0,0,-1,0,0,1,0,0,2,0,0]);console.log('PASS grid clipped geometrically outside walls; no faint interior grid or z-fighting.');
+
+const tallerDoor=environmentSnapshot({scale:1},[{id:'d',type:'door',x:0,y:0,w:1200,h:200,heightMm:2400}]);
+assert.equal(tallerDoor.symbols[0].height,2.4);
+const tallParts=environmentParts(tallerDoor);
+assert(tallParts.some(p=>p.kind==='door'&&p.h===2.4));
+assert(tallParts.some(p=>p.kind==='doorLeaf'&&Math.abs(p.h-2.3)<1e-9));

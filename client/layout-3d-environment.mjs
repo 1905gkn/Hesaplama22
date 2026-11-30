@@ -20,6 +20,7 @@ export function environmentSnapshot(state,symbols){
  const worldSegments=segments.map(s=>({a:{x:s.a.x*unit,z:s.a.y*unit},b:{x:s.b.x*unit,z:s.b.y*unit}}));
  return {floorLoops:closedWallFloors(worldSegments),wallless:!segments.length,wallSegments:segments.map(s=>({a:{x:s.a.x*unit,z:s.a.y*unit},b:{x:s.b.x*unit,z:s.b.y*unit}})),symbols:all.map(s=>{
  const out={id:s.id,type:s.type,x:(Number(s.x)+Number(s.w)/2)*unit,z:(Number(s.y)+Number(s.h)/2)*unit,width:positive(s.widthMm,Math.max(1,Number(s.w))*unit*1000)/1000,depth:positive(s.depthMm,Math.max(1,Number(s.h))*unit*1000)/1000,angle:-(Number(s.angle)||0)*Math.PI/180,ral:s.ral||'1007'};
+ if(s.type==="door")out.height=positive(s.heightMm,1000)/1000;
  if(['uaks','uakz'].includes(s.type)&&s.rackId!=null){
   const rack=(state.racks||[]).find(r=>String(r.id)===String(s.rackId));
   if(rack&&Number.isFinite(Number(s.localX))&&Number.isFinite(Number(s.localY))){
@@ -52,12 +53,12 @@ export function environmentParts(data){
  for(const s of symbols){
   if(s.type==='column'){box('column',s.x,.5,s.z,s.width,1,s.depth,s.angle);continue;}
   if(s.type!=='door')continue;
-  const c=Math.cos(s.angle),sn=Math.sin(s.angle),post=.05,position=x=>[s.x+x*c,s.z-x*sn];
-  for(const side of [-1,1]){const [x,z]=position(side*(s.width-post)/2);box('door',x,.5,z,post,1,Math.max(.07,s.depth),s.angle);}
-  box('door',s.x,.97,s.z,s.width,.06,Math.max(.07,s.depth),s.angle);
+  const height=positive(s.height,1),leafHeight=Math.max(.05,height-.1),c=Math.cos(s.angle),sn=Math.sin(s.angle),post=.05,position=x=>[s.x+x*c,s.z-x*sn];
+  for(const side of [-1,1]){const [x,z]=position(side*(s.width-post)/2);box('door',x,height/2,z,post,height,Math.max(.07,s.depth),s.angle);}
+  box('door',s.x,height-.03,s.z,s.width,.06,Math.max(.07,s.depth),s.angle);
   // A half-open cutaway leaf makes the door location legible at the wall height.
   const width=Math.max(.1,s.width-2*post),hinge=position(-s.width/2+post),angle=s.angle-Math.PI/4;
-  box('doorLeaf',hinge[0]+Math.cos(angle)*width/2,.45,hinge[1]-Math.sin(angle)*width/2,width,.9,.025,angle);
+  box('doorLeaf',hinge[0]+Math.cos(angle)*width/2,leafHeight/2,hinge[1]-Math.sin(angle)*width/2,width,leafHeight,.025,angle);
  }
  return out;
 }

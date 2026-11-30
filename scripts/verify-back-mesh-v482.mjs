@@ -33,4 +33,19 @@ assert.ok(templates[0].geometry.index.count<templates[1].geometry.index.count);
 const batches=backMeshBatches(data.racks,templates);assert.equal(batches[0].matrices.length,15);
 for(const m of batches[0].matrices)assert.ok(m.elements.every(Number.isFinite));
 const origin=data.racks[0];origin.angle=Math.PI/2;assert.equal(backMeshBatches([origin],templates)[0].matrices.length,15);
+for(const rafexSystem of ['drive','mekik2']){
+ const lane={id:2,rafexSystem,bays:2,x:0,y:0,w:108,h:200,widthMm:2700,depthMm:5000,levels:3,sideUprightHeight:4500,backMeshSides:['front','back','left','right']};
+ context.m2LayoutState.racks=[lane];
+ context.DOMPoint=class{constructor(x,y){this.x=x;this.y=y;}matrixTransform(){return this;}};
+ context.document.getElementById=id=>id==='m2LayoutSvg'?{getScreenCTM:()=>({a:1,b:0,inverse(){return this;}})}:null;
+ assert.equal(context.window.rafexBackMeshV482.pick(1,100).side,'left');
+ assert.equal(context.window.rafexBackMeshV482.pick(107,199).side,'back');
+ assert.equal((context.window.rafexBackMeshV482.svg().match(/<line/g)||[]).length,4);
+ assert(context.window.rafexBackMeshV482.rows().some(row=>row.spec.includes('5000 ×')));
+ const snapshot=layoutSnapshot({scale:.04,racks:[lane]});
+ assert.equal(snapshot.racks[0].backMeshSides.length,4);
+ const models=backMeshBatches(snapshot.racks,templates);
+ const placements=models.flatMap(batch=>batch.matrices);
+ assert(placements.some(m=>Math.abs(m.elements[12]-(snapshot.racks[0].x+snapshot.racks[0].width/2))<1e-7&&Math.abs(m.elements[0])<1e-7));
+}
 console.log('PASS panel splits, codes, tolerance, support thresholds, 3 faces, BOM counts, JSON roundtrip, snapshot, actual GLBs, 15 panel transforms');

@@ -36,8 +36,7 @@ export function driveStepped(r){
  for(const floor of base.floors)for(const run of floor.runs){
   add('Travers',run.stations.length*bays,(floor.traverseType?.replace('|',' ')||profile)+' · '+fmt(pitch)+' mm');
   add('Ray',bays*2,fmt(n(r.railThickness,2.5))+' mm kalınlık · H '+fmt(n(r.railHeight,150))+' mm · L '+fmt(run.end-run.start)+' mm · '+floor.positions.filter(p=>p>=run.start&&p+n(r.palD,800)<=run.end+1).length+' derinlik');
-  // Native Drive-In ties occur on alternating levels, including the first.
-  if(floor.index%2===0)for(let j=run.firstFrame;j<run.lastFrame;j++)add('Düz arabağ',cols-Number(shared.braces.includes(j)),fmt(n(r.plan.braces[j]))+' mm');
+  for(let j=run.firstFrame;j<run.lastFrame;j++)add('Düz arabağ',cols-Number(shared.braces.includes(j)),fmt(n(r.plan.braces[j]))+' mm');
  }
  const railQty=base.floors.reduce((sum,l)=>sum+l.runs.length*bays*2,0);
  add('Palet yastığı',railQty);add('Arka stoper',railQty);

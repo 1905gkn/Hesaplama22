@@ -11,7 +11,13 @@ export function backMeshFaces(frameDepth,rows=1,rowGap=200){
  return {front:first-frameDepth/2-100,back:last+frameDepth/2+100,...(rows===2?{middle:first+frameDepth/2+100}:{})};
 }
 export function backMeshPlanLine(r,side,scale=1){
- const faces=backMeshFaces(r.frameDepth,r.rows,r.rowGap),v=faces[side];if(!Number.isFinite(v))return null;
- const angle=(Number(r.angle)||0)*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle),point=u=>({x:r.x+u*c-v*scale*s,y:r.y+u*s+v*scale*c});
- return {a:point(-r.width*scale/2),b:point(r.width*scale/2)};
+ const angle=(Number(r.angle)||0)*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+ const point=(u,v)=>({x:r.x+scale*(u*c-v*s),y:r.y+scale*(u*s+v*c)});
+ if(r.deep&&(side==='left'||side==='right')){
+  const u=(side==='left'?-1:1)*r.width/2;
+  return {a:point(u,-r.depth/2),b:point(u,r.depth/2)};
+ }
+ const faces=r.deep?{front:-r.depth/2,back:r.depth/2}:backMeshFaces(r.frameDepth,r.rows,r.rowGap);
+ const v=faces[side];if(!Number.isFinite(v))return null;
+ return {a:point(-r.width/2,v),b:point(r.width/2,v)};
 }
