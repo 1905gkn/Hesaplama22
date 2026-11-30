@@ -25,7 +25,7 @@
     d={...(d.rackDetail?.views?.[system]||d.rackDetail?.views?.mekik2||{}),...d};
     d.railLength=Number(d.depthMm||d.railLength);d.totalWidth=Number(d.widthMm||d.totalWidth);
     const language=document.getElementById('m2ReportLanguage')?.value||'tr';
-    if(system==='drive')d.sideUprightHeight=window.rafexDriveInUprightHeight(d);
+    if(system==='drive'){d.rafexSystem='drive';d.sideUprightHeight=window.rafexDriveInUprightHeight(d);}
     const api=await load(system),c={...config(d,system),language},host=document.createElement('div');
     host.className='m2-canvas rafex-native-side-capture';host.style.cssText='position:fixed;left:-20000px;top:0;width:1260px;height:760px';document.body.append(host);
     const css=document.createElement('style');css.textContent=Array.from(document.styleSheets).flatMap(sheet=>{try{return Array.from(sheet.cssRules).map(rule=>rule.cssText).filter(text=>text.includes('#m2Side')).map(text=>text.replaceAll('#m2Side','.rafex-native-side-capture'));}catch{return [];}}).join('\n');document.head.append(css);

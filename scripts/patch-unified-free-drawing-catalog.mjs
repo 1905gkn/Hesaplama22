@@ -99,7 +99,7 @@ const runtime = `<style ${marker}>
       const systemLabel=labelFor(system);
       const color=typeof m2TypeColor==='function'?m2TypeColor(entry.name):'#173c2d';
       const levels=Math.max(0,Number(drawing.levels)||0);
-      const palletCount=system==='konsol'?0:system==='b2b'&&drawing.b2b?Math.max(1,Number(drawing.b2b.palletCount)||Number(drawing.bays)||1)*Math.max(1,levels)*((drawing.b2b.rowType||'single')==='double'?2:1):(Number(drawing.bays)||0)*levels*(Number(drawing.depth)||0);
+      const palletCount=system==='drive'&&drawing.plan?.feet?.length?rafexPalletCapacity({...drawing,rafexSystem:'drive'}):system==='konsol'?0:system==='b2b'&&drawing.b2b?Math.max(1,Number(drawing.b2b.palletCount)||Number(drawing.bays)||1)*Math.max(1,levels)*((drawing.b2b.rowType||'single')==='double'?2:1):(Number(drawing.bays)||0)*levels*(Number(drawing.depth)||0);
       const footLabel=drawing.footProfile?drawing.footProfile+' · Ly '+fmt(drawing.footLy)+' mm':fmt(drawing.footType)+' mm';
       const levelDetail=typeof m2LevelDetail==='function'?m2LevelDetail(drawing):fmt(levels)+' kat';
       const detail=(system==='konsol'?fmt(drawing.totalWidth)+' × '+fmt(drawing.railLength)+' mm · '+fmt(drawing.konsol?.count||drawing.plan?.feet?.length)+' ayak · '+fmt(levels)+' kat · '+(drawing.konsol?.side==='double'?'Çift taraflı':'Tek taraflı')+' · Kol '+fmt(drawing.konsol?.arm||drawing.palD)+' mm':fmt(drawing.totalWidth)+' × '+fmt(drawing.railLength)+' mm · '+esc(levelDetail)+(palletCount?' · <strong>'+fmt(palletCount)+' palet</strong>':'')+' · Palet '+fmt(drawing.palW)+' × '+fmt(drawing.palD)+' mm · Ayak '+esc(footLabel))+' · LOG '+esc(entry.logId||entry.createdAt||'-');
