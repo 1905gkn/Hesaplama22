@@ -982,6 +982,7 @@ window.RafexB2BViewer = {
     if (!(canvas instanceof HTMLCanvasElement)) throw new Error("B2B 3D tuvali bulunamadı.");
     active?.destroy();
     active = new B2BViewer(canvas, options);
+    if (canvas.id === "b2bMain3DCanvas") window.rafexDetailMouseV293?.(active, canvas);
     return active;
   },
   update(options) {
