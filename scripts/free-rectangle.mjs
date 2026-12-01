@@ -51,7 +51,9 @@ export function transform(html){
  dialog.addEventListener('close',()=>{anchor=null;});
 })();`;
  new vm.Script(runtime);
- return html.replace('</body>','<dialog id="m2FreeRectangleDialog" aria-labelledby="m2FreeRectangleTitle"><form method="dialog"><h3 id="m2FreeRectangleTitle">Dikdörtgen ölçüleri</h3><p><label>En (mm) <input name="width" type="number" required min="1" step="1" autofocus></label></p><p><label>Boy (mm) <input name="height" type="number" required min="1" step="1"></label></p><button value="cancel" formnovalidate>Vazgeç</button> <button value="draw">Çiz</button></form></dialog><script data-free-rectangle>'+runtime+'</script></body>');
+ const end=html.lastIndexOf('</body>');
+ if(end<0)throw Error('Free rectangle body missing');
+ return html.slice(0,end)+'<dialog id="m2FreeRectangleDialog" aria-labelledby="m2FreeRectangleTitle"><form method="dialog"><h3 id="m2FreeRectangleTitle">Dikdörtgen ölçüleri</h3><p><label>En (mm) <input name="width" type="number" required min="1" step="1" autofocus></label></p><p><label>Boy (mm) <input name="height" type="number" required min="1" step="1"></label></p><button value="cancel" formnovalidate>Vazgeç</button> <button value="draw">Çiz</button></form></dialog><script data-free-rectangle>'+runtime+'</script>'+html.slice(end);
 }
 
 if(/[\\/]free-rectangle\.mjs$/.test(process.argv[1]||''))for(const file of ['dist/index.html','dist/server/index.js']){
