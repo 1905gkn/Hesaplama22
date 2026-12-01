@@ -4,8 +4,60 @@ export function gridOutsideWalls(vertices,loops){
  return out;
 }
 export function closedWallFloors(segments){
- const key=p=>p.x+':'+p.z,adj=new Map(),used=new Set(),loops=[];segments.forEach((s,i)=>{for(const p of [s.a,s.b]){const k=key(p);if(!adj.has(k))adj.set(k,[]);adj.get(k).push(i)}});
- for(let i=0;i<segments.length;i++){if(used.has(i))continue;let at=segments[i].a,start=key(at),edge=i,ring=[],local=new Set();while(!local.has(edge)){local.add(edge);ring.push(at);const s=segments[edge];at=key(s.a)===key(at)?s.b:s.a;if(key(at)===start){if(ring.length>=3)loops.push(ring);break}const next=(adj.get(key(at))||[]).filter(n=>n!==edge);if(next.length!==1)break;edge=next[0];}for(const n of local)used.add(n);}
+ const epsilon=1e-7,vertices=new Map(),neighbors=new Map(),edges=new Set(),visited=new Set(),loops=[];
+ const key=p=>Math.round(p.x/epsilon)+':'+Math.round(p.z/epsilon);
+ const points=new Map(segments.flatMap(({a,b})=>[[key(a),a],[key(b),b]]));
+ function connect(a,b){
+  const u=key(a),v=key(b),edge=[u,v].sort().join('|');
+  if(u===v||edges.has(edge))return;
+  edges.add(edge);
+  if(!vertices.has(u))vertices.set(u,a);
+  if(!vertices.has(v))vertices.set(v,b);
+  if(!neighbors.has(u))neighbors.set(u,[]);
+  if(!neighbors.has(v))neighbors.set(v,[]);
+  neighbors.get(u).push(v);neighbors.get(v).push(u);
+ }
+ // Split shared walls where a partition ends in the middle of a segment.
+ for(const {a,b} of segments){
+  const dx=b.x-a.x,dz=b.z-a.z,length=Math.hypot(dx,dz);
+  if(length<epsilon)continue;
+  const cuts=[[0,a],[length,b]];
+  for(const p of points.values()){
+   const x=p.x-a.x,z=p.z-a.z,along=(x*dx+z*dz)/length;
+   if(along>epsilon&&along<length-epsilon&&Math.abs(x*dz-z*dx)<epsilon*length)cuts.push([along,p]);
+  }
+  cuts.sort((u,v)=>u[0]-v[0]);
+  for(let i=1;i<cuts.length;i++)connect(cuts[i-1][1],cuts[i][1]);
+ }
+ // Remove open tails before tracing the bounded faces.
+ const tails=[...neighbors.keys()].filter(v=>neighbors.get(v).length===1);
+ for(const u of tails){
+  const adjacent=neighbors.get(u);
+  if(adjacent?.length!==1)continue;
+  const [v]=adjacent,list=neighbors.get(v);
+  neighbors.delete(u);list.splice(list.indexOf(u),1);
+  if(list.length===1)tails.push(v);
+ }
+ for(const [u,list] of neighbors){
+  const a=vertices.get(u),angle=v=>{const b=vertices.get(v);return Math.atan2(b.z-a.z,b.x-a.x);};
+  list.sort((v,w)=>angle(v)-angle(w));
+ }
+ // Each directed edge borders one face. Keep positive-area faces and discard the exterior.
+ for(const [start,list] of neighbors)for(const next of list){
+  const ring=[];
+  let u=start,v=next,edge=u+'|'+v;
+  while(!visited.has(edge)){
+   visited.add(edge);ring.push(vertices.get(u));
+   const adjacent=neighbors.get(v),w=adjacent[(adjacent.indexOf(u)+adjacent.length-1)%adjacent.length];
+   u=v;v=w;edge=u+'|'+v;
+  }
+  if(ring.length<3)continue;
+  const origin=ring[0],area=ring.reduce((sum,p,i)=>{
+   const q=ring[(i+1)%ring.length];
+   return sum+(p.x-origin.x)*(q.z-origin.z)-(q.x-origin.x)*(p.z-origin.z);
+  },0);
+  if(area>epsilon*epsilon)loops.push(ring);
+ }
  return loops;
 }
 const positive=(n,f)=>Number(n)>0?Number(n):f;

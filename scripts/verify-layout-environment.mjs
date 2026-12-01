@@ -30,6 +30,18 @@ assert.equal(snap.floorLoops.length,1);assert.equal(environmentSnapshot({...stat
 
 assert.deepEqual(gridOutsideWalls([-2,0,0,2,0,0],[[{x:-1,z:-1},{x:1,z:-1},{x:1,z:1},{x:-1,z:1}]]),[-2,0,0,-1,0,0,1,0,0,2,0,0]);console.log('PASS grid clipped geometrically outside walls; no faint interior grid or z-fighting.');
 
+const boundary=[{x:0,y:0},{x:8000,y:0},{x:8000,y:4000},{x:0,y:4000}];
+const partitioned=environmentSnapshot({scale:1,points:boundary,closed:true,cadElements:[
+ {type:'wall',points:[{x:3000,y:0},{x:3000,y:4000}]},
+ {type:'wall',points:[{x:3000,y:2000},{x:4100,y:2000}]},
+]});
+assert.equal(partitioned.floorLoops.length,2,'Both rooms with a shared partition have floors');
+assert.deepEqual(gridOutsideWalls([-1,0,1,9,0,1],partitioned.floorLoops),[-1,0,1,0,0,1,8,0,1,9,0,1]);
+assert.equal(environmentSnapshot({scale:1,points:boundary,closed:true,cadElements:[
+ {type:'wall',closed:true,points:boundary.map(p=>({x:p.x+8000,y:p.y}))},
+]}).floorLoops.length,2,'A wall shared by two closed outlines must preserve both floors');
+console.log('PASS separate white floors across shared walls and open interior tails.');
+
 const tallerDoor=environmentSnapshot({scale:1},[{id:'d',type:'door',x:0,y:0,w:1200,h:200,heightMm:2400}]);
 assert.equal(tallerDoor.symbols[0].height,2.4);
 const tallParts=environmentParts(tallerDoor);
