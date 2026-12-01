@@ -35,5 +35,11 @@ workspace = workspace.replace(/<script data-rafex-travers-table>([\s\S]+?)<\/scr
     fs.writeFileSync('dist' + asset, script);
     return '<script data-rafex-travers-table src="' + asset + '"></script>';
   });
+const crmDemoJs = fs.readFileSync(new URL('../client/crm-work-home.js',import.meta.url),'utf8');
+const crmDemoCss = fs.readFileSync(new URL('../client/crm-work-home.css',import.meta.url),'utf8');
+const bodyEnd = workspace.lastIndexOf('</body>');
+if (bodyEnd < 0) throw Error('Missing workspace body');
+workspace = workspace.slice(0,bodyEnd) + '<style data-crm-work-demo>' + crmDemoCss +
+  '</style><script type="module" data-crm-work-demo>' + crmDemoJs + '</script>' + workspace.slice(bodyEnd);
 fs.writeFileSync('dist/workspace.html',workspace);
 fs.writeFileSync(appPath,login);

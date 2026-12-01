@@ -1,0 +1,13 @@
+.crm-work-home{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,300px);align-items:start;gap:14px}
+.crm-work-home>.todo-card{min-width:0}
+.crm-work-panel{min-width:0;margin-top:16px;padding:12px;border:1px solid #cbdad0;border-radius:12px;background:#fff;color:#193b2e}
+.crm-work-panel header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.crm-work-panel h3,.crm-work-panel h4{margin:0;font-size:1rem}
+.crm-work-panel h4,.crm-work-panel summary{margin-top:12px;font-weight:700}
+.crm-work-panel [role=status]:empty{display:none}
+.crm-work-row{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:7px 0;border-bottom:1px solid #e3ece5}
+.crm-work-row strong{flex:1;overflow-wrap:anywhere;min-width:0}
+.crm-work-row small{width:100%;color:#486255;font-size:.8rem}
+.crm-work-row button[draggable=true]{cursor:grab}
+.crm-work-panel button,.crm-work-panel select{max-width:100%;font:inherit;font-size:.84rem}
+@media(max-width:780px){.crm-work-home{grid-template-columns:minmax(0,1fr)}}
