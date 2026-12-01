@@ -34,14 +34,23 @@ function changeDemoJobs(jobs, change, now=Date.now()) {
   return jobs.map(job=>{
     if (job.id!==change.id || job.status===change.status) return job;
     const stamp=new Date(now).toISOString();
-    const workMs=(job.workMs||0)+(job.activeSince?Math.max(0,now-Date.parse(job.activeSince)):0);
-    return {...job,status:change.status,workMs,
+    const workMs=(job.workMs||0)+since(job.activeSince,now);
+    const waitMs=(job.waitMs||0)+since(job.waitSince || (job.status==='waiting'&&!job.startedAt ? job.assignedAt : null),now);
+    return {...job,status:change.status,workMs,waitMs,
+      waitSince:change.status==='waiting'?stamp:null,
       startedAt:job.startedAt || (change.status==='working'?stamp:null),
       activeSince:change.status==='working'?stamp:null,
       finishedAt:change.status==='done'?stamp:null};
   });
 }
 
+
+function since(stamp,now) {
+  const start=Date.parse(stamp);
+  return Number.isFinite(start)?Math.max(0,now-start):0;
+}
+
+function formatDuration(ms) {return elapsed(new Date(0).toISOString(),ms);}
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -73,9 +82,9 @@ function mountCrmWork(notes) {
   const timers = new Map();
 
   function duration(job) {
-    const wait = elapsed(job.assignedAt,job.startedAt || now());
+    const wait = formatDuration((job.waitMs||0)+since(job.waitSince || (job.status==='waiting'&&!job.startedAt ? job.assignedAt : null),now()));
     if (job.status === 'waiting') return 'Bekleme '+wait;
-    const work = job.startedAt ? elapsed(new Date(0).toISOString(),(job.workMs||0)+(job.activeSince?Math.max(0,now()-Date.parse(job.activeSince)):0)) : '—';
+    const work = job.startedAt ? formatDuration((job.workMs||0)+since(job.activeSince,now())) : '—';
     if (job.status === 'working') return 'Çalışma '+work+' · Bekleme '+wait;
     return 'Tamamlanma '+elapsed(job.assignedAt,job.finishedAt)+' · Çalışma '+work+' · Bekleme '+wait;
   }
@@ -84,12 +93,12 @@ function mountCrmWork(notes) {
     return jobs.filter(job => job.status === 'working').map(job => job.id);
   }
 
-  function move(id, targetId) {
+  function move(id, targetId, restoreFocus=false) {
     const order = activeIds();
     const from = order.indexOf(id), to = order.indexOf(targetId);
     if (from < 0 || to < 0 || from === to || busy) return;
     order.splice(to,0,order.splice(from,1)[0]);
-    void update({order});
+    void update({order},restoreFocus?id:null);
   }
 
   function render() {
@@ -119,6 +128,7 @@ function mountCrmWork(notes) {
         if (state === 'working') {
           const handle = element('button','⠿');
           handle.type = 'button';
+          handle.dataset.jobHandle = String(job.id);
           handle.draggable = true;
           handle.title = 'Sürükle veya ok tuşlarıyla sırala';
           handle.setAttribute('aria-label',job.title+' sırasını değiştir');
@@ -132,7 +142,7 @@ function mountCrmWork(notes) {
             const offset = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
             if (!offset) return;
             event.preventDefault();
-            if (group[index+offset]) move(job.id,group[index+offset].id);
+            if (group[index+offset]) move(job.id,group[index+offset].id,true);
           });
           row.addEventListener('dragover',event => {if (dragged !== null) event.preventDefault();});
           row.addEventListener('drop',event => {
@@ -148,7 +158,7 @@ function mountCrmWork(notes) {
     }
   }
 
-  async function update(change) {
+  function update(change,focusId=null) {
     if (busy) return;
     busy = true;
     refresh.disabled = true;
@@ -169,6 +179,7 @@ function mountCrmWork(notes) {
       busy = false;
       refresh.disabled = false;
       render();
+      if(focusId!==null) [...lists.querySelectorAll('[data-job-handle]')].find(handle=>handle.dataset.jobHandle===String(focusId))?.focus();
     }
   }
   refresh.addEventListener('click',() => void update());
