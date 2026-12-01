@@ -35,9 +35,9 @@ function sharedNotesRuntimeV405(){
   list.innerHTML=visible.map(renderNote).join("")||"<div class=todo-empty>Not bulunmuyor.</div>";
   if(cursor)list.insertAdjacentHTML('beforeend','<button class="note-more" type="button" onclick="rafexNotesV405.more()">Daha fazla not yükle</button>');
  };
- loadTodos=window.loadTodos=async function(){
+ loadTodos=window.loadTodos=async function(fresh=false){
   if(loading)return;loading=true;
-  try{const data=await req('/api/todos');if(!document.getElementById('todoList'))return;upgrade();const next=JSON.stringify(data);if(signature===next&&document.querySelector('.note-row-v405'))return;signature=next;todoItems=data.todos||[];cursor=data.nextBefore;totals=data.counts||{total:todoItems.length,open:todoItems.filter(n=>!Number(n.completed)).length};renderTodoRows();}catch(error){message(error.message,true);}finally{loading=false;}
+  try{const data=await req('/api/todos');if(!document.getElementById('todoList'))return;upgrade();const next=JSON.stringify(data);if(fresh!==true&&signature===next&&document.querySelector('.note-row-v405'))return;signature=next;todoItems=data.todos||[];cursor=data.nextBefore;totals=data.counts||{total:todoItems.length,open:todoItems.filter(n=>!Number(n.completed)).length};renderTodoRows();}catch(error){if(fresh===true)throw error;message(error.message,true);}finally{loading=false;}
  };
  function validateFiles(files){if(files.length>10)throw Error('Bir defada en fazla 10 dosya seçin.');for(const f of files)if(!f.size||f.size>4*1024*1024)throw Error(f.name+': Dosya boyutu 1 bayt–4 MB arasında olmalı.');}
  async function upload(id,files){validateFiles(files);let failed=[];for(const file of files){try{const response=await fetch('/api/todos/'+id+'/files?name='+encodeURIComponent(file.name),{method:'POST',credentials:'same-origin',headers:{'content-type':'application/octet-stream'},body:file});if(!response.ok){const data=await response.json().catch(()=>({}));throw Error(data.error||'Dosya eklenemedi.');}}catch(error){failed.push(file.name+': '+error.message);}}if(failed.length)throw Error(failed.join('\n'));}
@@ -49,6 +49,30 @@ function sharedNotesRuntimeV405(){
  toggleTodo=window.toggleTodo=async function(id,completed){try{await req('/api/todos/'+id,{method:'PATCH',body:JSON.stringify({completed})});signature='';await loadTodos();}catch(error){message(error.message,true);}};
  deleteTodo=window.deleteTodo=async function(id){if(!confirm('Bu not ve ekli dosyaları silinsin mi?'))return;try{await req('/api/todos/'+id,{method:'DELETE',body:'{}'});signature='';await loadTodos();}catch(error){message(error.message,true);}};
  window.rafexNotesV405={
+  async openFromNotification(id,openComments,onFound){
+   if(!Number.isSafeInteger(id)||id<=0)throw Error('Geçerli bir not bulunamadı.');
+   if(!document.getElementById('todoList'))showPage('home');
+   if(!document.getElementById('todoList'))throw Error('Not listesi açılamadı.');
+   if(loading){
+    for(let attempt=0;loading&&attempt<100;attempt++)await new Promise(resolve=>setTimeout(resolve,50));
+   }
+   if(loading)throw Error("Not listesi hâlâ yükleniyor. Yeniden deneyin.");
+   await loadTodos(true);
+   while(!byId(id)&&cursor&&!loading&&document.getElementById('todoList')){
+    const before=cursor;
+    await this.more();
+    if(cursor===before)break;
+   }
+   const note=byId(id);
+   if(!note)throw Error('Not bulunamadı veya erişiminiz kaldırılmış.');
+   if(Number(note.completed)&&!showClosedTodos){showClosedTodos=true;renderTodoRows();}
+   const target=document.querySelector('[data-note="'+id+'"]');
+   if(!target)throw Error('Not listede gösterilemedi.');
+   onFound?.();
+   target.scrollIntoView({behavior:'smooth',block:'center'});
+   target.style.outline='3px solid #f2c500';
+   if(openComments)await this.comments(id);
+  },
   expand(id){expanded.has(id)?expanded.delete(id):expanded.add(id);renderTodoRows();if(byId(id)?.is_new)this.seen(id);},
   async seen(id){if(!byId(id)?.is_new)return;try{await req('/api/todos/'+id+'/seen',{method:'POST',body:'{}'});signature='';await loadTodos();}catch(error){message(error.message,true);}},
   async comments(id){

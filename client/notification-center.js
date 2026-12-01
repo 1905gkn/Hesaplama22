@@ -28,7 +28,19 @@
    const title=node('strong',label[item.kind]||'Bildirim'),actor=node('span',item.actor_name),details=node('span',undefined,'rafex-notification-description');actor.translate=false;details.append(actor,document.createTextNode(' '+(description[item.kind]||'')));row.append(title,details);
    if(item.kind==='project-approved')row.append(node('span',(item.project_number?'Proje no: '+item.project_number+' · ':'')+item.project_title,'rafex-notification-preview'));else if(item.note_text)row.append(node('span',item.note_text,'rafex-notification-preview'));else row.append(node('span',item.accessible?'Not #'+item.todo_id:'Not silinmiş veya erişiminiz kaldırılmış.','rafex-notification-preview'));
    const time=node('time',new Date(item.created_at).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}));time.dateTime=item.created_at;row.append(time);row.setAttribute('aria-label',(item.read_at?'':'Okunmamış: ')+(label[item.kind]||'Bildirim')+' — '+item.actor_name);
-   row.onclick=async()=>{row.disabled=true;try{await api('/api/notifications/read','POST',{id:item.id});item.read_at=new Date().toISOString();if(!item.accessible){await refresh();return}boxClose();location.assign(item.kind==='project-approved'?'/?customerShares=1':'/?note='+item.todo_id+(item.kind==='comment'?'&comments=1':''))}catch(error){showError(error.message)}finally{row.disabled=false}};
+   row.onclick=async()=>{
+    row.disabled=true;
+    try{
+     await api('/api/notifications/read','POST',{id:item.id});
+     item.read_at=new Date().toISOString();
+     if(!item.accessible){await refresh();return}
+     if(item.kind==='project-approved'){boxClose();location.assign('/?customerShares=1');return}
+     const notes=window.rafexNotesV405;
+     if(!notes?.openFromNotification)throw Error('Not ekranı yüklenemedi.');
+     await notes.openFromNotification(Number(item.todo_id),item.kind==='comment',boxClose);
+     void refresh();
+    }catch(error){showError(error.message)}finally{row.disabled=false}
+   };
    host.append(row);
   }
   const more=document.getElementById('rafexNotificationsMore');more.hidden=!cursor;more.disabled=loading;badge();
