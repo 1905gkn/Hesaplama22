@@ -3198,7 +3198,7 @@
           else if (m2ActiveModule === "b2b" && event.key.toLowerCase() === "o" && !event.ctrlKey && !event.metaKey && !event.altKey && !/INPUT|TEXTAREA|SELECT/.test(event.target?.tagName || "")) { const selectedId=m2LayoutState.selected??(m2MultiSelect.rackIds.size===1?[...m2MultiSelect.rackIds][0]:null);if(selectedId!=null){event.preventDefault();m2OpenCustomizeModal(selectedId);}else $("m2FloorStatus").textContent="Özelleştirmek için önce bir raf bloğu seç."; }
           else if ((event.key === "Delete" || event.key === "Backspace") && (m2LayoutState.selected != null||m2SelectedSymbolId!=null) && !/INPUT|TEXTAREA|SELECT/.test(event.target?.tagName || "")) { event.preventDefault(); m2DeleteRack(); }
           else if (m2ActiveModule === "b2b" && event.key.toLowerCase() === "c" && !event.ctrlKey && !event.metaKey && !event.altKey && !/INPUT|TEXTAREA|SELECT/.test(event.target?.tagName || "")) { const latest=m2LayoutState.racks.at(-1); if(latest){event.preventDefault();m2LayoutState.selected=latest.id;m2DuplicateRack();} }
-          if (m2LayoutState.mode === "draw" && /^\d$/.test(event.key) && !event.ctrlKey && !event.metaKey && event.target?.id !== "m2SegmentLength" && !/INPUT|TEXTAREA|SELECT/.test(event.target?.tagName || "")) {
+          if (m2LayoutState.mode === "draw" && m2CurrentDrawPoint() && /^\d$/.test(event.key) && !event.ctrlKey && !event.metaKey && event.target?.id !== "m2SegmentLength" && !/INPUT|TEXTAREA|SELECT/.test(event.target?.tagName || "")) {
             const input = $("m2SegmentLength"); if (input) { event.preventDefault(); input.value = event.key; input.focus({ preventScroll: true }); }
           }
         };

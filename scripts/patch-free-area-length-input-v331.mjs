@@ -17,7 +17,7 @@ export function transform(html){
  function sync(){
    const page=document.getElementById('page'),drawing=m2LayoutState.mode==='draw';
    page?.classList.toggle('rafex-area-drawing-v331',drawing);
-   if(!drawing){
+   if(!drawing||!m2CurrentDrawPoint()){
      bounds=null;
      page?.querySelector('.rafex-length-positioned')?.classList.remove('rafex-length-positioned');
    }
@@ -27,7 +27,7 @@ export function transform(html){
    cancelAnimationFrame(frame);
    frame=requestAnimationFrame(()=>{
      const tools=document.querySelector('#page .area-tools > .m2-ortho-tools');
-     if(m2LayoutState.mode!=='draw'||!tools||tools.contains(document.activeElement))return;
+     if(m2LayoutState.mode!=='draw'||!m2CurrentDrawPoint()||!tools||tools.contains(document.activeElement))return;
      tools.classList.add('rafex-length-positioned');
      const width=tools.offsetWidth,height=tools.offsetHeight;
      const y=event.clientY-height-14;
@@ -43,7 +43,7 @@ export function transform(html){
    });
  }
  document.addEventListener('pointermove',track,{passive:true});
- document.addEventListener('pointerdown',track,{passive:true});
+ window.addEventListener('pointerdown',track,{capture:true,passive:true});
  const render=m2RenderLayout;
  m2RenderLayout=window.m2RenderLayout=function(){sync();const result=render.apply(this,arguments);sync();return result;};
  sync();
