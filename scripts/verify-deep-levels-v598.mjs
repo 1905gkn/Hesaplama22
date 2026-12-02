@@ -26,7 +26,9 @@ for(const enabled of [true,false]){
  assert.equal(sets.qty,2);
  assert.equal(model.rows.find(row=>row.name==='Deprem çaprazı profili').qty,sets.qty*sections*2);
  assert.equal(model.rows.find(row=>row.name==='ARKA ÇAPRAZ PROFİL L=3000').qty,2*sections);
- assert.equal(model.rows.find(row=>row.name==='L PARÇASI').qty,4*sections);
+ const frameQty=model.rows.filter(row=>row.name==='Ayak takımı').reduce((sum,row)=>sum+row.qty,0);
+ assert.equal(model.rows.find(row=>row.name==='L PARÇASI').qty,2*frameQty);
+ assert.equal(model.rows.find(row=>row.name==='Tek yönlü konsol').qty,2*frameQty*groundRack.levels);
 }
 assert.equal(groundModel.rows.find(row=>row.name==='Palet dayama traversi').qty,groundModel.capacity-groundModel.groundPallet.positions.length*groundRack.bays);
 assert.equal(groundModel.floors[0].palletHeight,1050);

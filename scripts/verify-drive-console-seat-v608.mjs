@@ -26,7 +26,8 @@ for(const [fixture,parts] of [[rack,p],[{...rack,hasExtra:true},placements]]){
  assert.equal(rows.find(row=>row.name==='Derinliğine profil').spec,model.depth+' derinlik');
  assert.equal(rows.find(row=>row.name==='Palet dayama traversi').qty,model.floors.reduce((sum,floor)=>sum+floor.positions.length,0)*fixture.bays);
  const supportQty=rows.reduce((sum,row)=>sum+(row.name==='Ayak takımı'?2*row.qty:row.name==='Ayak Profili'?row.qty:0),0);
- assert.equal(rows.find(row=>row.name==='Tek yönlü konsol').qty,supportQty);
+ assert.equal(rows.find(row=>row.name==='L PARÇASI').qty,supportQty);
+ assert.equal(rows.find(row=>row.name==='Tek yönlü konsol').qty,supportQty*model.levels);
  assert(!rows.some(row=>row.name==='Travers'),'Drive-In has no pallet-level traverse rows');
  assert(!rows.some(row=>['Palet yastığı','Arka stoper','Giriş konsolu'].includes(row.name)),'Drive-In omits pallet pads, rear stops and entry consoles');
  assert.equal(rows.find(row=>row.name==='Üst bağlantı traversi').qty,parts.filter(part=>part.name==='b2bBeam').length);
@@ -41,7 +42,8 @@ assert.equal(terminalTies(cadPlacements(shared,templates)).length,(r.bays+1)*r.f
 const sharedTie={...shared,depthSharedSupport:{...shared.depthSharedSupport,braces:[1]}};
 const consoleRows=driveStepped({...rack,hasExtra:true,depthSharedSupport:{feet:[0],braces:[],extra:true}}).rows;
 const separateRows=driveStepped({...rack,hasExtra:true}).rows;
-assert.equal(separateRows.find(row=>row.name==='Tek yönlü konsol').qty-consoleRows.find(row=>row.name==='Tek yönlü konsol').qty,3);
+assert.equal(separateRows.find(row=>row.name==='Tek yönlü konsol').qty-consoleRows.find(row=>row.name==='Tek yönlü konsol').qty,3*r.levels);
+assert.equal(separateRows.find(row=>row.name==='L PARÇASI').qty-consoleRows.find(row=>row.name==='L PARÇASI').qty,3);
 assert.equal(terminalTies(cadPlacements(sharedTie,templates)).length,r.bays*r.floors.length);
 for(const [fixture,count] of [[{...rack,hasExtra:true},r.bays+1],[{...rack,hasExtra:true,depthSharedSupport:sharedTie.depthSharedSupport},r.bays]]){
  const ties=driveStepped(fixture).rows.filter(row=>row.name==='Düz arabağ'&&row.spec==='200 mm');

@@ -44,7 +44,9 @@ export function driveStepped(r){
  add('Palet dayama traversi',base.capacity,fmt(pitch)+' mm');
  const extraProfiles=r.hasExtra?cols-Number(shared.extra):0;
  const footTeams=[...feet.values()].reduce((sum,qty)=>sum+qty,0);
- add('Tek yönlü konsol',2*footTeams+extraProfiles);
+ const uprightAccessoryQty=2*footTeams+extraProfiles;
+ add('L PARÇASI',uprightAccessoryQty);
+ add('Tek yönlü konsol',uprightAccessoryQty*base.levels);
  add('Derinliğine profil',cols,fmt(base.depth)+' derinlik');
  add('Forklift stoperi',cols);
  add('Yatay çapraz seti',bays*Math.floor(base.levels/2));
@@ -58,6 +60,5 @@ export function driveStepped(r){
  add('Deprem çaprazı profili',seismicGroups*seismicLevels*2);
  const rearBraceProfiles=seismicGroups*seismicLevels;
  add('ARKA ÇAPRAZ PROFİL L=3000',rearBraceProfiles);
- add('L PARÇASI',2*rearBraceProfiles);
  return {...base,groundPallet,capacity:base.capacity+(groundPallet?.positions.length??0)*bays,version:521,system:'drive',rows,height:Math.max(height,...base.frames.map(f=>f.height)),automatic:minimum,minimum,errors};
 }

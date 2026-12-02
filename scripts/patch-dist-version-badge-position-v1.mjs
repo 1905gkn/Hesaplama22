@@ -434,7 +434,9 @@ const inventoryRuntime = `
         var sharedSupport=window.rafexDepthSharedV524?.(rack);
         var consoleFootTeams=columnCount*feet.length-(sharedSupport?.feet?.length||0);
         var consoleExtraProfiles=rack.hasExtra?columnCount-Number(Boolean(sharedSupport?.extra)):0;
-        add('Tek yönlü konsol',2*consoleFootTeams+consoleExtraProfiles,'');
+        var uprightAccessoryQty=2*consoleFootTeams+consoleExtraProfiles;
+        add('L PARÇASI',uprightAccessoryQty,'');
+        add('Tek yönlü konsol',uprightAccessoryQty*levels,'');
         add('Derinliğine profil',columnCount,textNumber(n(rack.depth))+' derinlik');
         var seismicGroups=Math.floor(bays/3);
         if(seismicGroups){
@@ -444,7 +446,6 @@ const inventoryRuntime = `
           add('Deprem çaprazı profili',seismicGroups*seismicLevels*2,'');
           var rearBraceProfiles=seismicGroups*seismicLevels;
           add('ARKA ÇAPRAZ PROFİL L=3000',rearBraceProfiles,'');
-          add('L PARÇASI',2*rearBraceProfiles,'');
         }
       }
       else add('Travers',channelTraverseCount*bays*levels,traverseSpec);
