@@ -61,10 +61,10 @@ export function driveStepped(r){
   ?{height:groundHeight,weight:first.palletWeight??r.palletWeight??null,positions:base.positions}:null;
  const totalPalletLevels=base.levels+Number(Boolean(groundPallet?.positions.length));
  add('Palet dayama traversi',bays*totalPalletLevels,fmt(pitch)+' mm');
- const seismicGroups=Math.floor(bays/3);
+ const seismicGroups=Math.floor(bays/4);
  add('Deprem çaprazı',seismicGroups,fmt(totalPalletLevels)+' kat');
  add('Deprem çaprazı profili',seismicGroups*totalPalletLevels*2);
- const rearBraceProfiles=seismicGroups*totalPalletLevels;
+ const rearBraceProfiles=2*seismicGroups*totalPalletLevels;
  add('ARKA ÇAPRAZ PROFİL L=3000',rearBraceProfiles);
  return {...base,groundPallet,capacity:base.capacity+(groundPallet?.positions.length??0)*bays,version:521,system:'drive',rows,height:Math.max(height,...base.frames.map(f=>f.height)),automatic:minimum,minimum,errors};
 }

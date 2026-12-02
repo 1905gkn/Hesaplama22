@@ -19,14 +19,14 @@ const groundRack={...base,id:2,rafexSystem:'drive',systemType:'drive',firstRailH
 const groundModel=driveStepped(JSON.parse(JSON.stringify(groundRack)));
 assert.equal(groundModel.groundPallet.height,900);
 for(const enabled of [true,false]){
- const model=driveStepped({...groundRack,bays:6,driveCustomizationV521:{...groundRack.driveCustomizationV521,groundPallet:enabled}});
+ const model=driveStepped({...groundRack,bays:8,driveCustomizationV521:{...groundRack.driveCustomizationV521,groundPallet:enabled}});
  const sections=groundRack.levels+Number(enabled);
- assert.equal(model.rows.find(row=>row.name==='Palet dayama traversi').qty,6*sections);
+ assert.equal(model.rows.find(row=>row.name==='Palet dayama traversi').qty,8*sections);
  const sets=model.rows.find(row=>row.name==='Deprem çaprazı');
  assert.equal(sets.spec,sections+' kat');
  assert.equal(sets.qty,2);
  assert.equal(model.rows.find(row=>row.name==='Deprem çaprazı profili').qty,sets.qty*sections*2);
- assert.equal(model.rows.find(row=>row.name==='ARKA ÇAPRAZ PROFİL L=3000').qty,2*sections);
+ assert.equal(model.rows.find(row=>row.name==='ARKA ÇAPRAZ PROFİL L=3000').qty,4*sections);
  const frameQty=model.rows.filter(row=>row.name==='Ayak takımı').reduce((sum,row)=>sum+row.qty,0);
  assert.equal(model.rows.find(row=>row.name==='L PARÇASI').qty,2*frameQty);
  assert.equal(model.rows.find(row=>row.name==='Tek yönlü konsol').qty,2*frameQty*groundRack.levels);

@@ -440,11 +440,11 @@ const inventoryRuntime = `
         add('L PARÇASI',uprightAccessoryQty,'');
         add('Tek yönlü konsol',uprightAccessoryQty*levels,'');
         add('Derinliğine profil',columnCount,textNumber(n(rack.depth))+' derinlik');
-        var seismicGroups=Math.floor(bays/3);
+        var seismicGroups=Math.floor(bays/4);
         if(seismicGroups){
           add('Deprem çaprazı',seismicGroups,textNumber(totalPalletLevels)+' kat');
           add('Deprem çaprazı profili',seismicGroups*totalPalletLevels*2,'');
-          var rearBraceProfiles=seismicGroups*totalPalletLevels;
+          var rearBraceProfiles=2*seismicGroups*totalPalletLevels;
           add('ARKA ÇAPRAZ PROFİL L=3000',rearBraceProfiles,'');
         }
       }
