@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import {driveTerminalTieLength} from '../client/deep-straight-tie.mjs';
 import {driveStepped} from '../client/drive-stepped.mjs';
+import {driveRearBracePlan} from '../client/drive-rear-brace-plan.mjs';
 export function transform(html){
  if(html.includes('data-drive-stepped="v521"'))return html;
  const replace=(a,b)=>{if(!html.includes(a))throw Error('v521 anchor missing: '+a.slice(0,110));html=html.replaceAll(a,b);};
@@ -22,7 +23,7 @@ export function transform(html){
  replace('const rackH=c.firstLevelHeight+Math.max(0,c.levels-1)*c.levelSpacing+c.palletHeight+220;', 'const rackH=window.rafexDriveInUprightHeight(c);');
  const oldStyle=html.match(/<style data-mekik-stepped="v514">([\s\S]*?)<\/style>/);if(!oldStyle)throw Error('Drive customization style missing');
  const style='<style data-drive-stepped="v521">'+oldStyle[1].replaceAll('mekik-step514','drive-step521').replaceAll('mekik','drive').replaceAll('514','521')+'</style>';
- const code='window.rafexDriveSteppedV521=(function(){const mekikStepped=window.rafexMekikSteppedV514;'+driveTerminalTieLength.toString()+';return '+driveStepped.toString()+';})();\n'+fs.readFileSync(new URL('../client/drive-customize-v521.js',import.meta.url),'utf8')+'\n(function(){const original=window.rafexDriveInUprightHeight;window.rafexDriveInUprightHeight=c=>c.driveCustomizationV521?window.rafexDriveSteppedV521(c).height:c.driveStepped?.height||original(c);})();';
+ const code='window.rafexDriveSteppedV521=(function(){const mekikStepped=window.rafexMekikSteppedV514;'+driveTerminalTieLength.toString()+';'+driveRearBracePlan.toString()+';return '+driveStepped.toString()+';})();\n'+fs.readFileSync(new URL('../client/drive-customize-v521.js',import.meta.url),'utf8')+'\n(function(){const original=window.rafexDriveInUprightHeight;window.rafexDriveInUprightHeight=c=>c.driveCustomizationV521?window.rafexDriveSteppedV521(c).height:c.driveStepped?.height||original(c);})();';
  html=html.replace(/\/layout-3d\.js\?v=\d+/g,'/layout-3d.js?v=521').replaceAll('finishes=v500','finishes=v521');
  const end=html.lastIndexOf('</body>');html=html.slice(0,end)+style+'<script>'+code+'</script>'+html.slice(end);
  for(const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g))if(!/src=|application\/json/.test(m[1]))new vm.Script(m[2]);

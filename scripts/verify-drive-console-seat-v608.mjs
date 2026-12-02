@@ -1,8 +1,18 @@
 import {driveStepped} from '../client/drive-stepped.mjs';
+import {driveRearBracePlan} from '../client/drive-rear-brace-plan.mjs';
 import {rackParts} from '../client/layout-3d-geometry.mjs';
 import fs from'node:fs';import zlib from'node:zlib';import assert from'node:assert/strict';import{createRequire}from'node:module';import * as T from'three';import{GLTFLoader}from'three/examples/jsm/loaders/GLTFLoader.js';import{MeshoptDecoder}from'three/examples/jsm/libs/meshopt_decoder.module.js';import{nodeDraco}from'./kat-wire-test-decoder-v392.mjs';import{prepareCad,cadPlacements,driveVisualLevel609,driveTerminalPost}from'../client/layout-3d-cad.mjs';import{driveConsoleTemplate597}from'../client/hook-hole-joint-v597.mjs';import{consoleBearing608}from'../client/drive-console-seat-v608.mjs';import{layoutSnapshot}from'../client/layout-3d-data.mjs';
 const loader=new GLTFLoader().setDRACOLoader(await nodeDraco(createRequire(import.meta.url),T)).setMeshoptDecoder(MeshoptDecoder),templates={};
 for(const [name,key]of [['driveConsole','drive-in-v3-konsol'],['driveRail','drive-in-v3-ray'],['drivePost','drive-in-v3-ayak-top']]){const dir='assets/drive-in-src',b=zlib.gunzipSync(Buffer.from(fs.readdirSync(dir).filter(n=>n.startsWith(key+'.')).sort().map(n=>fs.readFileSync(dir+'/'+n,'utf8')).join(''),'base64'));const gl=await loader.parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'');templates[name]=prepareCad(gl.scene,name);}
+for(let bays=1;bays<=50;bays++){
+ const plan=driveRearBracePlan(bays);
+ assert.equal(plan.braceBays.length,bays<4?0:Math.round(bays/4));
+ const coverage=[...plan.openBays,...plan.braceBays.flat()].sort((a,b)=>a-b);
+ assert.deepEqual(coverage,Array.from({length:bays},(_,i)=>i+1));
+ const open=new Set(plan.openBays);
+ for(const bay of open)assert(![1,2,3].every(offset=>open.has(bay+offset)));
+}
+assert.deepEqual(driveRearBracePlan(12),{braceBays:[[2,3],[6,7],[10,11]],openBays:[1,4,5,8,9,12]});
 const terminal=driveTerminalPost(templates.drivePost);
 assert.equal(terminal.geometries.length,1,'Drive-In terminal is one upright CAD body');
 assert.equal(terminal.geometries[0].boundingBox.min.y,0);

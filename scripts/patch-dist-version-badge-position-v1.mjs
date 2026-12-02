@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import {inventorySystem,konsolInventory} from './inventory-system-quantities-v112.mjs';
+import {driveRearBracePlan} from '../client/drive-rear-brace-plan.mjs';
 
 const target = 'dist/server/index.js';
 let source = fs.readFileSync(target, 'utf8');
@@ -360,6 +361,7 @@ const inventoryRuntime = `
     return out;
   }
   function rows(targetSystem){
+    ${driveRearBracePlan.toString()}
     var map=new Map();
     function add(name,qty,spec,unit){
       qty=n(qty);if(!qty||!name)return;
@@ -440,12 +442,13 @@ const inventoryRuntime = `
         add('L PARÇASI',uprightAccessoryQty,'');
         add('Tek yönlü konsol',uprightAccessoryQty*levels,'');
         add('Derinliğine profil',columnCount,textNumber(n(rack.depth))+' derinlik');
-        var seismicGroups=bays<4?0:Math.round(bays/4);
+        var rearBracing=driveRearBracePlan(bays);
+        var seismicGroups=rearBracing.braceBays.length;
         if(seismicGroups){
           add('Deprem çaprazı',seismicGroups,textNumber(totalPalletLevels)+' kat');
           add('Deprem çaprazı profili',seismicGroups*totalPalletLevels*2,'');
         }
-        var rearBraceProfiles=(bays-2*seismicGroups)*totalPalletLevels;
+        var rearBraceProfiles=rearBracing.openBays.length*totalPalletLevels;
         add('ARKA ÇAPRAZ PROFİL L=3000',rearBraceProfiles,'');
       }
       else add('Travers',channelTraverseCount*bays*levels,traverseSpec);

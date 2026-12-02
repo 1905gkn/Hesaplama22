@@ -1,6 +1,7 @@
 import {deepLevelModel598,driveGroundClearance} from './deep-levels-v598.mjs';
 import {mekikStepped} from './mekik-stepped.mjs';
 import {driveTerminalTieLength} from './deep-straight-tie.mjs';
+import {driveRearBracePlan} from './drive-rear-brace-plan.mjs';
 
 // Shared rear-anchored placement, with Drive-In height and product rules.
 // Millimetres throughout. No shuttle FIFO accessory multipliers enter here.
@@ -61,10 +62,11 @@ export function driveStepped(r){
   ?{height:groundHeight,weight:first.palletWeight??r.palletWeight??null,positions:base.positions}:null;
  const totalPalletLevels=base.levels+Number(Boolean(groundPallet?.positions.length));
  add('Palet dayama traversi',bays*totalPalletLevels,fmt(pitch)+' mm');
- const seismicGroups=bays<4?0:Math.round(bays/4);
+ const rearBracing=driveRearBracePlan(bays);
+ const seismicGroups=rearBracing.braceBays.length;
  add('Deprem çaprazı',seismicGroups,fmt(totalPalletLevels)+' kat');
  add('Deprem çaprazı profili',seismicGroups*totalPalletLevels*2);
- const rearBraceProfiles=(bays-2*seismicGroups)*totalPalletLevels;
+ const rearBraceProfiles=rearBracing.openBays.length*totalPalletLevels;
  add('ARKA ÇAPRAZ PROFİL L=3000',rearBraceProfiles);
- return {...base,groundPallet,capacity:base.capacity+(groundPallet?.positions.length??0)*bays,version:521,system:'drive',rows,height:Math.max(height,...base.frames.map(f=>f.height)),automatic:minimum,minimum,errors};
+ return {...base,groundPallet,rearBracing,capacity:base.capacity+(groundPallet?.positions.length??0)*bays,version:521,system:'drive',rows,height:Math.max(height,...base.frames.map(f=>f.height)),automatic:minimum,minimum,errors};
 }
