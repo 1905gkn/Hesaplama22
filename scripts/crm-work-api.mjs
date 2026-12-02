@@ -45,14 +45,26 @@ export async function crmWork(request,{proxyApi,readAssignments=assignments}){
  if(!user?.id)return reply({error:'Oturum gerekli.'},401);
  const superUser=user.role==='super';
  const query=new URL(request.url).searchParams;
- if(!superUser&&query.has('assignee'))return reply({error:'Diğer kullanıcıların işlerini yalnızca süper kullanıcı görebilir.'},403);
- const mine=[personKey(user.full_name),personKey(user.username)].filter(Boolean);
+ if(!superUser&&(query.has('assignee')||query.has('accounts')))return reply({error:'Bu listeyi yalnızca süper kullanıcı görebilir.'},403);
+ if(user.role==='observer')return reply({error:'Bu hesap CRM İş Takibi’ne erişemez.'},403);
+ let mine=new Set();
+ if(!superUser){
+  try{
+   const result=await proxyApi(new Request(new URL('/api/crm-account-mappings',request.url),{headers:request.headers}));
+   if(!result.ok)throw Error('Mapping unavailable');
+   const {assignees}=await result.json();
+   if(!Array.isArray(assignees))throw Error('Invalid mapping');
+   mine=new Set(assignees);
+  }catch{return reply({error:'CRM eşleştirmesi alınamadı. Yenile ile tekrar deneyin.'},503);}
+  if(!mine.size)return reply({superUser:false,users:[],jobs:[],total:0,page:1,pageSize,mappingRequired:true});
+ }
  try{
   const rows=await readAssignments();
   const users=superUser?[...new Map(rows.map(row=>[personKey(row.assignee),row.assignee])).entries()]
    .map(([id,name])=>({id,name})).sort((a,b)=>a.name.localeCompare(b.name,'tr')):[];
+  if(superUser&&query.get('accounts')==='1')return reply({users});
   const assignee=query.get('assignee');
-  const filtered=rows.filter(row=>superUser?(!assignee||personKey(row.assignee)===assignee):mine.includes(personKey(row.assignee)));
+  const filtered=rows.filter(row=>superUser?(!assignee||personKey(row.assignee)===assignee):mine.has(personKey(row.assignee)));
   const page=Math.min(Math.max(1,Math.floor(Number(query.get('page'))||1)),Math.max(1,Math.ceil(filtered.length/pageSize)));
   return reply({superUser,users,jobs:filtered.slice((page-1)*pageSize,page*pageSize),total:filtered.length,page,pageSize});
  }catch{return reply({error:'ERP atamaları alınamadı. Yenile ile tekrar deneyin.'},502);}

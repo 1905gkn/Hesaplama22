@@ -15,3 +15,12 @@
 .crm-work-tools[hidden]{display:none}
 .crm-work-tools select{max-width:145px}
 .crm-work-panel header{flex-wrap:wrap}
+#crmAccountMapping{width:min(470px,94vw);max-height:85vh;overflow:auto;padding:18px;border:1px solid #b6cfc0;border-radius:12px;color:#193b2e}
+#crmAccountMapping::backdrop{background:#152f2690}
+.crm-mapping-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.crm-mapping-head h3{margin:0}
+#crmAccountMapping input[type=search]{display:block;width:100%;margin:.35rem 0 .6rem}
+.crm-mapping-options{max-height:15rem;overflow:auto;border:1px solid #d6e3db;border-radius:6px}
+.crm-mapping-options label{display:flex;align-items:center;gap:.55rem;padding:.45rem .65rem;border-bottom:1px solid #edf2ef}
+.crm-mapping-options label[hidden]{display:none}
+#crmAccountMapping [data-save]{background:#1c533d;color:white}

@@ -45,7 +45,7 @@ function mountCrmWork(notes){
     list.append(row);
    }
    const pages=Math.max(1,Math.ceil(data.total/data.pageSize));
-   notice.textContent=data.total?data.total.toLocaleString('tr-TR')+' ERP ataması':'Atanmış iş bulunamadı.';
+   notice.textContent=data.mappingRequired?'Bu hesap için CRM eşleştirmesi yapılmamış.':data.total?data.total.toLocaleString('tr-TR')+' ERP ataması':'Atanmış iş bulunamadı.';
    pagination.hidden=pages===1;position.textContent=page+' / '+pages;
    previous.disabled=page<=1;next.disabled=page>=pages;
   }catch(error){

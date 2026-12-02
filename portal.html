@@ -7293,7 +7293,7 @@
               const projectCount = projects.filter(
                 (p) => Number(p.created_by) === Number(x.id),
               ).length;
-              return `<tr><td><b>${esc(x.full_name || "—")}</b></td><td>${esc(x.username)}</td><td>${x.role === "super" ? "Süper" : "Kullanıcı"}</td><td><span class="badge ${x.active ? "" : "off"}">${x.active ? "Aktif" : "Pasif"}</span></td><td><select class="user-language-select" aria-label="${esc(x.username)} varsayılan dili" onchange="setUserDefaultLanguage(${x.id},this.value)"><option value="tr" ${x.default_language === "tr" ? "selected" : ""}>Türkçe</option><option value="en" ${x.default_language === "en" ? "selected" : ""}>English</option><option value="fr" ${x.default_language === "fr" ? "selected" : ""}>Français</option></select></td><td><div class="user-actions"><button class="small-btn project-btn" onclick="openUserProjects(${x.id})">Projeler (${projectCount})</button><button class="small-btn" onclick="changeFullName(${x.id})">Ad Soyad</button><button class="small-btn" onclick="openModuleAccess(${x.id})">Bölüm Görüntüleme</button>${x.role === "super" ? "" : `<button class="small-btn" onclick="toggleUser(${x.id},${!x.active})">${x.active ? "Pasifleştir" : "Aktifleştir"}</button><button class="small-btn" onclick="resetPass(${x.id})">Şifre Değiştir</button><button class="small-btn danger" onclick="deleteUser(${x.id},'${esc(x.username)}')">Sil</button>`}</div></td></tr>`;
+              return `<tr><td><b>${esc(x.full_name || "—")}</b></td><td>${esc(x.username)}</td><td>${x.role === "super" ? "Süper" : "Kullanıcı"}</td><td><span class="badge ${x.active ? "" : "off"}">${x.active ? "Aktif" : "Pasif"}</span></td><td><select class="user-language-select" aria-label="${esc(x.username)} varsayılan dili" onchange="setUserDefaultLanguage(${x.id},this.value)"><option value="tr" ${x.default_language === "tr" ? "selected" : ""}>Türkçe</option><option value="en" ${x.default_language === "en" ? "selected" : ""}>English</option><option value="fr" ${x.default_language === "fr" ? "selected" : ""}>Français</option></select></td><td><div class="user-actions"><button class="small-btn project-btn" onclick="openUserProjects(${x.id})">Projeler (${projectCount})</button><button class="small-btn" onclick="changeFullName(${x.id})">Ad Soyad</button><button class="small-btn" onclick="openModuleAccess(${x.id})">Bölüm Görüntüleme</button>${x.active ? `<button class="small-btn" type="button" onclick="openCrmAccountMapping(${x.id})">CRM Eşleştirme</button>` : ""}${x.role === "super" ? "" : `<button class="small-btn" onclick="toggleUser(${x.id},${!x.active})">${x.active ? "Pasifleştir" : "Aktifleştir"}</button><button class="small-btn" onclick="resetPass(${x.id})">Şifre Değiştir</button><button class="small-btn danger" onclick="deleteUser(${x.id},'${esc(x.username)}')">Sil</button>`}</div></td></tr>`;
             })
             .join("")}</tbody></table>`;
         applyTranslations($("userTable"));
@@ -7311,6 +7311,50 @@
           alert(error.message);
           await listUsers();
         }
+      }
+      async function openCrmAccountMapping(id) {
+        const user = adminUsers.find(item => Number(item.id) === Number(id) && item.active);
+        if (!user || me.role !== "super") return;
+        const existing = $("crmAccountMapping");
+        if (existing?.open) return;
+        existing?.remove();
+        const modal = document.createElement("dialog");
+        modal.id = "crmAccountMapping";
+        modal.setAttribute("aria-labelledby", "crmAccountMappingTitle");
+        modal.innerHTML = '<form method="dialog" class="crm-mapping-head"><h3 id="crmAccountMappingTitle">CRM Eşleştirme</h3><button aria-label="Kapat">×</button></form><p data-account></p><label>CRM hesabı ara<input type="search" data-search></label><div class="crm-mapping-options" data-options></div><p role="status" data-message></p><button type="button" data-save disabled>Kaydet</button>';
+        document.body.append(modal);
+        modal.querySelector("[data-account]").textContent = (user.full_name || user.username) + " · Takip edeceği CRM hesaplarını işaretle.";
+        const status = modal.querySelector("[data-message]"), list = modal.querySelector("[data-options]"), save = modal.querySelector("[data-save]"), search = modal.querySelector("[data-search]");
+        modal.addEventListener("close", () => modal.remove(), { once: true });
+        status.textContent = "CRM hesapları yükleniyor…";
+        modal.showModal();
+        try {
+          const endpoint = "/api/crm-account-mappings/" + id;
+          const [catalog, mapping] = await Promise.all([req("/api/crm-work?accounts=1"), req(endpoint)]);
+          if (!modal.open) return;
+          const selected = new Set(mapping.assignees);
+          const accounts = new Map(catalog.users.map(account => [account.id, account.name]));
+          for (const key of selected) if (!accounts.has(key)) accounts.set(key, key + " (ERP listesinde yok)");
+          for (const [key, name] of accounts) {
+            const label = document.createElement("label"), field = document.createElement("input"), text = document.createElement("span");
+            field.type = "checkbox"; field.value = key; field.checked = selected.has(key);
+            text.textContent = name; label.append(field, text); list.append(label);
+          }
+          search.oninput = () => {
+            const query = search.value.trim().toLocaleLowerCase("tr-TR");
+            for (const label of list.children) label.hidden = !label.textContent.toLocaleLowerCase("tr-TR").includes(query);
+          };
+          status.textContent = accounts.size ? "" : "ERP’de CRM hesabı bulunamadı.";
+          save.disabled = false;
+          save.onclick = async () => {
+            save.disabled = true;
+            try {
+              const assignees = [...list.querySelectorAll("input:checked")].map(field => field.value);
+              await req(endpoint, {method:"PUT",body:JSON.stringify({assignees})});
+              modal.close();
+            } catch (error) { status.textContent = error.message; save.disabled = false; }
+          };
+        } catch (error) { status.textContent = error.message; }
       }
       function openModuleAccess(id) {
         const user = adminUsers.find((item) => Number(item.id) === Number(id));
