@@ -444,9 +444,9 @@ const inventoryRuntime = `
         if(seismicGroups){
           add('Deprem çaprazı',seismicGroups,textNumber(totalPalletLevels)+' kat');
           add('Deprem çaprazı profili',seismicGroups*totalPalletLevels*2,'');
-          var rearBraceProfiles=2*seismicGroups*totalPalletLevels;
-          add('ARKA ÇAPRAZ PROFİL L=3000',rearBraceProfiles,'');
         }
+        var rearBraceProfiles=(bays-2*seismicGroups)*totalPalletLevels;
+        add('ARKA ÇAPRAZ PROFİL L=3000',rearBraceProfiles,'');
       }
       else add('Travers',channelTraverseCount*bays*levels,traverseSpec);
       var railQty=bays*2*levels;
