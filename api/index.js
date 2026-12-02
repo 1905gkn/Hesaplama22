@@ -6,6 +6,7 @@ import {exchangeRatesResponse} from '../scripts/exchange-rates-v326.mjs';
 import worker from "../dist/server/index.js";
 import {validateCatalogWrite} from '../scripts/catalog-validation-v185.mjs';
 import {crmLookup} from '../scripts/crm-api-v368.mjs';
+import {crmWork} from '../scripts/crm-work-api.mjs';
 import {layoutAgent} from '../scripts/layout-agent-api-v188.mjs';
 
 const LEGACY_API_ORIGIN = "https://rafex-configurator.rafex-3908.chatgpt.site";
@@ -153,6 +154,7 @@ const application = {
     if(path==='/api/customer-shares'||/^\/api\/customer-shares\/[a-f0-9]{48}\/images\/0$/.test(path))return customerShareStorage(request,{proxyApi});
     if(path==='/api/exchange-rates' && request.method==='GET') return exchangeRatesResponse();
     if(/^\/api\/crm\/[^/]+$/.test(path))return crmLookup(request,{proxyApi});
+    if(path==='/api/crm-work')return crmWork(request,{proxyApi});
     if(path==='/api/layout-agent') return layoutAgent(request,{proxyApi});
     if((request.method==='PUT'&&/^\/api\/drawing-projects\/\d+\/types$/.test(path))||(request.method==='POST'&&path==='/api/projects')){
       let body;try{body=await request.clone().json()}catch{return Response.json({error:'Kayıt verisi okunamadı; kayıt değiştirilmedi.'},{status:400});}

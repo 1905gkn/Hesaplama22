@@ -8,6 +8,10 @@
 .crm-work-row{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:7px 0;border-bottom:1px solid #e3ece5}
 .crm-work-row strong{flex:1;overflow-wrap:anywhere;min-width:0}
 .crm-work-row small{width:100%;color:#486255;font-size:.8rem}
-.crm-work-row button[draggable=true]{cursor:grab}
+.crm-work-list{max-height:32rem;overflow-y:auto;overscroll-behavior:contain}
 .crm-work-panel button,.crm-work-panel select{max-width:100%;font:inherit;font-size:.84rem}
 @media(max-width:780px){.crm-work-home{grid-template-columns:minmax(0,1fr)}}
+.crm-work-tools{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.crm-work-tools[hidden]{display:none}
+.crm-work-tools select{max-width:145px}
+.crm-work-panel header{flex-wrap:wrap}
