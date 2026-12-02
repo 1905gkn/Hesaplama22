@@ -18,6 +18,7 @@ console.log('PASS both deep systems: distinct level heights/weights/types, catal
 const groundRack={...base,id:2,rafexSystem:'drive',systemType:'drive',firstRailHeight:1600,driveCustomizationV521:{groundPallet:true,groundPalletHeight:900,levelSpecs:[{palletHeight:1050}]}};
 const groundModel=driveStepped(JSON.parse(JSON.stringify(groundRack)));
 assert.equal(groundModel.groundPallet.height,900);
+assert.equal(groundModel.rows.find(row=>row.name==='Palet dayama traversi').qty,groundModel.capacity-groundModel.groundPallet.positions.length*groundRack.bays);
 assert.equal(groundModel.floors[0].palletHeight,1050);
 assert.equal(groundModel.capacity,driveStepped({...groundRack,driveCustomizationV521:{...groundRack.driveCustomizationV521,groundPallet:false}}).capacity+base.bays*base.depth);
 const raised=driveStepped({...groundRack,firstRailHeight:1000});

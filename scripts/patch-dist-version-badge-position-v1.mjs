@@ -428,7 +428,10 @@ const inventoryRuntime = `
       var traverseType=recommendationText(rack&&(rack.traverseRecommendation||rack.traverseType));
       var traverseWidth=mekikColumnSpacing(rack);
       var traverseSpec=(traverseType?traverseType+(traverseWidth?' · ':''):'')+(traverseWidth?textNumber(traverseWidth)+' mm':'');
-      if(system==='drive')add('Üst bağlantı traversi',(2*Math.max(1,feet.length)+Number(Boolean(rack.hasExtra)))*bays,textNumber(traverseWidth)+' mm');
+      if(system==='drive'){
+        add('Üst bağlantı traversi',(2*Math.max(1,feet.length)+Number(Boolean(rack.hasExtra)))*bays,textNumber(traverseWidth)+' mm');
+        add('Palet dayama traversi',bays*levels*n(rack.depth),textNumber(traverseWidth)+' mm');
+      }
       else add('Travers',channelTraverseCount*bays*levels,traverseSpec);
       var railQty=bays*2*levels;
       var railThickness=recommendedRailThickness(rack),railHeight=n(rack&&rack.railHeight)||150,railLength=n(rack&&(rack.railLength||rack.depthMm)),depthCount=n(rack&&rack.depth);
