@@ -5362,7 +5362,7 @@
             levels = Math.max(1, Math.min(15, Number(drawing?.levels) || 1)),
             palletWidth = Math.max(600, Number(drawing?.palW) || 1200),
             uprightWidth = Math.max(70, Math.min(110, Number(drawing?.footType) || 90)),
-            bayPitch = palletWidth + 150 + (m2ActiveModule === "drive" ? 0 : uprightWidth),
+            bayPitch = palletWidth + 150 + (drawing?.rafexSystem === "drive" || (typeof m2ActiveModule !== "undefined" && m2ActiveModule === "drive") ? 0 : uprightWidth),
             modelWidth = bays * bayPitch + uprightWidth,
             storedLevelHeight = Math.max(380, Math.min(5000, Number(drawing?.levelH) || 1580)),
             loadHeight = Math.max(300, Math.min(3000, Number(drawing?.palletHeight) || storedLevelHeight - 380)),
