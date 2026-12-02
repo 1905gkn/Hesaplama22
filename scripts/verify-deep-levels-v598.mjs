@@ -61,5 +61,13 @@ if(fs.existsSync('dist/index.html')){
  const svg=ctx.m2MekikSetProjection('side',groundRack,0,0,920,610);
  assert.equal([...svg.matchAll(/data-side-level="0"/g)].length,base.depth,'Every ground pallet must appear in the side elevation');
  assert(!ctx.m2MekikSetProjection('side',{...groundRack,showPallets:false}).includes('data-side-level="0"'));
+ const extra={...groundRack,hasExtra:true,plan:{...groundRack.plan,braces:[...groundRack.plan.braces,250]}};
+ const terminal=extra.railLength-extra.footType/2;
+ const extraSvg=ctx.m2MekikSetProjection('side',extra,0,0,920,610);
+ const extraPosts=[...extraSvg.matchAll(/data-position-mm="([^"]+)" data-extra-profile="true"[^>]*><rect[^>]*height="([^"]+)"/g)];
+ assert.equal(extraPosts.length,1,'Draw exactly one terminal post with extra profile enabled');
+ assert.equal(Number(extraPosts[0][1]),terminal,'Terminal matches the position of the 3D profile');
+ assert.equal(Number(extraPosts[0][2]),driveStepped(extra).height,'Terminal shows its full model height');
+ assert(!svg.includes('data-extra-profile="true"'),'Do not draw an extra post when the setting is off');
 }
 console.log('PASS Drive-In floor pallets in all lanes and depths, existing pallet height, clearance, visibility toggle and saved data.');
