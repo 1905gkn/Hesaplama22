@@ -73,7 +73,12 @@
     const width=Number(rack?.palW??rack?.palletWidth),palletDepth=Number(rack?.palD??rack?.palletDepth);
     if(width!==1200)return '';
     const type=palletDepth===800?'DE':palletDepth===1000?'DA':null;
-    return type?driveRailCodes[type][Number(depth)]||'':'';
+    const count=Number(depth);
+    if(!type||!Number.isInteger(count)||count<2||count>15)return '';
+    const suppliedCode=driveRailCodes[type][count];
+    if(suppliedCode)return suppliedCode;
+    const length=type==='DA'?10650+(count-10)*1050:9500+(count-11)*850;
+    return 'DP'+count+type+length+'200';
   }
   function codeFor(item,spec,system,rack){
     const text=String(spec||''),name=String(item||'').toLocaleLowerCase('tr-TR');
