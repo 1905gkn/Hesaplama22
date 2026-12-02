@@ -436,10 +436,11 @@ const inventoryRuntime = `
         var consoleExtraProfiles=rack.hasExtra?columnCount-Number(Boolean(sharedSupport?.extra)):0;
         add('Tek yönlü konsol',2*consoleFootTeams+consoleExtraProfiles,'');
         add('Derinliğine profil',columnCount,textNumber(n(rack.depth))+' derinlik');
-        var seismicQty=Math.floor(bays/3);
-        if(seismicQty){
+        var seismicGroups=Math.floor(bays/3);
+        if(seismicGroups){
           var groundPallet=window.rafexDriveSteppedV521?.({...rack,rafexSystem:'drive'})?.groundPallet;
           var seismicLevels=levels+Number(Boolean(groundPallet?.positions?.length));
+          var seismicQty=seismicGroups*Math.max(0,seismicLevels-1);
           add('Deprem çaprazı',seismicQty,textNumber(seismicLevels)+' kat');
           add('Deprem çaprazı profili',seismicQty*seismicLevels*4,'');
         }

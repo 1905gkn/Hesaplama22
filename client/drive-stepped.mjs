@@ -52,7 +52,8 @@ export function driveStepped(r){
  const first=base.floors[0],groundHeight=n(c.groundPalletHeight,first?.palletHeight??ph);
  const groundPallet=c.groundPallet===true&&first&&first.y-n(r.railHeight,150)>=groundHeight
   ?{height:groundHeight,weight:first.palletWeight??r.palletWeight??null,positions:base.positions}:null;
- const seismicSets=Math.floor(bays/3),seismicLevels=base.levels+Number(Boolean(groundPallet?.positions.length));
+ const seismicLevels=base.levels+Number(Boolean(groundPallet?.positions.length));
+ const seismicSets=Math.floor(bays/3)*Math.max(0,seismicLevels-1);
  add('Deprem çaprazı',seismicSets,fmt(seismicLevels)+' kat');
  add('Deprem çaprazı profili',seismicSets*seismicLevels*4);
  return {...base,groundPallet,capacity:base.capacity+(groundPallet?.positions.length??0)*bays,version:521,system:'drive',rows,height:Math.max(height,...base.frames.map(f=>f.height)),automatic:minimum,minimum,errors};
