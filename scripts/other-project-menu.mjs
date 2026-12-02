@@ -1,11 +1,75 @@
 import fs from 'node:fs';
 
+function openProjectReports(){
+ const old=document.getElementById('rafexProjectReports');
+ if(old?.open)return;
+ const dialog=document.createElement('dialog');
+ dialog.id='rafexProjectReports';
+ dialog.setAttribute('aria-labelledby','rafexProjectReportsTitle');
+ dialog.innerHTML='<form method="dialog" class="rafex-reports-head"><h2 id="rafexProjectReportsTitle">Raporlar</h2><button aria-label="Kapat">×</button></form><button type="button" data-crm-report>CRM Süre Raporu</button><section data-report-view hidden><h3>CRM Süre Raporu</h3><p>Haftalar pazartesi başlar. İşler ERP kayıt haftasında sayılır. Ortalama kapanış süresi, ERP kayıt tarihi ile Bitti tarihi arasındaki süredir.</p><div class="rafex-report-filters"><label data-person-filter hidden>Kişi<select data-person></select></label><label>Dönem<select data-weeks><option value="4">Son 4 hafta</option><option value="12" selected>Son 12 hafta</option><option value="26">Son 26 hafta</option><option value="52">Son 52 hafta</option></select></label></div><p role="status" data-report-status></p><div data-report-results></div></section>';
+ const trigger=dialog.querySelector('[data-crm-report]'),view=dialog.querySelector('[data-report-view]');
+ const person=dialog.querySelector('[data-person]'),weeks=dialog.querySelector('[data-weeks]'),status=dialog.querySelector('[data-report-status]'),results=dialog.querySelector('[data-report-results]');
+ const node=(tag,content)=>{const el=document.createElement(tag);el.textContent=content;return el;};
+ const date=new Intl.DateTimeFormat('tr-TR',{dateStyle:'short',timeZone:'UTC'});
+ let request;
+ function duration(ms){
+  if(ms==null)return '—';
+  const minutes=Math.floor(ms/60000);
+  if(!minutes)return '1 dk’dan az';
+  return [[Math.floor(minutes/1440),'g'],[Math.floor(minutes/60)%24,'sa'],[minutes%60,'dk']].filter(([n])=>n).map(([n,unit])=>n+' '+unit).join(' ');
+ }
+ function render(groups){
+  const sections=groups.map(group=>{
+   const section=document.createElement('section'),scroll=document.createElement('div'),table=document.createElement('table');
+   scroll.className='rafex-report-table';
+   table.innerHTML='<thead><tr><th>Hafta</th><th>Alınan</th><th>Kapanan</th><th>Açık</th><th>Ort. kapanış süresi</th><th>Kapanan işler</th></tr></thead><tbody></tbody>';
+   const body=table.tBodies[0];
+   for(const week of group.weeks){
+    const row=body.insertRow(),start=new Date(week.week+'T00:00:00Z'),end=new Date(start.getTime()+6*86400000);
+    for(const value of [date.format(start)+' – '+date.format(end),week.received,week.closed,week.open,duration(week.averageMs)])row.insertCell().textContent=value;
+    const cell=row.insertCell();
+    if(!week.closedJobs.length){cell.textContent='—';continue;}
+    const details=document.createElement('details'),list=document.createElement('ul');
+    details.append(node('summary','İşleri göster'),list);
+    for(const job of week.closedJobs)list.append(node('li','BIM '+job.bim+(job.title?' · '+job.title:'')+' · '+duration(job.durationMs)));
+    cell.append(details);
+   }
+   scroll.append(table);section.append(node('h4',group.name),scroll);return section;
+  });
+  results.replaceChildren(...sections);
+ }
+ async function load(){
+  request?.abort();const current=new AbortController();request=current;
+  status.textContent='Rapor hazırlanıyor…';results.replaceChildren();
+  const query=new URLSearchParams({report:'duration',weeks:weeks.value});
+  if(person.value)query.set('user',person.value);
+  try{
+   const response=await fetch('/api/crm-work?'+query,{credentials:'same-origin',cache:'no-store',signal:current.signal});
+   const data=await response.json();
+   if(!response.ok)throw Error(data.error||'Rapor alınamadı.');
+   if(request!==current||!dialog.open)return;
+   dialog.querySelector('[data-person-filter]').hidden=!data.superUser;
+   if(data.superUser){
+    const selected=person.value;
+    person.replaceChildren(new Option('Tüm kullanıcılar',''),...data.users.map(user=>new Option(user.name,user.id)));
+    person.value=data.users.some(user=>user.id===selected)?selected:'';
+   }
+   render(data.report);
+   status.textContent=data.mappingRequired?'Bu hesap için CRM eşleştirmesi yapılmamış.':data.report.length?'':'Raporlanacak kullanıcı yok.';
+  }catch(error){if(error.name!=='AbortError'&&request===current)status.textContent=error.message;}
+ }
+ trigger.onclick=()=>{trigger.hidden=true;view.hidden=false;void load();};
+ person.onchange=weeks.onchange=()=>void load();
+ dialog.addEventListener('close',()=>{request?.abort();dialog.remove();},{once:true});
+ document.body.append(dialog);dialog.showModal();
+}
+
 function installProjectMenu(){
  const actions=document.querySelector('header.top .top-actions');
  if(!actions||document.getElementById('rafexOtherProjectMenu'))return;
  const menu=document.createElement('details');
  menu.id='rafexOtherProjectMenu';
- menu.innerHTML='<summary>Diğer</summary><div class="rafex-other-project-list"><button type="button" data-action="new">Yeni Proje</button><button type="button" data-action="drafts">Yerel Taslaklar</button><button type="button" data-action="history">Proje Geçmişi</button><button type="button" data-action="shares">Müşteri Bağlantıları</button></div>';
+ menu.innerHTML='<summary>Diğer</summary><div class="rafex-other-project-list"><button type="button" data-action="new">Yeni Proje</button><button type="button" data-action="drafts">Yerel Taslaklar</button><button type="button" data-action="history">Proje Geçmişi</button><button type="button" data-action="shares">Müşteri Bağlantıları</button><button type="button" data-action="reports">Raporlar</button></div>';
  const summary=menu.querySelector('summary');
  const newProject=menu.querySelector('[data-action="new"]');
  menu.addEventListener('toggle',()=>{if(menu.open)newProject.hidden=typeof canViewModule==='function'&&!canViewModule('free');});
@@ -17,6 +81,7 @@ function installProjectMenu(){
   menu.open=false;
   if(action==='drafts'){await window.rafexDraftsV241?.open();return;}
   if(action==='history'){openHistory();return;}
+  if(action==='reports'){openProjectReports();return;}
   if(action==='shares'){window.rafexCustomerShare431?.openList();return;}
   if(typeof canViewModule==='function'&&!canViewModule('free'))return;
   if(window.rafexProjectSavingV133||window.__rafexManualOutputBuild){alert('Devam eden kayıt veya çıktı işlemi bitince yeni proje açabilirsin.');return;}
@@ -56,9 +121,21 @@ export function transform(html){
  .rafex-other-project-list{position:absolute;top:calc(100% + 5px);left:0;z-index:1400;width:max-content;min-width:176px;max-width:calc(100vw - 1rem);display:grid;gap:3px;padding:5px;background:#fff;border:1px solid #bfd2c6;border-radius:9px;box-shadow:0 5px 18px #18392c24}
  .rafex-other-project-list button{text-align:left;background:#fff;color:#173f31;border:0;border-radius:5px;padding:.65rem .7rem}
  .rafex-other-project-list button:hover,.rafex-other-project-list button:focus-visible{background:#e9f2ec}
+ #rafexProjectReports{width:min(850px,94vw);max-height:88vh;overflow:auto;background:#fff;color:#173f31;border:1px solid #bfd2c6;border-radius:12px;padding:18px}
+ #rafexProjectReports::backdrop{background:#142e2480}
+ #rafexProjectReports [hidden]{display:none}
+ .rafex-reports-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+ .rafex-reports-head h2{margin:0}
+ .rafex-report-filters{display:flex;gap:12px;flex-wrap:wrap}
+ .rafex-report-filters label{display:grid;gap:4px}
+ .rafex-report-table{overflow-x:auto}
+ .rafex-report-table table{width:100%;border-collapse:collapse}
+ .rafex-report-table th,.rafex-report-table td{padding:.48rem;text-align:left;vertical-align:top;border-bottom:1px solid #e3ede7}
+ .rafex-report-table th{background:#edf5ef}
+ .rafex-report-table ul{margin:.4rem 0;padding-left:1.2rem}
  </style>`;
  const at=html.lastIndexOf('</body>');if(at<0)throw Error('Missing body');
- return html.slice(0,at)+style+'<script>('+installProjectMenu.toString()+')();</script>'+html.slice(at);
+ return html.slice(0,at)+style+'<script>'+openProjectReports.toString()+';('+installProjectMenu.toString()+')();</script>'+html.slice(at);
 }
 
 if(/[\\/]other-project-menu\.mjs$/.test(process.argv[1]||'')){

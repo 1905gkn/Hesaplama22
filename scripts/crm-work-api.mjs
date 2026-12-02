@@ -33,6 +33,39 @@ async function assignments(){
  return inFlight;
 }
 
+const weekMs=7*24*60*60*1000,turkeyOffset=3*60*60*1000;
+function weekStart(value){
+ const day=new Date(value+turkeyOffset);
+ day.setUTCHours(0,0,0,0);
+ day.setUTCDate(day.getUTCDate()-(day.getUTCDay()+6)%7);
+ return day.valueOf();
+}
+
+export function crmWeeklyReport(rows,accounts,weeks,now=Date.now()){
+ const current=weekStart(now),earliest=current-(weeks-1)*weekMs;
+ const report=[];
+ for(const account of accounts){
+  const names=new Set(account.assignees),seen=new Set(),buckets=new Map();
+  for(let start=current;start>=earliest;start-=weekMs){
+   buckets.set(start,{week:new Date(start).toISOString().slice(0,10),received:0,closed:0,open:0,totalMs:0,closedJobs:[]});
+  }
+  for(const row of rows){
+   if(!names.has(personKey(row.assignee))||seen.has(row.bim))continue;
+   seen.add(row.bim);
+   const assigned=Date.parse(row.assignedAt),bucket=buckets.get(weekStart(assigned));
+   if(!bucket)continue;
+   bucket.received++;
+   const job=Object.hasOwn(account.workflow?.jobs||{},row.bim)?account.workflow.jobs[row.bim]:null;
+   if(job?.status!=='done'||!Number.isFinite(job.finishedAt)||job.finishedAt<assigned){bucket.open++;continue;}
+   const durationMs=job.finishedAt-assigned;
+   bucket.closed++;bucket.totalMs+=durationMs;
+   bucket.closedJobs.push({bim:row.bim,title:row.title,durationMs});
+  }
+  report.push({id:String(account.id),name:account.name,weeks:[...buckets.values()].map(({totalMs,...bucket})=>({...bucket,averageMs:bucket.closed?Math.round(totalMs/bucket.closed):null}))});
+ }
+ return report;
+}
+
 export async function crmWork(request,{proxyApi,readAssignments=assignments,relaySecret=process.env.RAFEX_APPROVAL_RELAY_SECRET}){
  const reply=(value,status=200)=>Response.json(value,{status,headers:{'cache-control':'private, no-store'}});
  const write=request.method==='PATCH';
@@ -70,6 +103,10 @@ export async function crmWork(request,{proxyApi,readAssignments=assignments,rela
   const scope=write?(own?[own]:[]):chosen?accounts.filter(account=>String(account.id)===chosen):accounts;
   if(write&&!own)return reply({error:'Önce hesabınıza bir CRM eşleştirmesi yapılmalı.'},403);
   const rows=scope.length?await readAssignments():[];
+  if(!write&&query.get('report')==='duration'){
+   const requested=Number(query.get('weeks')),weeks=[4,12,26,52].includes(requested)?requested:12;
+   return reply({superUser,users,report:crmWeeklyReport(rows,scope,weeks),mappingRequired:!superUser&&!accounts.length});
+  }
   if(write){
    const change=await request.json().catch(()=>null);
    if(!change)return reply({error:'Geçersiz işlem.'},400);
