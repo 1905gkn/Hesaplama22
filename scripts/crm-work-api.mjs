@@ -3,6 +3,8 @@ const clean=value=>typeof value==='string'?value.trim().replace(/\s+/g,' ').slic
 const personKey=value=>clean(value).normalize('NFC').toLocaleLowerCase('tr-TR');
 const pageSize=25;
 let cached=null,inFlight=null;
+const rowKeys=new WeakMap();
+function assignmentKey(row){let key=rowKeys.get(row);if(key===undefined){key=personKey(row.assignee);rowKeys.set(row,key);}return key;}
 
 function readDate(value){
  const m=/^(\d{1,2})\.(\d{2})\.(\d{4}) (\d{2}):(\d{2}):(\d{2})$/.exec(clean(value));
@@ -21,13 +23,13 @@ export function readCrmAssignments(rows){
  }).sort((a,b)=>(b.assignedAt||'').localeCompare(a.assignedAt||'')||b.bim.localeCompare(a.bim,'tr',{numeric:true}));
 }
 
-async function assignments(){
- if(cached&&cached.until>Date.now())return cached.rows;
+async function assignments(force=false){
+ if(!force&&cached&&cached.until>Date.now())return cached.rows;
  if(!inFlight)inFlight=(async()=>{
   const upstream=await fetch(ERP_WORK_URL,{headers:{accept:'application/json'},signal:AbortSignal.timeout(10000)});
   if(!upstream.ok)throw Error('ERP request failed');
   const rows=readCrmAssignments(await upstream.json());
-  cached={rows,until:Date.now()+60000};
+  cached={rows,until:Date.now()+180000};
   return rows;
  })().finally(()=>{inFlight=null;});
  return inFlight;
@@ -66,7 +68,7 @@ export function crmWeeklyReport(rows,accounts,weeks,now=Date.now()){
   }
   for(const row of [...rows,...manualRows(account)]){
    const id=row.taskId||row.bim;
-   if((!row.manual&&!names.has(personKey(row.assignee)))||seen.has(id))continue;
+   if((!row.manual&&!names.has(assignmentKey(row)))||seen.has(id))continue;
    seen.add(id);
    const assigned=Date.parse(row.assignedAt),bucket=buckets.get(weekStart(assigned));
    if(!bucket)continue;
@@ -90,13 +92,6 @@ export async function crmWork(request,{proxyApi,readAssignments=assignments,rela
  const query=new URL(request.url).searchParams;
  const upstream=(path,options={})=>proxyApi(new Request(new URL(path,request.url),{headers:request.headers,...options}));
  try{
-  const session=await upstream('/api/me');
-  if(!session.ok)return reply({error:'Oturum doğrulanamadı.'},session.status===401?401:503);
-  const {user}=await session.json();
-  if(!user?.id)return reply({error:'Oturum gerekli.'},401);
-  if(user.role==='observer')return reply({error:'Bu hesap CRM İş Takibi’ne erişemez.'},403);
-  const superUser=user.role==='super';
-  if(!superUser&&(query.has('user')||query.has('accounts')))return reply({error:'Bu listeyi yalnızca süper kullanıcı görebilir.'},403);
   const relay=(method,change)=>{
    if(!relaySecret)return reply({error:'CRM iş kaydı yapılandırılmamış.'},503);
    const headers=new Headers(request.headers);headers.set('x-rafex-work-relay',relaySecret);
@@ -107,22 +102,39 @@ export async function crmWork(request,{proxyApi,readAssignments=assignments,rela
    if(!data)return reply({error:'Geçersiz görev.'},400);
    return relay('POST',data);
   }
+  const stateResponse=await upstream('/api/crm-work-state?all=1&profile=1');
+  if(!stateResponse.ok){
+   if([401,403].includes(stateResponse.status))return stateResponse;
+   throw Error('Workflow unavailable');
+  }
+  const state=await stateResponse.json();
+  let user=state.user;
+  // Keep the frontend compatible while the separate backend deploy is rolling out.
+  if(!user){
+   const session=await upstream('/api/me');
+   if(!session.ok)return reply({error:'Oturum doğrulanamadı.'},session.status===401?401:503);
+   ({user}=await session.json());
+  }
+  if(!user?.id)return reply({error:'Oturum gerekli.'},401);
+  if(user.role==='observer')return reply({error:'Bu hesap CRM İş Takibi’ne erişemez.'},403);
+  const superUser=user.role==='super';
+  if(!superUser&&(query.has('user')||query.has('accounts')))return reply({error:'Bu listeyi yalnızca süper kullanıcı görebilir.'},403);
   if(superUser&&!write&&query.get('accounts')==='1'){
    const rows=await readAssignments();
-   const users=[...new Map(rows.map(row=>[personKey(row.assignee),row.assignee]))]
+   const users=[...new Map(rows.map(row=>[assignmentKey(row),row.assignee]))]
     .map(([id,name])=>({id,name})).sort((a,b)=>a.name.localeCompare(b.name,'tr'));
    return reply({users});
   }
-  const stateResponse=await upstream('/api/crm-work-state?all=1');
-  if(!stateResponse.ok)throw Error('Workflow unavailable');
-  const state=await stateResponse.json();
   let accounts;
   if(superUser)accounts=state.accounts.filter(account=>account.assignees.length||manualRows(account).length);
   else{
-   const mapping=await upstream('/api/crm-account-mappings');
-   if(!mapping.ok)throw Error('Mapping unavailable');
-   const {assignees}=await mapping.json();
-   const account={id:user.id,name:user.full_name||user.username,assignees,workflow:state.workflow};
+   let assignees=state.assignees;
+   if(!Array.isArray(assignees)){
+    const mapping=await upstream('/api/crm-account-mappings');
+    if(!mapping.ok)throw Error('Mapping unavailable');
+    ({assignees}=await mapping.json());
+   }
+   const account={id:user.id,name:user.name||user.full_name||user.username,assignees,workflow:state.workflow};
    accounts=assignees.length||manualRows(account).length?[account]:[];
   }
   const users=superUser?accounts.map(({id,name})=>({id:String(id),name})).sort((a,b)=>a.name.localeCompare(b.name,'tr')):[];
@@ -137,13 +149,13 @@ export async function crmWork(request,{proxyApi,readAssignments=assignments,rela
    const manual=Object.hasOwn(own.workflow?.manual||{},change.id);
    if(!manual&&!leavingWorking&&!Array.isArray(change.order)){
     const rows=await readAssignments();
-    if(!rows.some(row=>row.bim===change.id&&own.assignees.includes(personKey(row.assignee))))return reply({error:'Bu iş hesabınıza eşleştirilmemiş.'},403);
+    if(!rows.some(row=>row.bim===change.id&&own.assignees.includes(assignmentKey(row))))return reply({error:'Bu iş hesabınıza eşleştirilmemiş.'},403);
    }
    return relay('PATCH',change);
   }
   let rows=[],erpUnavailable=false;
   if(scope.some(account=>account.assignees.length)){
-   try{rows=await readAssignments();}catch{erpUnavailable=true;}
+   try{rows=await readAssignments(query.get('refresh')==='1');}catch{erpUnavailable=true;}
   }
   if(query.get('report')==='duration'){
    const requested=Number(query.get('weeks')),weeks=[4,12,26,52].includes(requested)?requested:12;
@@ -158,7 +170,7 @@ export async function crmWork(request,{proxyApi,readAssignments=assignments,rela
   }
   const bimQuery=(query.get('bim')||'').trim().slice(0,32);
   const groups={working:[],waiting:[],done:[]},seen=new Set();
-  for(const row of rows)for(const account of byAssignee.get(personKey(row.assignee))||[]){
+  for(const row of rows)for(const account of byAssignee.get(assignmentKey(row))||[]){
    if(bimQuery&&!row.bim.includes(bimQuery))continue;
    const key=String(account.id)+'|'+row.bim;
    if(seen.has(key))continue;

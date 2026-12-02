@@ -39,18 +39,34 @@ function mountCrmWork(notes){
  }
  async function save(change){
   if(saving)return;
-  saving=true;page=1;
+  saving=true;
+  const key=viewKey();
   for(const control of list.querySelectorAll('button,select'))control.disabled=true;
-  let errorText='';
+  notice.textContent='Kaydediliyor…';
   try{
    const response=await fetch('/api/crm-work',{method:'PATCH',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify(change)});
-   if(!response.ok){const data=await response.json();throw Error(data.error||'Değişiklik kaydedilemedi.');}
-  }catch(error){errorText=error.message;}
-  finally{
-   saving=false;
-   await load();
-   if(errorText&&panel.isConnected)notice.textContent=errorText;
-  }
+   const data=await response.json();
+   if(!response.ok)throw Error(data.error||'Değişiklik kaydedilemedi.');
+   if(panel.isConnected&&lastView&&viewKey()===key&&lastViewKey===key&&Array.isArray(data.workingOrder)){
+    const counts={...lastView.counts};
+    const updated=lastView.jobs.map(job=>{
+     if(!job.editable||!data.job||(job.taskId||job.bim)!==change.id)return job;
+     if(job.status!==data.job.status){counts[job.status]=Math.max(0,(counts[job.status]||0)-1);counts[data.job.status]=(counts[data.job.status]||0)+1;}
+     return {...job,...data.job};
+    });
+    const rank=new Map(data.workingOrder.map((id,i)=>[id,i]));
+    const ownSlots=updated.map((job,i)=>job.editable&&job.status==='working'?i:-1).filter(i=>i>=0);
+    const ordered=ownSlots.map(i=>updated[i]).sort((a,b)=>rank.get(a.taskId||a.bim)-rank.get(b.taskId||b.bim));
+    ownSlots.forEach((i,j)=>{updated[i]=ordered[j];});
+    lastView={...lastView,jobs:updated,counts,workingOrder:data.workingOrder,workingCount:data.workingOrder.length};
+    render({...lastView,bimQuery:search.value.trim()});
+    notice.textContent=data.workingOrder.length>=5?'Çalışılıyor sınırı dolu (5 iş).':'Kaydedildi.';
+    void load({preserve:true});
+   }else if(panel.isConnected)void load({preserve:true});
+  }catch(error){
+   if(panel.isConnected&&lastView&&viewKey()===lastViewKey)render({...lastView,bimQuery:search.value.trim()});
+   if(panel.isConnected)notice.textContent=error.message;
+  }finally{saving=false;}
  }
  function move(from,to){
   if(from===to)return;
@@ -145,10 +161,11 @@ function mountCrmWork(notes){
  }
  const date=new Intl.DateTimeFormat('tr-TR',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Istanbul'});
 
- async function load({preserve=false}={}){
+ async function load({preserve=false,fresh=false}={}){
   request?.abort();const controller=new AbortController();request=controller;
   refresh.disabled=true;previous.disabled=true;next.disabled=true;if(!preserve)notice.textContent='ERP atamaları yükleniyor…';
   const query=new URLSearchParams({page:String(page)});
+  if(fresh)query.set('refresh','1');
   if(!assignee.hidden&&assignee.value)query.set('user',assignee.value);
   const bim=search.value.trim();if(bim)query.set('bim',bim);
   try{
@@ -169,11 +186,11 @@ function mountCrmWork(notes){
    pagination.hidden=pages===1;position.textContent=page+' / '+pages;
    previous.disabled=page<=1;next.disabled=page>=pages;
   }catch(error){
-   if(error.name!=='AbortError'&&request===controller){if(!preserve){lastView=null;lastViewKey=null;list.replaceChildren();timers.clear();pagination.hidden=true;}notice.textContent=preserve?'Görev kaydedildi. Liste yenilenemedi.':error.message;}
+   if(error.name!=='AbortError'&&request===controller){if(!preserve){lastView=null;lastViewKey=null;list.replaceChildren();timers.clear();pagination.hidden=true;}notice.textContent=preserve?'Liste yenilenemedi. Son görüntülenen işler gösteriliyor.':error.message;}
   }finally{if(request===controller)refresh.disabled=false;}
  }
  newTask.onclick=openNewTask;
- refresh.addEventListener('click',()=>{clearTimeout(searchTimer);void load();});
+ refresh.addEventListener('click',()=>{clearTimeout(searchTimer);void load({fresh:true,preserve:!!lastView&&lastViewKey===viewKey()});});
  search.addEventListener('input',()=>{request?.abort();clearTimeout(searchTimer);page=1;searchTimer=setTimeout(load,250);});
  search.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();clearTimeout(searchTimer);page=1;void load();}});
  assignee.addEventListener('change',()=>{page=1;void load();});
