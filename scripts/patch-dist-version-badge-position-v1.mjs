@@ -336,6 +336,7 @@ const inventoryRuntime = `
       if(item.type==='tray'){
         qty*=Math.max(1,trayPieceCount(clearWidth,item.width));
         name='Tava';spec=textNumber(n(item.width)||300)+' mm';
+        if(Number(layout.frameDepth)>0&&Number(item.thickness)>0)spec=textNumber(n(item.width)||300)+' × '+textNumber(layout.frameDepth)+' mm · '+decimalText(item.thickness)+' mm';
       }else if(item.type==='hTraverse')name='H Travers';
       else if(item.type==='palletStop')name='Palet Dayama';
       if(name&&qty>0)out.push({name:name,qty:qty,spec:spec,unit:'adet'});
@@ -353,7 +354,7 @@ const inventoryRuntime = `
         var trayThickness=Number(floor&&floor.trayThickness)||.8;
         out.push({name:'Toplama Katı ZS Travers',qty:2*rowCount,spec:traverseType+' · '+decimalText(traverseThickness)+' mm · L '+textNumber(clearWidth)+' mm',unit:'adet'});
         var trayQty=trayPieceCount(clearWidth,trayWidth)*rowCount;
-        if(trayQty)out.push({name:'Toplama Katı Tava',qty:trayQty,spec:textNumber(trayWidth)+' mm · '+decimalText(trayThickness)+' mm',unit:'adet'});
+        if(trayQty)out.push({name:'Toplama Katı Tava',qty:trayQty,spec:(Number(layout.frameDepth)>0?textNumber(trayWidth)+' × '+textNumber(layout.frameDepth):textNumber(trayWidth))+' mm · '+decimalText(trayThickness)+' mm',unit:'adet'});
       });
     }
     return out;
@@ -420,7 +421,7 @@ const inventoryRuntime = `
       var bays=n(rack&&rack.bays),levels=n(rack&&rack.levels),columnCount=bays+1;
       var feet=rack&&rack.plan&&Array.isArray(rack.plan.feet)?rack.plan.feet:[];
       var braces=rack&&rack.plan&&Array.isArray(rack.plan.braces)?rack.plan.braces:[];
-      grouped(feet).forEach(function(count,length){add('Ayak takımı',count*columnCount,(rack.footProfile?String(rack.footProfile)+' · ':'')+'L '+textNumber(length)+' mm');});
+      grouped(feet).forEach(function(count,length){add('Ayak takımı',count*columnCount,(rack.footProfile?String(rack.footProfile)+' · ':'')+'Derinlik '+textNumber(length)+' mm · Yükseklik '+textNumber(rack.sideUprightHeight||rack.totalRackHeight)+' mm');});
       if(rack&&rack.hasExtra)add('Ayak Profili',columnCount,'L '+textNumber(rack.straightProfileLength||rack.sideUprightHeight)+' mm');
       var systemType=String(rack&&rack.systemType||'fifo').toLocaleLowerCase('tr-TR');
       var channelTraverseCount=Math.max(0,feet.length*2+(rack&&rack.hasExtra?1:0)-(systemType==='fifo'?2:1));

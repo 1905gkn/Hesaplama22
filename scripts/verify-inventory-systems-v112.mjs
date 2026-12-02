@@ -45,8 +45,8 @@ assert.match(context.rows('b2b').find(row=>row.name==='Ayak takımı').spec,/Yü
 b2b.b2b.collectionLevels={enabled:true,groundGap:430,floors:[{traverse:'ZS55|1.5',trayWidth:300,trayThickness:.8,height:500},{traverse:'ZS65|2',trayWidth:250,trayThickness:1,height:500}]};
 let collectionRows=context.rows('b2b').filter(row=>row.name.startsWith('Toplama Katı'));
 assert.deepEqual(JSON.parse(JSON.stringify(collectionRows)),[
- {name:'Toplama Katı Tava',spec:'250 mm · 1 mm',unit:'adet',qty:11},
- {name:'Toplama Katı Tava',spec:'300 mm · 0,8 mm',unit:'adet',qty:9},
+ {name:'Toplama Katı Tava',spec:'250 × 1.100 mm · 1 mm',unit:'adet',qty:11},
+ {name:'Toplama Katı Tava',spec:'300 × 1.100 mm · 0,8 mm',unit:'adet',qty:9},
  {name:'Toplama Katı ZS Travers',spec:'ZS55 · 1,5 mm · L 2.700 mm',unit:'adet',qty:2},
  {name:'Toplama Katı ZS Travers',spec:'ZS65 · 2 mm · L 2.700 mm',unit:'adet',qty:2}
 ]);

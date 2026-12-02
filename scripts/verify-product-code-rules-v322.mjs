@@ -12,12 +12,30 @@ assert.equal(rules.shim(120),'SIMK120100');assert.equal(rules.shim(127),'SIMK127
 assert.equal(rules.weldedShoe(90),'APKHR090');assert.equal(rules.weldedShoe(140),'APKHR120240140');
 assert.equal(rules.shim(80),'');assert.equal(rules.dimension(-1,1000),'');assert.equal(rules.thickness('unknown'),'');
 assert.equal(rules.frame('HR100.80.2,0',4200,1100),'HR100042001100200');
-assert.equal(rules.frame('HR090.80.2,5',10000,800),'HR09010000800250');
+assert.equal(rules.frame('HR090.80.2,5',10000,800),'HR090100000800250');
 assert.equal(rules.ccBeam('CC150x50x1,50 ST52',3600),'CCT1503600150050150');
 assert.equal(rules.ccBeam('CC80x50x1,50 ST37',600),'CCT0800600080050150');
 assert.equal(rules.ccBeam('Kutu140x50x1,50 ST52',3600),'');
+assert.equal(rules.frame('HR127.105.2,0',5000,750),'HR127105050000750200');
+assert.equal(rules.codeFor('Ayak Profili','HR127.105.2,5 · L 10.050 mm'),'YDS10050375250');
+assert.equal(rules.codeFor('Travers','950 mm · Kutu40.80.2,0 ST52'),'HRKT0950080040200');
+assert.equal(rules.codeFor('Travers','Kutu80x40x2,0 ST52 · 950 mm','mr'),'MRKT0950080040200');
+assert.equal(rules.codeFor('Travers','ST52 50×70×1,5 · 1.350 mm','drive'),'HRKT1350070050150');
+assert.equal(rules.codeFor('ZS Travers','ZS35 · 2 mm · H 55 mm · L 550 mm'),'ZTmR350550200');
+assert.equal(rules.codeFor('Toplama Katı ZS Travers','ZS35 · 2 mm · L 550 mm'),'ZTHR350550200');
+assert.equal(rules.codeFor('Tava','250 × 600 mm · 1,50 mm'),'TCC2500600150');
+assert.equal(rules.codeFor('Tava','250 × 1.100 mm · 0,60 mm','mr'),'TZS2501100060');
+assert.equal(rules.codeFor('Toplama katı tavası','250 × 1.100 mm · 0,60 mm'),'TZS2501100060');
+assert.equal(rules.split('TZS2501100060 · Tava').code,'TZS2501100060');
 assert.equal(rules.codeFor('Düz arabağ','200 × 200 mm · galvaniz'),'DAB900200');
 assert.equal(rules.codeFor('Düz arabağ','1.000 × 200 mm · galvaniz'),'DAB901000');
+vm.runInContext(fs.readFileSync(new URL('./project-products-v372.js',import.meta.url),'utf8'),context);
+const snapshot=context.rafexProjectProductsV372.snapshot([
+  {name:'Tava',spec:'TCC2500600150 · 250 × 600 mm · 1,50 mm',qty:2},
+  {name:'Tava',spec:'TZS2501100060 · 250 × 1.100 mm · 0,60 mm',qty:3},
+  {name:'Travers',spec:'HRKT0950080040200 · 950 mm',qty:4}
+]);
+assert.equal(JSON.stringify(snapshot.products.map(p=>[p.code,p.quantity])),JSON.stringify([['TCC2500600150',2],['TZS2501100060',3],['HRKT0950080040200',4]]));
 if(process.argv[2]){
   const original=fs.readFileSync(process.argv[2],'utf8'),html=transform(original);
   assert.equal(transform(html),html);
