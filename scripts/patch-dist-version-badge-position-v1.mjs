@@ -439,7 +439,9 @@ const inventoryRuntime = `
         var seismicQty=Math.floor(bays/3);
         if(seismicQty){
           var groundPallet=window.rafexDriveSteppedV521?.({...rack,rafexSystem:'drive'})?.groundPallet;
-          add('Deprem çaprazı',seismicQty,textNumber(levels+Number(Boolean(groundPallet?.positions?.length)))+' kat');
+          var seismicLevels=levels+Number(Boolean(groundPallet?.positions?.length));
+          add('Deprem çaprazı',seismicQty,textNumber(seismicLevels)+' kat');
+          add('Deprem çaprazı profili',seismicQty*seismicLevels*4,'');
         }
       }
       else add('Travers',channelTraverseCount*bays*levels,traverseSpec);

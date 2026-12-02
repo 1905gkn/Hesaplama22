@@ -60,6 +60,9 @@ assert.equal(rules.codeFor('Deprem çaprazı','3 kat','mekik2',{footType:120}),'
 assert.equal(rules.codeFor('Deprem çaprazı','3 kat','drive',{footType:110}),'');
 assert.equal(rules.split('ACSKZ3120150 · 3 kat').code,'ACSKZ3120150');
 assert.equal(rules.codeFor('Deprem çaprazı','4 kat','drive',{footType:120}),'ACSKZ4120150');
+assert.equal(rules.codeFor('Deprem çaprazı profili','','drive'),'ACP2500040060200E');
+assert.equal(rules.codeFor('Deprem çaprazı profili','','mekik2'),'');
+assert.equal(rules.split('ACP2500040060200E · ').code,'ACP2500040060200E');
 assert.equal(rules.codeFor('Düz arabağ','200 × 200 mm · galvaniz'),'DAB900200');
 assert.equal(rules.codeFor('Düz arabağ','1.000 × 200 mm · galvaniz'),'DAB901000');
 vm.runInContext(fs.readFileSync(new URL('./project-products-v372.js',import.meta.url),'utf8'),context);
@@ -72,9 +75,10 @@ const snapshot=context.rafexProjectProductsV372.snapshot([
   {name:'Üst bağlantı traversi',spec:'UTTC901350200H · 1.350 mm',qty:2},
   {name:'Palet dayama traversi',spec:'PDTDH1350 · 1.350 mm',qty:12},
   {name:'Tek yönlü konsol',spec:'TYKHR120 · ',qty:20},
-  {name:'Deprem çaprazı',spec:'ACSKZ3120150 · 3 kat',qty:2}
+  {name:'Deprem çaprazı',spec:'ACSKZ3120150 · 3 kat',qty:2},
+  {name:'Deprem çaprazı profili',spec:'ACP2500040060200E · ',qty:24}
 ]);
-assert.equal(JSON.stringify(snapshot.products.map(p=>[p.code,p.quantity])),JSON.stringify([['TCC2500600150',2],['TZS2501100060',3],['HRKT0950080040200',4],['DR09A250',6],['DPR05',6],['UTTC901350200H',2],['PDTDH1350',12],['TYKHR120',20],['ACSKZ3120150',2]]));
+assert.equal(JSON.stringify(snapshot.products.map(p=>[p.code,p.quantity])),JSON.stringify([['TCC2500600150',2],['TZS2501100060',3],['HRKT0950080040200',4],['DR09A250',6],['DPR05',6],['UTTC901350200H',2],['PDTDH1350',12],['TYKHR120',20],['ACSKZ3120150',2],['ACP2500040060200E',24]]));
 if(process.argv[2]){
   const original=fs.readFileSync(process.argv[2],'utf8'),html=transform(original);
   assert.equal(transform(html),html);

@@ -19,8 +19,10 @@ const groundRack={...base,id:2,rafexSystem:'drive',systemType:'drive',firstRailH
 const groundModel=driveStepped(JSON.parse(JSON.stringify(groundRack)));
 assert.equal(groundModel.groundPallet.height,900);
 for(const enabled of [true,false]){
- const model=driveStepped({...groundRack,bays:3,driveCustomizationV521:{...groundRack.driveCustomizationV521,groundPallet:enabled}});
- assert.equal(model.rows.find(row=>row.name==='Deprem çaprazı').spec,(groundRack.levels+Number(enabled))+' kat');
+ const model=driveStepped({...groundRack,bays:6,driveCustomizationV521:{...groundRack.driveCustomizationV521,groundPallet:enabled}});
+ const sections=groundRack.levels+Number(enabled);
+ assert.equal(model.rows.find(row=>row.name==='Deprem çaprazı').spec,sections+' kat');
+ assert.equal(model.rows.find(row=>row.name==='Deprem çaprazı profili').qty,2*sections*4);
 }
 assert.equal(groundModel.rows.find(row=>row.name==='Palet dayama traversi').qty,groundModel.capacity-groundModel.groundPallet.positions.length*groundRack.bays);
 assert.equal(groundModel.floors[0].palletHeight,1050);
