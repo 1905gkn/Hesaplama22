@@ -28,3 +28,4 @@
 .crm-work-working h4{color:#17623a;margin-top:0}
 .crm-work-working button[draggable=true]{cursor:grab}
 .crm-work-working .crm-work-row:last-child{border-bottom:0}
+.crm-work-tools input[type=search]{width:100px;max-width:100%;padding:.38rem;border:1px solid #b6cfc0;border-radius:6px;font:inherit;font-size:.84rem}

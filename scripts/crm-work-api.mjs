@@ -86,8 +86,10 @@ export async function crmWork(request,{proxyApi,readAssignments=assignments,rela
     byAssignee.get(alias).push(account);
    }
   }
+  const bimQuery=(query.get('bim')||'').trim().slice(0,32);
   const groups={working:[],waiting:[],done:[]},seen=new Set();
   for(const row of rows)for(const account of byAssignee.get(personKey(row.assignee))||[]){
+   if(bimQuery&&!row.bim.includes(bimQuery))continue;
    const key=String(account.id)+'|'+row.bim;
    if(seen.has(key))continue;
    seen.add(key);
@@ -97,13 +99,13 @@ export async function crmWork(request,{proxyApi,readAssignments=assignments,rela
   }
   const visibleWorking=new Set(groups.working.map(job=>job.ownerId+'|'+job.bim));
   for(const account of scope)for(const [rank,bim] of (account.workflow?.working||[]).entries()){
-   if(visibleWorking.has(String(account.id)+'|'+bim))continue;
+   if((bimQuery&&!bim.includes(bimQuery))||visibleWorking.has(String(account.id)+'|'+bim))continue;
    groups.working.push({...account.workflow.jobs[bim],bim,title:'ERP ataması artık görünmüyor',status:'working',owner:account.name,ownerId:String(account.id),editable:Number(account.id)===Number(user.id),rank});
   }
   groups.working.sort((a,b)=>a.owner.localeCompare(b.owner,'tr')||a.rank-b.rank);
   const total=groups.waiting.length+groups.done.length, pages=Math.max(1,Math.ceil(Math.max(groups.waiting.length,groups.done.length)/pageSize));
   const page=Math.min(Math.max(1,Math.floor(Number(query.get('page'))||1)),pages);
   const slice=group=>group.slice((page-1)*pageSize,page*pageSize);
-  return reply({superUser,users,viewerId:String(user.id),workingCount:own?.workflow?.working?.length||0,jobs:[...groups.working,...slice(groups.waiting),...slice(groups.done)],counts:{working:groups.working.length,waiting:groups.waiting.length,done:groups.done.length},total,page,pages,pageSize,mappingRequired:!superUser&&!accounts.length});
+  return reply({superUser,users,viewerId:String(user.id),workingOrder:own?.workflow?.working||[],workingCount:own?.workflow?.working?.length||0,jobs:[...groups.working,...slice(groups.waiting),...slice(groups.done)],counts:{working:groups.working.length,waiting:groups.waiting.length,done:groups.done.length},total,page,pages,pageSize,mappingRequired:!superUser&&!accounts.length});
  }catch{return reply({error:'CRM iş listesi alınamadı. Yenile ile tekrar deneyin.'},502);}
 }

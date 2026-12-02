@@ -8,16 +8,17 @@ function element(tag,text,className){
 function mountCrmWork(notes){
  const layout=element('div',null,'crm-work-home'),panel=element('aside',null,'crm-work-panel');
  const header=element('header'),title=element('h3','CRM İş Takibi'),tools=element('div',null,'crm-work-tools');
- const refresh=element('button','Yenile'),assignee=element('select'),notice=element('p'),list=element('div',null,'crm-work-list');
+ const refresh=element('button','Yenile'),assignee=element('select'),search=element('input'),notice=element('p'),list=element('div',null,'crm-work-list');
  const pagination=element('div',null,'crm-work-tools'),previous=element('button','Önceki'),next=element('button','Sonraki'),position=element('span');
  title.id='crmWorkTitle';panel.setAttribute('aria-labelledby',title.id);
+ search.type='search';search.inputMode='numeric';search.maxLength=32;search.placeholder='BIM No ara';search.setAttribute('aria-label','BIM numarası ara');
  assignee.setAttribute('aria-label','Atanan kullanıcı');assignee.hidden=true;
  for(const button of [refresh,previous,next])button.type='button';
  notice.setAttribute('role','status');pagination.hidden=true;
- pagination.append(previous,position,next);tools.append(refresh,assignee);
+ pagination.append(previous,position,next);tools.append(refresh,search,assignee);
  header.append(title,tools);panel.append(header,notice,list,pagination);
  notes.before(layout);layout.append(notes,panel);
- let page=1,request=null,jobs=[],dragged=null,saving=false;
+ let page=1,request=null,jobs=[],workingOrder=[],dragged=null,saving=false,searchTimer;
  const timers=new Map();
  const states={working:'Çalışılıyor',waiting:'Bekliyor',done:'Bitti'};
  function elapsed(ms){
@@ -50,17 +51,17 @@ function mountCrmWork(notes){
  }
  function move(from,to){
   if(from===to)return;
-  const order=jobs.filter(job=>job.editable&&job.status==='working').map(job=>job.bim);
+  const order=workingOrder.slice();
   const a=order.indexOf(from),b=order.indexOf(to);
   if(a<0||b<0)return;
   order.splice(b,0,order.splice(a,1)[0]);void save({order});
  }
  function render(data){
   const doneOpen=list.querySelector('details')?.open;
-  list.replaceChildren();jobs=data.jobs;timers.clear();
+  list.replaceChildren();jobs=data.jobs;workingOrder=data.workingOrder||[];timers.clear();
   for(const [status,name] of Object.entries(states)){
    const section=element(status==='done'?'details':'section',null,'crm-work-group crm-work-'+status);
-   if(status==='done')section.open=!!doneOpen;
+   if(status==='done')section.open=!!doneOpen||Boolean(data.bimQuery&&jobs.some(job=>job.status==='done'));
    section.append(element(status==='done'?'summary':'h4',name+' ('+(data.counts?.[status]||0)+')'));
    for(const job of jobs.filter(item=>item.status===status)){
     const row=element('article',null,'crm-work-row');
@@ -106,6 +107,7 @@ function mountCrmWork(notes){
   refresh.disabled=true;previous.disabled=true;next.disabled=true;notice.textContent='ERP atamaları yükleniyor…';
   const query=new URLSearchParams({page:String(page)});
   if(!assignee.hidden&&assignee.value)query.set('user',assignee.value);
+  const bim=search.value.trim();if(bim)query.set('bim',bim);
   try{
    const response=await fetch('/api/crm-work?'+query,{credentials:'same-origin',cache:'no-store',signal:controller.signal});
    const data=await response.json();
@@ -118,21 +120,23 @@ function mountCrmWork(notes){
     const options=data.users.map(user=>{const option=element('option',user.name);option.value=user.id;return option;});
     assignee.replaceChildren(all,...options);assignee.value=options.some(o=>o.value===selected)?selected:'';
    }
-   page=data.page;render(data);
+   page=data.page;render({...data,bimQuery:bim});
    const pages=data.pages||1;
-   notice.textContent=data.mappingRequired?'Bu hesap için CRM eşleştirmesi yapılmamış.':data.workingCount>=5?'Çalışılıyor sınırı dolu (5 iş).':data.jobs.length?'':'Atanmış iş bulunamadı.';
+   notice.textContent=data.mappingRequired?'Bu hesap için CRM eşleştirmesi yapılmamış.':data.workingCount>=5?'Çalışılıyor sınırı dolu (5 iş).':data.jobs.length?'':bim?'Bu BIM numarasıyla eşleşen iş bulunamadı.':'Atanmış iş bulunamadı.';
    pagination.hidden=pages===1;position.textContent=page+' / '+pages;
    previous.disabled=page<=1;next.disabled=page>=pages;
   }catch(error){
    if(error.name!=='AbortError'&&request===controller){list.replaceChildren();timers.clear();pagination.hidden=true;notice.textContent=error.message;}
   }finally{if(request===controller)refresh.disabled=false;}
  }
- refresh.addEventListener('click',()=>void load());
+ refresh.addEventListener('click',()=>{clearTimeout(searchTimer);void load();});
+ search.addEventListener('input',()=>{clearTimeout(searchTimer);page=1;searchTimer=setTimeout(load,250);});
+ search.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();clearTimeout(searchTimer);page=1;void load();}});
  assignee.addEventListener('change',()=>{page=1;void load();});
  previous.addEventListener('click',()=>{page--;void load();});
  next.addEventListener('click',()=>{page++;void load();});
  const ticker=setInterval(()=>{
-  if(!panel.isConnected){clearInterval(ticker);request?.abort();return;}
+  if(!panel.isConnected){clearInterval(ticker);clearTimeout(searchTimer);request?.abort();return;}
   for(const [node,job] of timers)node.textContent=timing(job);
  },30000);
  void load();
