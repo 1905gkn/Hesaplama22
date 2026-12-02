@@ -6,7 +6,7 @@ function openProjectReports(){
  const dialog=document.createElement('dialog');
  dialog.id='rafexProjectReports';
  dialog.setAttribute('aria-labelledby','rafexProjectReportsTitle');
- dialog.innerHTML='<form method="dialog" class="rafex-reports-head"><h2 id="rafexProjectReportsTitle">Raporlar</h2><button aria-label="Kapat">×</button></form><button type="button" data-crm-report>CRM Süre Raporu</button><section data-report-view hidden><h3>CRM Süre Raporu</h3><p>Haftalar pazartesi başlar. İşler ERP kayıt haftasında sayılır. Kapanış süresi, ERP kaydı ile Bitti tarihi arasında yalnızca hafta içi 08.30–18.30 (İstanbul saati) dikkate alınarak hesaplanır.</p><div class="rafex-report-filters"><label data-person-filter hidden>Kişi<select data-person></select></label><label>Dönem<select data-weeks><option value="4">Son 4 hafta</option><option value="12" selected>Son 12 hafta</option><option value="26">Son 26 hafta</option><option value="52">Son 52 hafta</option></select></label></div><p role="status" data-report-status></p><div data-report-results></div></section>';
+ dialog.innerHTML='<form method="dialog" class="rafex-reports-head"><h2 id="rafexProjectReportsTitle">Raporlar</h2><button aria-label="Kapat">×</button></form><button type="button" data-crm-report>CRM Süre Raporu</button><section data-report-view hidden><h3>CRM Süre Raporu</h3><p>Haftalar pazartesi başlar. İşler kayıt veya atama haftasında sayılır. Kapanış süresi, kayıt veya atama ile Bitti tarihi arasında yalnızca hafta içi 08.30–18.30 (İstanbul saati) dikkate alınarak hesaplanır.</p><div class="rafex-report-filters"><label data-person-filter hidden>Kişi<select data-person></select></label><label>Dönem<select data-weeks><option value="4">Son 4 hafta</option><option value="12" selected>Son 12 hafta</option><option value="26">Son 26 hafta</option><option value="52">Son 52 hafta</option></select></label></div><p role="status" data-report-status></p><div data-report-results></div></section>';
  const trigger=dialog.querySelector('[data-crm-report]'),view=dialog.querySelector('[data-report-view]');
  const person=dialog.querySelector('[data-person]'),weeks=dialog.querySelector('[data-weeks]'),status=dialog.querySelector('[data-report-status]'),results=dialog.querySelector('[data-report-results]');
  const node=(tag,content)=>{const el=document.createElement(tag);el.textContent=content;return el;};
@@ -44,7 +44,7 @@ function openProjectReports(){
      for(const job of week.jobs){
       const title=job.title?' · '+job.title:'';
       const elapsed=job.durationMs==null?'':' · '+duration(job.durationMs);
-      list.append(node('li','BIM '+job.bim+title+' · '+labels[job.status]+elapsed));
+      list.append(node('li',(job.bim?'BIM '+job.bim:'Görev')+title+' · '+labels[job.status]+elapsed));
      }
      detail.append(list);
     };
@@ -70,7 +70,7 @@ function openProjectReports(){
     person.value=data.users.some(user=>user.id===selected)?selected:'';
    }
    render(data.report);
-   status.textContent=data.mappingRequired?'Bu hesap için CRM eşleştirmesi yapılmamış.':data.report.length?'':'Raporlanacak kullanıcı yok.';
+   status.textContent=data.erpUnavailable?'ERP atamaları alınamadı. Rapor yalnızca elle atanan işleri içeriyor.':data.mappingRequired?'Bu hesap için CRM eşleştirmesi yapılmamış.':data.report.length?'':'Raporlanacak kullanıcı yok.';
   }catch(error){if(error.name!=='AbortError'&&request===current)status.textContent=error.message;}
  }
  trigger.onclick=()=>{trigger.hidden=true;view.hidden=false;void load();};

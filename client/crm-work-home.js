@@ -9,15 +9,17 @@ function mountCrmWork(notes){
  const layout=element('div',null,'crm-work-home'),panel=element('aside',null,'crm-work-panel');
  const header=element('header'),title=element('h3','CRM İş Takibi'),tools=element('div',null,'crm-work-tools');
  const refresh=element('button','Yenile'),assignee=element('select'),search=element('input'),notice=element('p'),list=element('div',null,'crm-work-list');
+ const newTask=element('button','Yeni Görev');newTask.type='button';
  const pagination=element('div',null,'crm-work-tools'),previous=element('button','Önceki'),next=element('button','Sonraki'),position=element('span');
  title.id='crmWorkTitle';panel.setAttribute('aria-labelledby',title.id);
  search.type='search';search.inputMode='numeric';search.maxLength=32;search.placeholder='BIM No ara';search.setAttribute('aria-label','BIM numarası ara');
  assignee.setAttribute('aria-label','Atanan kullanıcı');assignee.hidden=true;
  for(const button of [refresh,previous,next])button.type='button';
  notice.setAttribute('role','status');pagination.hidden=true;
- pagination.append(previous,position,next);tools.append(refresh,search,assignee);
+ pagination.append(previous,position,next);tools.append(refresh,search,newTask,assignee);
  header.append(title,tools);panel.append(header,notice,list,pagination);
  notes.before(layout);layout.append(notes,panel);
+ let assignable=[],viewerId=null,taskDialog=null;
  let page=1,request=null,jobs=[],workingOrder=[],dragged=null,saving=false,searchTimer;
  const timers=new Map();
  const states={working:'Çalışılıyor',waiting:'Bekliyor',done:'Bitti'};
@@ -56,6 +58,35 @@ function mountCrmWork(notes){
   if(a<0||b<0)return;
   order.splice(b,0,order.splice(a,1)[0]);void save({order});
  }
+ function openNewTask(){
+  if(taskDialog?.open)return;
+  const box=element('dialog');box.className='crm-new-task';taskDialog=box;
+  box.setAttribute('aria-labelledby','crmNewTaskTitle');
+  box.innerHTML='<form><h3 id="crmNewTaskTitle">Yeni Görev</h3><label>Görev adı<input name="title" maxlength="240" required></label><label>BIM No (isteğe bağlı)<input name="bim" inputmode="numeric" pattern="[0-9]{1,32}" maxlength="32"></label><label data-recipient hidden>Atanacak kişi<select name="userId"></select></label><p role="status"></p><div><button type="button" data-cancel>Vazgeç</button> <button type="submit">Ata</button></div></form>';
+  const form=box.querySelector('form'),user=form.elements.userId,status=form.querySelector('[role=status]'),save=form.querySelector('[type=submit]');
+  if(assignable.length){
+   form.querySelector('[data-recipient]').hidden=false;
+   user.append(...assignable.map(account=>new Option(account.name,account.id)));
+   user.value=assignable.some(account=>account.id===viewerId)?viewerId:assignable[0].id;
+  }
+  form.querySelector('[data-cancel]').onclick=()=>box.close();
+  box.addEventListener('close',()=>{box.remove();taskDialog=null;},{once:true});
+  form.onsubmit=async event=>{
+   event.preventDefault();if(save.disabled)return;
+   save.disabled=true;status.textContent='Görev atanıyor…';
+   try{
+    const body={title:form.elements.title.value.trim(),bim:form.elements.bim.value.trim(),userId:user.value||undefined};
+    const response=await fetch('/api/crm-work',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+    if(!response.ok){const data=await response.json();throw Error(data.error||'Görev atanamadı.');}
+    box.close();page=1;search.value='';
+    if(body.userId&&[...assignee.options].some(option=>option.value===body.userId))assignee.value=body.userId;
+    else if(body.userId&&!assignee.hidden)assignee.value='';
+    await load();if(panel.isConnected)notice.textContent='Görev atandı.';
+   }catch(error){status.textContent=error.message;}
+   finally{save.disabled=false;}
+  };
+  document.body.append(box);box.showModal();
+ }
  function render(data){
   const doneOpen=list.querySelector('details')?.open;
   list.replaceChildren();jobs=data.jobs;workingOrder=data.workingOrder||[];timers.clear();
@@ -64,36 +95,36 @@ function mountCrmWork(notes){
    if(status==='done')section.open=!!doneOpen||Boolean(data.bimQuery&&jobs.some(job=>job.status==='done'));
    section.append(element(status==='done'?'summary':'h4',name+' ('+(data.counts?.[status]||0)+')'));
    for(const job of jobs.filter(item=>item.status===status)){
-    const row=element('article',null,'crm-work-row');
+    const row=element('article',null,'crm-work-row'),id=job.taskId||job.bim,label=job.bim?'BIM '+job.bim:'Görev '+job.title;
     row.append(element('strong',job.title||'Proje adı ERP’de boş'));
     if(job.editable){
-     const select=element('select');select.setAttribute('aria-label','BIM '+job.bim+' durumunu değiştir');
+     const select=element('select');select.setAttribute('aria-label',label+' durumunu değiştir');
      for(const [value,label] of Object.entries(states)){
       const option=element('option',label);option.value=value;
       option.disabled=value==='working'&&status!=='working'&&data.workingCount>=5;
       select.append(option);
      }
      select.value=status;
-     select.onchange=()=>void save({id:job.bim,status:select.value});
+     select.onchange=()=>void save({id,status:select.value});
      row.append(select);
      if(status==='working'){
       const handle=element('button','⠿');handle.type='button';handle.draggable=true;
-      handle.setAttribute('aria-label','BIM '+job.bim+' sırasını değiştir');handle.title='Sürükle veya ok tuşlarını kullan';
-      handle.ondragstart=event=>{dragged=job.bim;event.dataTransfer.setData('text/plain',job.bim);event.dataTransfer.effectAllowed='move';};
+      handle.setAttribute('aria-label',label+' sırasını değiştir');handle.title='Sürükle veya ok tuşlarını kullan';
+      handle.ondragstart=event=>{dragged=id;event.dataTransfer.setData('text/plain',id);event.dataTransfer.effectAllowed='move';};
       handle.ondragend=()=>{dragged=null;};
       handle.onkeydown=event=>{
        const offset=event.key==='ArrowUp'?-1:event.key==='ArrowDown'?1:0;
        if(!offset)return;event.preventDefault();
        const own=jobs.filter(item=>item.editable&&item.status==='working'),index=own.indexOf(job);
-       if(own[index+offset])move(job.bim,own[index+offset].bim);
+       if(own[index+offset])move(id,own[index+offset].taskId||own[index+offset].bim);
       };
       row.ondragover=event=>{if(dragged)event.preventDefault();};
-      row.ondrop=event=>{event.preventDefault();if(dragged)move(dragged,job.bim);dragged=null;};
+      row.ondrop=event=>{event.preventDefault();if(dragged)move(dragged,id);dragged=null;};
       row.prepend(handle);
      }
     }
     const duration=element('small',timing(job));timers.set(duration,job);
-    row.append(element('small','BIM '+job.bim+' · '+job.owner),duration);
+    row.append(element('small',(job.manual?(job.bim?'Elle atandı · BIM '+job.bim:'Elle atandı'):'BIM '+job.bim)+' · '+job.owner),duration);
     if(job.assignedAt)row.append(element('small','Kayıt '+date.format(new Date(job.assignedAt))));
     section.append(row);
    }
@@ -113,7 +144,7 @@ function mountCrmWork(notes){
    const data=await response.json();
    if(!response.ok)throw Error(data.error||'CRM işleri yüklenemedi.');
    if(request!==controller||!panel.isConnected)return;
-   assignee.hidden=!data.superUser;
+   assignee.hidden=!data.superUser;assignable=data.assignable||[];viewerId=data.viewerId;
    if(data.superUser){
     const selected=assignee.value;
     const all=element('option','Tüm kullanıcılar');all.value='';
@@ -122,13 +153,14 @@ function mountCrmWork(notes){
    }
    page=data.page;render({...data,bimQuery:bim});
    const pages=data.pages||1;
-   notice.textContent=data.mappingRequired?'Bu hesap için CRM eşleştirmesi yapılmamış.':data.workingCount>=5?'Çalışılıyor sınırı dolu (5 iş).':data.jobs.length?'':bim?'Bu BIM numarasıyla eşleşen iş bulunamadı.':'Atanmış iş bulunamadı.';
+   notice.textContent=data.erpUnavailable?'ERP atamaları alınamadı. Elle atanan işler gösteriliyor.':data.mappingRequired?'Bu hesap için CRM eşleştirmesi yapılmamış.':data.workingCount>=5?'Çalışılıyor sınırı dolu (5 iş).':data.jobs.length?'':bim?'Bu BIM numarasıyla eşleşen iş bulunamadı.':'Atanmış iş bulunamadı.';
    pagination.hidden=pages===1;position.textContent=page+' / '+pages;
    previous.disabled=page<=1;next.disabled=page>=pages;
   }catch(error){
    if(error.name!=='AbortError'&&request===controller){list.replaceChildren();timers.clear();pagination.hidden=true;notice.textContent=error.message;}
   }finally{if(request===controller)refresh.disabled=false;}
  }
+ newTask.onclick=openNewTask;
  refresh.addEventListener('click',()=>{clearTimeout(searchTimer);void load();});
  search.addEventListener('input',()=>{clearTimeout(searchTimer);page=1;searchTimer=setTimeout(load,250);});
  search.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();clearTimeout(searchTimer);page=1;void load();}});

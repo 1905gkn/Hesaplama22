@@ -29,3 +29,9 @@
 .crm-work-working button[draggable=true]{cursor:grab}
 .crm-work-working .crm-work-row:last-child{border-bottom:0}
 .crm-work-tools input[type=search]{width:100px;max-width:100%;padding:.38rem;border:1px solid #b6cfc0;border-radius:6px;font:inherit;font-size:.84rem}
+.crm-new-task{width:min(420px,94vw);max-height:85vh;overflow:auto;border:1px solid #b6cfc0;border-radius:12px;padding:18px;color:#193b2e}
+.crm-new-task::backdrop{background:#152f2680}
+.crm-new-task label{display:grid;gap:4px;margin:.75rem 0}
+.crm-new-task label[hidden]{display:none}
+.crm-new-task :is(input,select){padding:.5rem;border:1px solid #b6cfc0;border-radius:6px}
+.crm-new-task button[type=submit]{background:#1c533d;color:#fff}
