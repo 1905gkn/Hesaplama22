@@ -59,6 +59,7 @@ assert.equal(rules.codeFor('Deprem çaprazı','10 kat','drive',{footProfile:'HR1
 assert.equal(rules.codeFor('Deprem çaprazı','3 kat','mekik2',{footType:120}),'');
 assert.equal(rules.codeFor('Deprem çaprazı','3 kat','drive',{footType:110}),'');
 assert.equal(rules.split('ACSKZ3120150 · 3 kat').code,'ACSKZ3120150');
+assert.equal(rules.codeFor('Deprem çaprazı','4 kat','drive',{footType:120}),'ACSKZ4120150');
 assert.equal(rules.codeFor('Düz arabağ','200 × 200 mm · galvaniz'),'DAB900200');
 assert.equal(rules.codeFor('Düz arabağ','1.000 × 200 mm · galvaniz'),'DAB901000');
 vm.runInContext(fs.readFileSync(new URL('./project-products-v372.js',import.meta.url),'utf8'),context);

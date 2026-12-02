@@ -46,12 +46,12 @@ export function driveStepped(r){
  const footTeams=[...feet.values()].reduce((sum,qty)=>sum+qty,0);
  add('Tek yönlü konsol',2*footTeams+extraProfiles);
  add('Derinliğine profil',cols,fmt(base.depth)+' derinlik');
- add('Deprem çaprazı',Math.floor(bays/3),fmt(base.levels)+' kat');
  add('Forklift stoperi',cols);
  add('Yatay çapraz seti',bays*Math.floor(base.levels/2));
  if(extraProfiles)add('Ayak Profili',extraProfiles,(r.footProfile?r.footProfile+' · ':'')+'L '+fmt(Math.max(height,...base.frames.map(f=>f.height)))+' mm');
  const first=base.floors[0],groundHeight=n(c.groundPalletHeight,first?.palletHeight??ph);
  const groundPallet=c.groundPallet===true&&first&&first.y-n(r.railHeight,150)>=groundHeight
   ?{height:groundHeight,weight:first.palletWeight??r.palletWeight??null,positions:base.positions}:null;
+ add('Deprem çaprazı',Math.floor(bays/3),fmt(base.levels+Number(Boolean(groundPallet?.positions.length)))+' kat');
  return {...base,groundPallet,capacity:base.capacity+(groundPallet?.positions.length??0)*bays,version:521,system:'drive',rows,height:Math.max(height,...base.frames.map(f=>f.height)),automatic:minimum,minimum,errors};
 }
