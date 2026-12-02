@@ -52,6 +52,13 @@ assert.equal(rules.split('PDTDH1350 · 1.350 mm').code,'PDTDH1350');
 assert.equal(rules.codeFor('Tek yönlü konsol','','drive'),'TYKHR120');
 assert.equal(rules.codeFor('Tek yönlü konsol','','mekik2'),'');
 assert.equal(rules.split('TYKHR120 · ').code,'TYKHR120');
+for(const [width,field] of [[90,'090'],[100,'100'],[120,'120'],[127,'127'],[140,'140']]){
+  assert.equal(rules.codeFor('Deprem çaprazı','3 kat','drive',{footType:width}),'ACSKZ3'+field+'150');
+}
+assert.equal(rules.codeFor('Deprem çaprazı','10 kat','drive',{footProfile:'HR127.105.2,5'}),'ACSKZ10127150');
+assert.equal(rules.codeFor('Deprem çaprazı','3 kat','mekik2',{footType:120}),'');
+assert.equal(rules.codeFor('Deprem çaprazı','3 kat','drive',{footType:110}),'');
+assert.equal(rules.split('ACSKZ3120150 · 3 kat').code,'ACSKZ3120150');
 assert.equal(rules.codeFor('Düz arabağ','200 × 200 mm · galvaniz'),'DAB900200');
 assert.equal(rules.codeFor('Düz arabağ','1.000 × 200 mm · galvaniz'),'DAB901000');
 vm.runInContext(fs.readFileSync(new URL('./project-products-v372.js',import.meta.url),'utf8'),context);
@@ -63,9 +70,10 @@ const snapshot=context.rafexProjectProductsV372.snapshot([
   {name:'Derinliğine profil',spec:'DPR05 · 5 derinlik',qty:6},
   {name:'Üst bağlantı traversi',spec:'UTTC901350200H · 1.350 mm',qty:2},
   {name:'Palet dayama traversi',spec:'PDTDH1350 · 1.350 mm',qty:12},
-  {name:'Tek yönlü konsol',spec:'TYKHR120 · ',qty:20}
+  {name:'Tek yönlü konsol',spec:'TYKHR120 · ',qty:20},
+  {name:'Deprem çaprazı',spec:'ACSKZ3120150 · 3 kat',qty:2}
 ]);
-assert.equal(JSON.stringify(snapshot.products.map(p=>[p.code,p.quantity])),JSON.stringify([['TCC2500600150',2],['TZS2501100060',3],['HRKT0950080040200',4],['DR09A250',6],['DPR05',6],['UTTC901350200H',2],['PDTDH1350',12],['TYKHR120',20]]));
+assert.equal(JSON.stringify(snapshot.products.map(p=>[p.code,p.quantity])),JSON.stringify([['TCC2500600150',2],['TZS2501100060',3],['HRKT0950080040200',4],['DR09A250',6],['DPR05',6],['UTTC901350200H',2],['PDTDH1350',12],['TYKHR120',20],['ACSKZ3120150',2]]));
 if(process.argv[2]){
   const original=fs.readFileSync(process.argv[2],'utf8'),html=transform(original);
   assert.equal(transform(html),html);
