@@ -54,6 +54,7 @@ export function driveStepped(r){
  add('L PARÇASI',uprightAccessoryQty);
  add('Tek yönlü konsol',uprightAccessoryQty*base.levels);
  add('Derinliğine profil',cols,fmt(base.depth)+' derinlik');
+ add('Kılavuz rayı',cols,fmt(base.depth)+' derinlik');
  add('Forklift stoperi',cols);
  add('Yatay çapraz seti',bays*Math.floor(base.levels/2));
  if(extraProfiles)add('Ayak Profili',extraProfiles,(r.footProfile?r.footProfile+' · ':'')+'L '+fmt(Math.max(height,...base.frames.map(f=>f.height)))+' mm');

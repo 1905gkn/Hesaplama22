@@ -77,6 +77,10 @@
     const type=drivePalletType(rack),count=driveDepthField(depth),t=thickness(gauge);
     return type&&count&&['200','250','300'].includes(t)?'DR'+count+type+t:'';
   }
+  function driveGuideRail(depth,rack){
+    const type=drivePalletType(rack),count=driveDepthField(depth);
+    return type&&count?'KR'+count+'D'+type+'ST':'';
+  }
   function driveDepthProfile(depth,rack){
     const type=drivePalletType(rack),count=driveDepthField(depth);
     return type&&count?'DPR'+type+count:'';
@@ -133,10 +137,11 @@
       return 'ACSKZ'+levels+profileWidth+'150';
     }
     if(name==='tek yönlü konsol'&&system==='drive')return 'TYKHR120';
-    if((name==='ray'||name==='derinliğine profil')&&system==='drive'){
+    if(['ray','derinliğine profil','kılavuz rayı'].includes(name)&&system==='drive'){
       const depth=text.match(/(?:^|·)\s*(\d+)\s+derinlik\s*$/i);
       if(!depth)return '';
       if(name==='derinliğine profil')return driveDepthProfile(depth[1],rack);
+      if(name==='kılavuz rayı')return driveGuideRail(depth[1],rack);
       const gauge=text.match(/(?:^|·)\s*(\d+(?:[,.]\d+)?)\s*mm\s+kalınlık/i);
       return driveRail(depth[1],rack,gauge?.[1]??rack?.railThickness);
     }
@@ -147,9 +152,9 @@
     return '';
   }
   function split(spec){
-    const text=String(spec||''),match=text.match(/^((?:HR\d+|CCT\d+|APKHR\d+|SIMK?\d+|KLDM12110|EPHR|YDS\d+|HRKT\d+|MRKT\d+|ZTmR\d+|ZTHR\d+|TCC\d+|TZS\d+|DP\d{1,2}D[EA]\d+|DR\d{2}[EA](?:200|250|300)|DPR[EA]?\d{2}|UTTC90\d+200H|PDTDH\d+|TYKHR120|LPHR(?:090|100|120|127|140)|ACP3000|ACP2500040060200E|ACSKZ\d+(?:090|100|120|127|140)150|DAB90\d+))\s*·\s*([\s\S]*)$/);
+    const text=String(spec||''),match=text.match(/^((?:HR\d+|CCT\d+|APKHR\d+|SIMK?\d+|KLDM12110|EPHR|YDS\d+|HRKT\d+|MRKT\d+|ZTmR\d+|ZTHR\d+|TCC\d+|TZS\d+|DP\d{1,2}D[EA]\d+|DR\d{2}[EA](?:200|250|300)|DPR[EA]?\d{2}|KR\d{2}D[EA]ST|UTTC90\d+200H|PDTDH\d+|TYKHR120|LPHR(?:090|100|120|127|140)|ACP3000|ACP2500040060200E|ACSKZ\d+(?:090|100|120|127|140)150|DAB90\d+))\s*·\s*([\s\S]*)$/);
     return match?{code:match[1],description:match[2]}:{code:'',description:text};
   }
-  root.rafexProductCodeRulesV322=Object.freeze({dimension,thickness,shim,weldedShoe,profileData,frame,ccBeam,boxBeam,zsBeam,tray,yds,driveRail,driveDepthProfile,codeFor,split,anchor:'KLDM12110',safetyPin:'EPHR'});
+  root.rafexProductCodeRulesV322=Object.freeze({dimension,thickness,shim,weldedShoe,profileData,frame,ccBeam,boxBeam,zsBeam,tray,yds,driveRail,driveDepthProfile,driveGuideRail,codeFor,split,anchor:'KLDM12110',safetyPin:'EPHR'});
 })(typeof window==='undefined'?globalThis:window);
 

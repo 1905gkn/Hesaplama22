@@ -37,6 +37,10 @@ assert.equal(rules.driveRail(15,euro,'2,5'),'DR15E250');
 assert.equal(rules.driveRail(5,euro,1.5),'');
 assert.equal(rules.codeFor('Derinliğine profil','5 derinlik','drive',euro),'DPRE05');
 assert.equal(rules.codeFor('Derinliğine profil','5 derinlik','drive',american),'DPRA05');
+assert.equal(rules.codeFor('Kılavuz rayı','5 derinlik','drive',euro),'KR05DEST');
+assert.equal(rules.codeFor('Kılavuz rayı','5 derinlik','drive',american),'KR05DAST');
+assert.equal(rules.codeFor('Kılavuz rayı','5 derinlik','mekik2',american),'');
+assert.equal(rules.split('KR05DAST · 5 derinlik').code,'KR05DAST');
 assert.equal(rules.codeFor('Derinliğine profil','5 derinlik','mekik2',euro),'');
 assert.equal(rules.driveRail(16,american,2),'');
 assert.equal(rules.driveRail(3,{...euro,palW:1300},2),'');
@@ -78,6 +82,7 @@ const snapshot=context.rafexProjectProductsV372.snapshot([
   {name:'Travers',spec:'HRKT0950080040200 · 950 mm',qty:4},
   {name:'Ray',spec:'DR09A250 · 2,5 mm kalınlık · L 9.600 mm · 9 derinlik',qty:6},
   {name:'Derinliğine profil',spec:'DPRE05 · 5 derinlik',qty:6},
+  {name:'Kılavuz rayı',spec:'KR05DEST · 5 derinlik',qty:6},
   {name:'Üst bağlantı traversi',spec:'UTTC901350200H · 1.350 mm',qty:2},
   {name:'Palet dayama traversi',spec:'PDTDH1350 · 1.350 mm',qty:12},
   {name:'Tek yönlü konsol',spec:'TYKHR120 · ',qty:20},
@@ -86,7 +91,7 @@ const snapshot=context.rafexProjectProductsV372.snapshot([
   {name:'ARKA ÇAPRAZ PROFİL L=3000',spec:'ACP3000 · ',qty:8},
   {name:'L PARÇASI HR090',spec:'LPHR090 · ',qty:16}
 ]);
-assert.equal(JSON.stringify(snapshot.products.map(p=>[p.code,p.quantity])),JSON.stringify([['TCC2500600150',2],['TZS2501100060',3],['HRKT0950080040200',4],['DR09A250',6],['DPRE05',6],['UTTC901350200H',2],['PDTDH1350',12],['TYKHR120',20],['ACSKZ3120150',2],['ACP2500040060200E',24],['ACP3000',8],['LPHR090',16]]));
+assert.equal(JSON.stringify(snapshot.products.map(p=>[p.code,p.quantity])),JSON.stringify([['TCC2500600150',2],['TZS2501100060',3],['HRKT0950080040200',4],['DR09A250',6],['DPRE05',6],['KR05DEST',6],['UTTC901350200H',2],['PDTDH1350',12],['TYKHR120',20],['ACSKZ3120150',2],['ACP2500040060200E',24],['ACP3000',8],['LPHR090',16]]));
 if(process.argv[2]){
   const original=fs.readFileSync(process.argv[2],'utf8'),html=transform(original);
   assert.equal(transform(html),html);

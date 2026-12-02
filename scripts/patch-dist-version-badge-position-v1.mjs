@@ -442,6 +442,7 @@ const inventoryRuntime = `
         add('L PARÇASI',uprightAccessoryQty,'');
         add('Tek yönlü konsol',uprightAccessoryQty*levels,'');
         add('Derinliğine profil',columnCount,textNumber(n(rack.depth))+' derinlik');
+        add('Kılavuz rayı',columnCount,textNumber(n(rack.depth))+' derinlik');
         var rearBracing=driveRearBracePlan(bays);
         var seismicGroups=rearBracing.braceBays.length;
         if(seismicGroups){

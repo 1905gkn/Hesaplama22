@@ -33,6 +33,7 @@ assert.equal(placements.filter(p=>p.name==='b2bBeam').length-p.filter(p=>p.name=
 for(const [fixture,parts] of [[rack,p],[{...rack,hasExtra:true},placements]]){
  const model=driveStepped(fixture),rows=model.rows;
  assert.equal(rows.find(row=>row.name==='Derinliğine profil').qty,fixture.bays+1);
+ assert.deepEqual(rows.find(row=>row.name==='Kılavuz rayı'),{name:'Kılavuz rayı',qty:fixture.bays+1,spec:model.depth+' derinlik',unit:'adet'});
  assert.equal(rows.find(row=>row.name==='Deprem çaprazı')?.qty??0,0);
  for(const [bays,groups,openBays] of [[3,0,3],[4,1,2],[5,1,3],[6,2,2],[7,2,3],[8,2,4],[10,3,4],[11,3,5],[12,3,6],[14,4,6],[18,5,8]]){
   const rackModel=driveStepped({...fixture,bays});
