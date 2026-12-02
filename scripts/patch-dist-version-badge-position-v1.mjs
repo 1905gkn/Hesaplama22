@@ -443,6 +443,7 @@ const inventoryRuntime = `
           var seismicQty=seismicGroups*Math.max(0,seismicLevels-1);
           add('Deprem çaprazı',seismicQty,textNumber(seismicLevels)+' kat');
           add('Deprem çaprazı profili',seismicQty*seismicLevels*4,'');
+          add('Açık bölüm çapraz profili',seismicGroups*seismicLevels,'');
         }
       }
       else add('Travers',channelTraverseCount*bays*levels,traverseSpec);

@@ -25,6 +25,7 @@ for(const enabled of [true,false]){
  assert.equal(sets.spec,sections+' kat');
  assert.equal(sets.qty,2*(sections-1));
  assert.equal(model.rows.find(row=>row.name==='Deprem çaprazı profili').qty,sets.qty*sections*4);
+ assert.equal(model.rows.find(row=>row.name==='Açık bölüm çapraz profili').qty,2*sections);
 }
 assert.equal(groundModel.rows.find(row=>row.name==='Palet dayama traversi').qty,groundModel.capacity-groundModel.groundPallet.positions.length*groundRack.bays);
 assert.equal(groundModel.floors[0].palletHeight,1050);
