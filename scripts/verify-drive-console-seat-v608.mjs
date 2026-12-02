@@ -20,6 +20,8 @@ assert.equal(rackParts(extra,{cad:true}).length-rackParts(extra,{cad:true,driveE
 assert.equal(placements.filter(p=>p.name==='b2bBeam').length-p.filter(p=>p.name==='b2bBeam').length,r.bays);
 for(const [fixture,parts] of [[rack,p],[{...rack,hasExtra:true},placements]]){
  const model=driveStepped(fixture),rows=model.rows;
+ assert.equal(rows.find(row=>row.name==='Derinliğine profil').qty,fixture.bays+1);
+ assert.equal(rows.find(row=>row.name==='Derinliğine profil').spec,model.depth+' derinlik');
  assert.equal(rows.find(row=>row.name==='Palet dayama traversi').qty,model.floors.reduce((sum,floor)=>sum+floor.positions.length,0)*fixture.bays);
  const supportQty=rows.reduce((sum,row)=>sum+(row.name==='Ayak takımı'?2*row.qty:row.name==='Ayak Profili'?row.qty:0),0);
  assert.equal(rows.find(row=>row.name==='Tek yönlü konsol').qty,supportQty);

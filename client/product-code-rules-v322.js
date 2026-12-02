@@ -65,20 +65,21 @@
     const w=fixed(width,3),d=fixed(depth,4),t=fixed(Math.round(positive(gauge)*100),3);
     return w.length===3&&d.length===4&&t.length===3?(system==='b2b-accessory'?'TCC':'TZS')+w+d+t:'';
   }
-  const driveRailCodes=Object.freeze({
-    DA:Object.freeze({2:'DP2DA2650200',3:'DP3DA3300200',4:'DP4DA4350200',5:'DP5DA5400200',6:'DP6DA6450200',7:'DP7DA7500200',8:'DP8DA8550200',9:'DP9DA10250200',10:'DP10DA10650200'}),
-    DE:Object.freeze({3:'DP3DE2700200',4:'DP4DE3550200',5:'DP5DE4400200',6:'DP6DE5250200',7:'DP7DE6100200',8:'DP8DE6950200',9:'DP9DE7800200',10:'DP10DE8650200',11:'DP11DE9500200'})
-  });
-  function driveRail(depth,rack){
-    const width=Number(rack?.palW??rack?.palletWidth),palletDepth=Number(rack?.palD??rack?.palletDepth);
-    if(width!==1200)return '';
-    const type=palletDepth===800?'DE':palletDepth===1000?'DA':null;
+  function drivePalletType(rack){
+    const width=Number(rack?.palW??rack?.palletWidth),depth=Number(rack?.palD??rack?.palletDepth);
+    return width===1200?(depth===800?'E':depth===1000?'A':''):'';
+  }
+  function driveDepthField(depth){
     const count=Number(depth);
-    if(!type||!Number.isInteger(count)||count<2||count>15)return '';
-    const suppliedCode=driveRailCodes[type][count];
-    if(suppliedCode)return suppliedCode;
-    const length=type==='DA'?10650+(count-10)*1050:9500+(count-11)*850;
-    return 'DP'+count+type+length+'200';
+    return Number.isInteger(count)&&count>=2&&count<=15?fixed(count,2):'';
+  }
+  function driveRail(depth,rack,gauge){
+    const type=drivePalletType(rack),count=driveDepthField(depth),t=thickness(gauge);
+    return type&&count&&['200','250','300'].includes(t)?'DR'+count+type+t:'';
+  }
+  function driveDepthProfile(depth,rack){
+    const count=driveDepthField(depth);
+    return drivePalletType(rack)&&count?'DPR'+count:'';
   }
   function codeFor(item,spec,system,rack){
     const text=String(spec||''),name=String(item||'').toLocaleLowerCase('tr-TR');
@@ -116,9 +117,12 @@
       return name==='palet dayama traversi'?'PDTDH'+length:'UTTC90'+length+'200H';
     }
     if(name==='tek yönlü konsol'&&system==='drive')return 'TYKHR120';
-    if(name==='ray'&&system==='drive'){
+    if((name==='ray'||name==='derinliğine profil')&&system==='drive'){
       const depth=text.match(/(?:^|·)\s*(\d+)\s+derinlik\s*$/i);
-      return depth?driveRail(depth[1],rack):'';
+      if(!depth)return '';
+      if(name==='derinliğine profil')return driveDepthProfile(depth[1],rack);
+      const gauge=text.match(/(?:^|·)\s*(\d+(?:[,.]\d+)?)\s*mm\s+kalınlık/i);
+      return driveRail(depth[1],rack,gauge?.[1]??rack?.railThickness);
     }
     if(name==='düz arabağ'){
       const l=text.match(/^([\d.]+)\s*(?:×|mm)/);
@@ -127,9 +131,9 @@
     return '';
   }
   function split(spec){
-    const text=String(spec||''),match=text.match(/^((?:HR\d+|CCT\d+|APKHR\d+|SIMK?\d+|KLDM12110|EPHR|YDS\d+|HRKT\d+|MRKT\d+|ZTmR\d+|ZTHR\d+|TCC\d+|TZS\d+|DP\d{1,2}D[EA]\d+|UTTC90\d+200H|PDTDH\d+|TYKHR120|DAB90\d+))\s*·\s*([\s\S]*)$/);
+    const text=String(spec||''),match=text.match(/^((?:HR\d+|CCT\d+|APKHR\d+|SIMK?\d+|KLDM12110|EPHR|YDS\d+|HRKT\d+|MRKT\d+|ZTmR\d+|ZTHR\d+|TCC\d+|TZS\d+|DP\d{1,2}D[EA]\d+|DR\d{2}[EA](?:200|250|300)|DPR\d{2}|UTTC90\d+200H|PDTDH\d+|TYKHR120|DAB90\d+))\s*·\s*([\s\S]*)$/);
     return match?{code:match[1],description:match[2]}:{code:'',description:text};
   }
-  root.rafexProductCodeRulesV322=Object.freeze({dimension,thickness,shim,weldedShoe,profileData,frame,ccBeam,boxBeam,zsBeam,tray,yds,driveRail,codeFor,split,anchor:'KLDM12110',safetyPin:'EPHR'});
+  root.rafexProductCodeRulesV322=Object.freeze({dimension,thickness,shim,weldedShoe,profileData,frame,ccBeam,boxBeam,zsBeam,tray,yds,driveRail,driveDepthProfile,codeFor,split,anchor:'KLDM12110',safetyPin:'EPHR'});
 })(typeof window==='undefined'?globalThis:window);
 

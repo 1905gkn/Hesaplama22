@@ -28,14 +28,18 @@ assert.equal(rules.codeFor('Tava','250 × 1.100 mm · 0,60 mm','mr'),'TZS2501100
 assert.equal(rules.codeFor('Toplama katı tavası','250 × 1.100 mm · 0,60 mm'),'TZS2501100060');
 assert.equal(rules.split('TZS2501100060 · Tava').code,'TZS2501100060');
 const euro={palW:1200,palD:800},american={palW:1200,palD:1000};
-assert.equal(rules.codeFor('Ray','2,5 mm kalınlık · H 150 mm · L 9.600 mm · 9 derinlik','drive',american),'DP9DA10250200');
-assert.equal(rules.codeFor('Ray','L 2.710 mm · 3 derinlik','drive',euro),'DP3DE2700200');
+assert.equal(rules.codeFor('Ray','2,5 mm kalınlık · H 150 mm · L 9.600 mm · 9 derinlik','drive',american),'DR09A250');
+assert.equal(rules.codeFor('Ray','2 mm kalınlık · L 2.710 mm · 3 derinlik','drive',euro),'DR03E200');
 assert.equal(rules.codeFor('Ray','L 2.710 mm · 3 derinlik','mekik2',euro),'');
-assert.equal(rules.driveRail(2,euro),'DP2DE1850200');
-assert.deepEqual([11,12,13,14,15].map(depth=>rules.driveRail(depth,american)),['DP11DA11700200','DP12DA12750200','DP13DA13800200','DP14DA14850200','DP15DA15900200']);
-assert.deepEqual([12,13,14,15].map(depth=>rules.driveRail(depth,euro)),['DP12DE10350200','DP13DE11200200','DP14DE12050200','DP15DE12900200']);
-assert.equal(rules.driveRail(16,american),'');
-assert.equal(rules.driveRail(3,{...euro,palW:1300}),'');
+assert.equal(rules.driveRail(2,euro,2),'DR02E200');
+assert.equal(rules.driveRail(15,american,3),'DR15A300');
+assert.equal(rules.driveRail(15,euro,'2,5'),'DR15E250');
+assert.equal(rules.driveRail(5,euro,1.5),'');
+assert.equal(rules.codeFor('Derinliğine profil','5 derinlik','drive',euro),'DPR05');
+assert.equal(rules.codeFor('Derinliğine profil','5 derinlik','drive',american),'DPR05');
+assert.equal(rules.codeFor('Derinliğine profil','5 derinlik','mekik2',euro),'');
+assert.equal(rules.driveRail(16,american,2),'');
+assert.equal(rules.driveRail(3,{...euro,palW:1300},2),'');
 assert.equal(rules.split('DP9DA10250200 · Ray').code,'DP9DA10250200');
 assert.equal(rules.codeFor('Üst bağlantı traversi','1.350 mm','drive'),'UTTC901350200H');
 assert.equal(rules.codeFor('Üst travers','1350 mm','drive'),'UTTC901350200H');
@@ -55,12 +59,13 @@ const snapshot=context.rafexProjectProductsV372.snapshot([
   {name:'Tava',spec:'TCC2500600150 · 250 × 600 mm · 1,50 mm',qty:2},
   {name:'Tava',spec:'TZS2501100060 · 250 × 1.100 mm · 0,60 mm',qty:3},
   {name:'Travers',spec:'HRKT0950080040200 · 950 mm',qty:4},
-  {name:'Ray',spec:'DP9DA10250200 · L 9.600 mm · 9 derinlik',qty:6},
+  {name:'Ray',spec:'DR09A250 · 2,5 mm kalınlık · L 9.600 mm · 9 derinlik',qty:6},
+  {name:'Derinliğine profil',spec:'DPR05 · 5 derinlik',qty:6},
   {name:'Üst bağlantı traversi',spec:'UTTC901350200H · 1.350 mm',qty:2},
   {name:'Palet dayama traversi',spec:'PDTDH1350 · 1.350 mm',qty:12},
   {name:'Tek yönlü konsol',spec:'TYKHR120 · ',qty:20}
 ]);
-assert.equal(JSON.stringify(snapshot.products.map(p=>[p.code,p.quantity])),JSON.stringify([['TCC2500600150',2],['TZS2501100060',3],['HRKT0950080040200',4],['DP9DA10250200',6],['UTTC901350200H',2],['PDTDH1350',12],['TYKHR120',20]]));
+assert.equal(JSON.stringify(snapshot.products.map(p=>[p.code,p.quantity])),JSON.stringify([['TCC2500600150',2],['TZS2501100060',3],['HRKT0950080040200',4],['DR09A250',6],['DPR05',6],['UTTC901350200H',2],['PDTDH1350',12],['TYKHR120',20]]));
 if(process.argv[2]){
   const original=fs.readFileSync(process.argv[2],'utf8'),html=transform(original);
   assert.equal(transform(html),html);

@@ -45,6 +45,7 @@ export function driveStepped(r){
  const extraProfiles=r.hasExtra?cols-Number(shared.extra):0;
  const footTeams=[...feet.values()].reduce((sum,qty)=>sum+qty,0);
  add('Tek yönlü konsol',2*footTeams+extraProfiles);
+ add('Derinliğine profil',cols,fmt(base.depth)+' derinlik');
  add('Forklift stoperi',cols);
  add('Yatay çapraz seti',bays*Math.floor(base.levels/2));
  if(extraProfiles)add('Ayak Profili',extraProfiles,(r.footProfile?r.footProfile+' · ':'')+'L '+fmt(Math.max(height,...base.frames.map(f=>f.height)))+' mm');

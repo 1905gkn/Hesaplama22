@@ -435,6 +435,7 @@ const inventoryRuntime = `
         var consoleFootTeams=columnCount*feet.length-(sharedSupport?.feet?.length||0);
         var consoleExtraProfiles=rack.hasExtra?columnCount-Number(Boolean(sharedSupport?.extra)):0;
         add('Tek yönlü konsol',2*consoleFootTeams+consoleExtraProfiles,'');
+        add('Derinliğine profil',columnCount,textNumber(n(rack.depth))+' derinlik');
       }
       else add('Travers',channelTraverseCount*bays*levels,traverseSpec);
       var railQty=bays*2*levels;
