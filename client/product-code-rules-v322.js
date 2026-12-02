@@ -81,6 +81,10 @@
     const count=driveDepthField(depth);
     return drivePalletType(rack)&&count?'DPR'+count:'';
   }
+  function driveFootWidth(rack){
+    const width=profileData(rack?.footProfile)?.width??profileData(rack?.footProfileKey)?.width??Number(rack?.footType);
+    return [90,100,120,127,140].includes(width)?fixed(width,3):'';
+  }
   function codeFor(item,spec,system,rack){
     const text=String(spec||''),name=String(item||'').toLocaleLowerCase('tr-TR');
     const p=profileData(text);
@@ -116,13 +120,17 @@
       if(!length)return '';
       return name==='palet dayama traversi'?'PDTDH'+length:'UTTC90'+length+'200H';
     }
-    if(name==='açık bölüm çapraz profili'&&system==='drive')return 'ACP3000';
+    if(name==='arka çapraz profil l=3000'&&system==='drive')return 'ACP3000';
+    if(name==='l parçası'&&system==='drive'){
+      const width=driveFootWidth(rack);
+      return width?'LPHR'+width:'';
+    }
     if(name==='deprem çaprazı profili'&&system==='drive')return 'ACP2500040060200E';
     if(name==='deprem çaprazı'&&system==='drive'){
       const levels=Number(text.match(/^(\d+)\s+kat\b/i)?.[1]);
-      const profileWidth=profileData(rack?.footProfile)?.width??profileData(rack?.footProfileKey)?.width??Number(rack?.footType);
-      if(!Number.isInteger(levels)||levels<1||![90,100,120,127,140].includes(profileWidth))return '';
-      return 'ACSKZ'+levels+fixed(profileWidth,3)+'150';
+      const profileWidth=driveFootWidth(rack);
+      if(!Number.isInteger(levels)||levels<1||!profileWidth)return '';
+      return 'ACSKZ'+levels+profileWidth+'150';
     }
     if(name==='tek yönlü konsol'&&system==='drive')return 'TYKHR120';
     if((name==='ray'||name==='derinliğine profil')&&system==='drive'){
@@ -139,7 +147,7 @@
     return '';
   }
   function split(spec){
-    const text=String(spec||''),match=text.match(/^((?:HR\d+|CCT\d+|APKHR\d+|SIMK?\d+|KLDM12110|EPHR|YDS\d+|HRKT\d+|MRKT\d+|ZTmR\d+|ZTHR\d+|TCC\d+|TZS\d+|DP\d{1,2}D[EA]\d+|DR\d{2}[EA](?:200|250|300)|DPR\d{2}|UTTC90\d+200H|PDTDH\d+|TYKHR120|ACP3000|ACP2500040060200E|ACSKZ\d+(?:090|100|120|127|140)150|DAB90\d+))\s*·\s*([\s\S]*)$/);
+    const text=String(spec||''),match=text.match(/^((?:HR\d+|CCT\d+|APKHR\d+|SIMK?\d+|KLDM12110|EPHR|YDS\d+|HRKT\d+|MRKT\d+|ZTmR\d+|ZTHR\d+|TCC\d+|TZS\d+|DP\d{1,2}D[EA]\d+|DR\d{2}[EA](?:200|250|300)|DPR\d{2}|UTTC90\d+200H|PDTDH\d+|TYKHR120|LPHR(?:090|100|120|127|140)|ACP3000|ACP2500040060200E|ACSKZ\d+(?:090|100|120|127|140)150|DAB90\d+))\s*·\s*([\s\S]*)$/);
     return match?{code:match[1],description:match[2]}:{code:'',description:text};
   }
   root.rafexProductCodeRulesV322=Object.freeze({dimension,thickness,shim,weldedShoe,profileData,frame,ccBeam,boxBeam,zsBeam,tray,yds,driveRail,driveDepthProfile,codeFor,split,anchor:'KLDM12110',safetyPin:'EPHR'});

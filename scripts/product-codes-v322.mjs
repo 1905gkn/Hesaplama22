@@ -10,7 +10,10 @@ export function transform(html){
   replace("    if(!targetSystem||targetSystem==='common')accessories()","    productRackV322=null;\n    if(!targetSystem||targetSystem==='common')accessories()");
   replace("      name=String(name);spec=String(spec||'');unit=String(unit||'adet');",`      name=String(name);spec=String(spec||'');unit=String(unit||'adet');
       var productCodeV322=window.rafexProductCodeRulesV322.codeFor(name,spec,productRackV322?rackSystem(productRackV322):undefined,productRackV322);
-      if(productCodeV322)spec=productCodeV322+' · '+spec;`);
+      if(productCodeV322){
+        if(productCodeV322.startsWith('LPHR'))name='L PARÇASI HR'+productCodeV322.slice(4);
+        spec=productCodeV322+' · '+spec;
+      }`);
   replace("add('Ayak pabucu',profileQty,'Kaynaklı');","add('Ayak pabucu',profileQty,'Kaynaklı · '+profile);");
   replace("add('Şim',profileQty,'');","add('Şim',profileQty,profile);");
   replace("add('Kimyasal dübel',profileQty*2,'KIDM12120');","add('Kimyasal dübel',profileQty*2,'');");
