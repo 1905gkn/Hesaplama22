@@ -23,7 +23,7 @@ for(const enabled of [true,false]){
  const sections=groundRack.levels+Number(enabled);
  const sets=model.rows.find(row=>row.name==='Deprem çaprazı');
  assert.equal(sets.spec,sections+' kat');
- assert.equal(sets.qty,2*(sections-1));
+ assert.equal(sets.qty,2);
  assert.equal(model.rows.find(row=>row.name==='Deprem çaprazı profili').qty,sets.qty*sections*4);
  assert.equal(model.rows.find(row=>row.name==='ARKA ÇAPRAZ PROFİL L=3000').qty,2*sections);
  assert.equal(model.rows.find(row=>row.name==='L PARÇASI').qty,4*sections);
