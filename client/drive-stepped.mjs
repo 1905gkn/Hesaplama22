@@ -42,11 +42,14 @@ export function driveStepped(r){
  }
  add('Üst bağlantı traversi',(base.frames.length*2+Number(Boolean(r.hasExtra)))*bays,fmt(pitch)+' mm');
  add('Palet dayama traversi',base.capacity,fmt(pitch)+' mm');
+ const extraProfiles=r.hasExtra?cols-Number(shared.extra):0;
+ const footTeams=[...feet.values()].reduce((sum,qty)=>sum+qty,0);
+ add('Tek yönlü konsol',2*footTeams+extraProfiles);
  const railQty=base.floors.reduce((sum,l)=>sum+l.runs.length*bays*2,0);
  add('Arka stoper',railQty);
  add('Forklift stoperi',cols);add('Giriş konsolu',cols*base.floors.reduce((sum,l)=>sum+l.runs.length,0));
  add('Yatay çapraz seti',bays*Math.floor(base.levels/2));
- if(r.hasExtra)add('Ayak Profili',cols-Number(shared.extra),(r.footProfile?r.footProfile+' · ':'')+'L '+fmt(Math.max(height,...base.frames.map(f=>f.height)))+' mm');
+ if(extraProfiles)add('Ayak Profili',extraProfiles,(r.footProfile?r.footProfile+' · ':'')+'L '+fmt(Math.max(height,...base.frames.map(f=>f.height)))+' mm');
  const first=base.floors[0],groundHeight=n(c.groundPalletHeight,first?.palletHeight??ph);
  const groundPallet=c.groundPallet===true&&first&&first.y-n(r.railHeight,150)>=groundHeight
   ?{height:groundHeight,weight:first.palletWeight??r.palletWeight??null,positions:base.positions}:null;

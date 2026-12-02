@@ -115,6 +115,7 @@
       if(!length)return '';
       return name==='palet dayama traversi'?'PDTDH'+length:'UTTC90'+length+'200H';
     }
+    if(name==='tek yönlü konsol'&&system==='drive')return 'TYKHR120';
     if(name==='ray'&&system==='drive'){
       const depth=text.match(/(?:^|·)\s*(\d+)\s+derinlik\s*$/i);
       return depth?driveRail(depth[1],rack):'';
@@ -126,7 +127,7 @@
     return '';
   }
   function split(spec){
-    const text=String(spec||''),match=text.match(/^((?:HR\d+|CCT\d+|APKHR\d+|SIMK?\d+|KLDM12110|EPHR|YDS\d+|HRKT\d+|MRKT\d+|ZTmR\d+|ZTHR\d+|TCC\d+|TZS\d+|DP\d{1,2}D[EA]\d+|UTTC90\d+200H|PDTDH\d+|DAB90\d+))\s*·\s*([\s\S]*)$/);
+    const text=String(spec||''),match=text.match(/^((?:HR\d+|CCT\d+|APKHR\d+|SIMK?\d+|KLDM12110|EPHR|YDS\d+|HRKT\d+|MRKT\d+|ZTmR\d+|ZTHR\d+|TCC\d+|TZS\d+|DP\d{1,2}D[EA]\d+|UTTC90\d+200H|PDTDH\d+|TYKHR120|DAB90\d+))\s*·\s*([\s\S]*)$/);
     return match?{code:match[1],description:match[2]}:{code:'',description:text};
   }
   root.rafexProductCodeRulesV322=Object.freeze({dimension,thickness,shim,weldedShoe,profileData,frame,ccBeam,boxBeam,zsBeam,tray,yds,driveRail,codeFor,split,anchor:'KLDM12110',safetyPin:'EPHR'});
