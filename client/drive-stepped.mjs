@@ -61,7 +61,7 @@ export function driveStepped(r){
   ?{height:groundHeight,weight:first.palletWeight??r.palletWeight??null,positions:base.positions}:null;
  const totalPalletLevels=base.levels+Number(Boolean(groundPallet?.positions.length));
  add('Palet dayama traversi',bays*totalPalletLevels,fmt(pitch)+' mm');
- const seismicGroups=Math.floor(bays/4);
+ const seismicGroups=bays<4?0:Math.round(bays/4);
  add('Deprem çaprazı',seismicGroups,fmt(totalPalletLevels)+' kat');
  add('Deprem çaprazı profili',seismicGroups*totalPalletLevels*2);
  const rearBraceProfiles=(bays-2*seismicGroups)*totalPalletLevels;

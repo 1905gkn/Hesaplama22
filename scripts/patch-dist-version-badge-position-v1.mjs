@@ -440,7 +440,7 @@ const inventoryRuntime = `
         add('L PARÇASI',uprightAccessoryQty,'');
         add('Tek yönlü konsol',uprightAccessoryQty*levels,'');
         add('Derinliğine profil',columnCount,textNumber(n(rack.depth))+' derinlik');
-        var seismicGroups=Math.floor(bays/4);
+        var seismicGroups=bays<4?0:Math.round(bays/4);
         if(seismicGroups){
           add('Deprem çaprazı',seismicGroups,textNumber(totalPalletLevels)+' kat');
           add('Deprem çaprazı profili',seismicGroups*totalPalletLevels*2,'');

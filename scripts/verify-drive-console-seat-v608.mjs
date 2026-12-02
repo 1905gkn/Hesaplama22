@@ -24,7 +24,7 @@ for(const [fixture,parts] of [[rack,p],[{...rack,hasExtra:true},placements]]){
  const model=driveStepped(fixture),rows=model.rows;
  assert.equal(rows.find(row=>row.name==='Derinliğine profil').qty,fixture.bays+1);
  assert.equal(rows.find(row=>row.name==='Deprem çaprazı')?.qty??0,0);
- for(const [bays,groups,openBays] of [[3,0,3],[4,1,2],[5,1,3],[7,1,5],[8,2,4],[12,3,6]]){
+ for(const [bays,groups,openBays] of [[3,0,3],[4,1,2],[5,1,3],[6,2,2],[7,2,3],[8,2,4],[10,3,4],[11,3,5],[12,3,6],[14,4,6],[18,5,8]]){
   const rackModel=driveStepped({...fixture,bays});
   assert.equal(rackModel.rows.find(row=>row.name==='Deprem çaprazı')?.qty??0,groups);
   const layers=rackModel.levels+Number(Boolean(rackModel.groundPallet?.positions.length));
