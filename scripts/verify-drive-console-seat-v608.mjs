@@ -12,6 +12,8 @@ templates.deepStraightTie={height:.08};
 assert(templates.driveConsole.consoleBearing.at<.004,'Console broad shelf is below its triangular support, facing upward');const report=[];
 for(const palW of [1000,1200,1300]){const rack={id:1,rafexSystem:'drive',bays:3,levels:3,depth:4,palW,palD:800,palletHeight:1200,firstRailHeight:430,railHeight:150,railLength:3550,totalWidth:3*(palW+150)+127,footType:127,levelH:1600,sideUprightHeight:5500,plan:{feet:[1100,1100],braces:[1150]},x:0,y:0,w:4500,h:3550};templates.b2bBeam={width:2.7,height:.18,referenceHeight:.18,geometries:[]};const r=layoutSnapshot({scale:1,racks:[rack]}).racks[0],p=cadPlacements(r,templates),rails=p.filter(p=>p.name==='driveRail'),consoles=p.filter(p=>p.name==='driveConsole');assert(rails.length&&consoles.length);const consoleTemplate=driveConsoleTemplate597(templates.driveConsole,consoles[0].consoleSpan),bearing=consoleBearing608(consoleTemplate.geometries),rail=templates.driveRail;
 for(const c of consoles)for(const seat of bearing.seats){const candidate=rails.find(p=>Math.abs(p.x+Math.cos(p.ry||0)*rail.consoleBearing.seats[0].x*p.sx-c.x-(seat.x+(Math.sign(seat.x)*templates.driveConsole.consoleLipCenter-templates.driveConsole.consoleBearing.seats.find(b=>Math.sign(b.x)===Math.sign(seat.x)).x)*70/59))<1e-5&&Math.abs(p.y+Math.min(...rail.geometries.map(g=>g.boundingBox.min.y))*p.sy-c.y-bearing.at)<1e-5);assert(Math.abs(c.y+templates.driveConsole.consoleHoles[0].y-(templates.drivePost.holeBase+templates.drivePost.holeFirstOffset)-Math.round((c.y+templates.driveConsole.consoleHoles[0].y-templates.drivePost.holeBase-templates.drivePost.holeFirstOffset)/templates.drivePost.holePitch)*templates.drivePost.holePitch)<1e-6);assert(candidate,'Rail underside rests on the bracket seat');assert.equal(candidate.ry,seat.x>0?Math.PI:0,'Each bracket gets the opposite rail profile');assert(r.floors.some(y=>Math.abs(candidate.y+rail.consoleBearing.at*candidate.sy-driveVisualLevel609(y,templates))<1e-6),'Pallet bottom and upper load-bearing rail face share the same floor datum');assert(Math.abs(rail.consoleBearing.seats[0].width*candidate.sx-templates.driveConsole.consoleLipWidth*70/59)<1e-6);}
+const fourBayRows=driveStepped({...rack,bays:4,levels:2,driveCustomizationV521:{groundPallet:false}}).rows;
+assert.equal(fourBayRows.filter(row=>row.name==='Düz arabağ').reduce((sum,row)=>sum+row.qty,0),15);
 const extra={...r,hasExtra:true},placements=cadPlacements(extra,templates),posts=placements.filter(p=>p.name==='driveExtraPost');
 assert.equal(posts.length,r.bays+1);
 assert(posts.every(p=>Math.abs(p.z-(r.depth-r.foot)/2)<1e-9&&Math.abs(p.sy*terminal.height-r.height)<1e-9));
@@ -47,7 +49,7 @@ assert.equal(separateRows.find(row=>row.name==='L PARÇASI').qty-consoleRows.fin
 assert.equal(terminalTies(cadPlacements(sharedTie,templates)).length,r.bays*r.floors.length);
 for(const [fixture,count] of [[{...rack,hasExtra:true},r.bays+1],[{...rack,hasExtra:true,depthSharedSupport:sharedTie.depthSharedSupport},r.bays]]){
  const ties=driveStepped(fixture).rows.filter(row=>row.name==='Düz arabağ'&&row.spec==='200 mm');
- assert.equal(ties.reduce((total,row)=>total+row.qty,0),count*r.floors.length);
+ assert.equal(ties.reduce((total,row)=>total+row.qty,0),count*(r.floors.length+1));
 }
 report.push({palW,rails:rails.length,consoles:consoles.length,railPalletContact:true,consoleRailContact:true});}
 console.log(JSON.stringify({pass:true,report}));

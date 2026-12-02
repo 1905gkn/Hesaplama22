@@ -35,10 +35,16 @@ export function driveStepped(r){
  const pitch=(n(r.totalWidth||r.widthMm)-n(r.footType,90))/bays;
  const lastFrame=base.frames.at(-1);
  const terminalTie=r.hasExtra&&lastFrame?driveTerminalTieLength(n(r.railLength||r.depthMm,base.depth*(n(r.palD,800)+50)-50),lastFrame.end,n(r.footType,100)):0;
+ const tieLevels=new Map();
+ const countTie=index=>tieLevels.set(index,(tieLevels.get(index)||0)+1);
  for(const floor of base.floors)for(const run of floor.runs){
   add('Ray',bays*2,fmt(n(r.railThickness,2.5))+' mm kalınlık · H '+fmt(n(r.railHeight,150))+' mm · L '+fmt(run.end-run.start)+' mm · '+floor.positions.filter(p=>p>=run.start&&p+n(r.palD,800)<=run.end+1).length+' derinlik');
-  for(let j=run.firstFrame;j<run.lastFrame;j++)add('Düz arabağ',cols-Number(shared.braces.includes(j)),fmt(n(r.plan.braces[j]))+' mm');
-  if(terminalTie&&run.lastFrame===lastFrame.index)add('Düz arabağ',cols-Number(shared.braces.includes(lastFrame.index)),fmt(n(r.plan.braces[lastFrame.index])||terminalTie)+' mm');
+  for(let j=run.firstFrame;j<run.lastFrame;j++)countTie(j);
+  if(terminalTie&&run.lastFrame===lastFrame.index)countTie(lastFrame.index);
+ }
+ for(const [index,levels] of tieLevels){
+  const length=n(r.plan.braces[index])||(index===lastFrame.index?terminalTie:0);
+  add('Düz arabağ',(cols-Number(shared.braces.includes(index)))*(levels+1),fmt(length)+' mm');
  }
  add('Üst bağlantı traversi',(base.frames.length*2+Number(Boolean(r.hasExtra)))*bays,fmt(pitch)+' mm');
  const extraProfiles=r.hasExtra?cols-Number(shared.extra):0;

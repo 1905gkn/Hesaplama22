@@ -11,7 +11,7 @@ export function transform(html){
  replace('if(p.hasExtra)for(let col=0;col<=p.bays;col++)out+=foot(', "if(p.hasExtra)for(let col=0;col<=p.bays;col++)if(!(p.shared?.extra&&p.shared.side===(col===0?'left':col===p.bays?'right':null)))out+=foot(");
  // Live inventory, Excel, and combined PDF use the same inventory source.
  replace("count*columnCount,(rack.footProfile", "(count*columnCount-window.rafexSharedQuantityV524(rack,'feet',length)),(rack.footProfile");
- replace("count*columnCount*(system==='mekik2'?levels:Math.ceil(levels/2)),textNumber(length)", "(count*columnCount-window.rafexSharedQuantityV524(rack,'braces',length))*(system==='mekik2'?levels:Math.ceil(levels/2)),textNumber(length)");
+ replace("count*columnCount*(system==='drive'?levels+1:system==='mekik2'?levels:Math.ceil(levels/2)),textNumber(length)", "(count*columnCount-window.rafexSharedQuantityV524(rack,'braces',length))*(system==='drive'?levels+1:system==='mekik2'?levels:Math.ceil(levels/2)),textNumber(length)");
  replace("add('Ayak Profili',columnCount,'L '", "add('Ayak Profili',columnCount-Number(window.rafexDepthSharedV524(rack).extra),'L '");
  // Per-type report rows may aggregate joined and standalone copies of C.
  replace('count*rows*multiplier));', "(count*rows*multiplier-window.rafexSharedEntryQuantityV524(entry,'feet',length))));");
