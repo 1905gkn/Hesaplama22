@@ -22,8 +22,10 @@ export function tunnelCoverItems(items,cover,first){
 }
 
 export function channelAccessoryCounts(system,flow,rail,columns,levels){
- const fifo=['mekik2','mekik','shuttle'].includes(String(system).toLowerCase())&&String(flow).toLowerCase()==='fifo';
- return {pad:fifo?rail*2:rail,rearStop:fifo?0:rail,forkStop:fifo?rail*2:columns,entryConsole:fifo?rail*2:columns*levels};
+ const systemKey=String(system).toLowerCase(),flowKey=String(flow).toLowerCase();
+ const drive=systemKey==='drive'||flowKey==='drive';
+ const fifo=['mekik2','mekik','shuttle'].includes(systemKey)&&flowKey==='fifo';
+ return {pad:drive?0:fifo?rail*2:rail,rearStop:fifo?0:rail,forkStop:fifo?rail*2:columns,entryConsole:fifo?rail*2:columns*levels};
 }
 
 export function runtime(){

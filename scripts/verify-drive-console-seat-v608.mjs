@@ -21,6 +21,7 @@ assert.equal(placements.filter(p=>p.name==='b2bBeam').length-p.filter(p=>p.name=
 for(const [fixture,parts] of [[rack,p],[{...rack,hasExtra:true},placements]]){
  const rows=driveStepped(fixture).rows;
  assert(!rows.some(row=>row.name==='Travers'),'Drive-In has no pallet-level traverse rows');
+ assert(!rows.some(row=>row.name==='Palet yastığı'),'Drive-In does not use pallet support pads');
  assert.equal(rows.find(row=>row.name==='Üst bağlantı traversi').qty,parts.filter(part=>part.name==='b2bBeam').length);
 }
 const shared={...extra,depthSharedSupport:{side:'left',feet:[],braces:[],extra:true,intervals:[]}};

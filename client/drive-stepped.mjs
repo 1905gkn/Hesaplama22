@@ -42,7 +42,7 @@ export function driveStepped(r){
  }
  add('Üst bağlantı traversi',(base.frames.length*2+Number(Boolean(r.hasExtra)))*bays,fmt(pitch)+' mm');
  const railQty=base.floors.reduce((sum,l)=>sum+l.runs.length*bays*2,0);
- add('Palet yastığı',railQty);add('Arka stoper',railQty);
+ add('Arka stoper',railQty);
  add('Forklift stoperi',cols);add('Giriş konsolu',cols*base.floors.reduce((sum,l)=>sum+l.runs.length,0));
  add('Yatay çapraz seti',bays*Math.floor(base.levels/2));
  if(r.hasExtra)add('Ayak Profili',cols-Number(shared.extra),(r.footProfile?r.footProfile+' · ':'')+'L '+fmt(Math.max(height,...base.frames.map(f=>f.height)))+' mm');
