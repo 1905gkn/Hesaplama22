@@ -26,6 +26,7 @@ try{
     .replace("'../scripts/wire-gzip-v244.mjs'",JSON.stringify(new URL('./wire-gzip-v244.mjs',import.meta.url).href))
     .replace("'../scripts/exchange-rates-v326.mjs'",JSON.stringify(new URL('./exchange-rates-v326.mjs',import.meta.url).href))
     .replace("'../scripts/crm-api-v368.mjs'",JSON.stringify(new URL('./crm-api-v368.mjs',import.meta.url).href))
+    .replace("'../scripts/crm-work-api.mjs'",JSON.stringify(new URL('./crm-work-api.mjs',import.meta.url).href))
     .replace("'../scripts/layout-agent-api-v188.mjs'",JSON.stringify(new URL('./layout-agent-api-v188.mjs',import.meta.url).href))
     .replace("import {validateCatalogWrite} from '../scripts/catalog-validation-v185.mjs';",validateCatalogWrite.toString())
     .replace('https://rafex-configurator.rafex-3908.chatgpt.site',origin);
