@@ -24,7 +24,7 @@ for(const [fixture,parts] of [[rack,p],[{...rack,hasExtra:true},placements]]){
  assert.equal(rows.find(row=>row.name==='Deprem çaprazı').qty,1);
  for(const [bays,groups] of [[2,0],[5,1],[6,2],[7,2],[9,3]])assert.equal(driveStepped({...fixture,bays}).rows.find(row=>row.name==='Deprem çaprazı')?.qty??0,groups);
  assert.equal(rows.find(row=>row.name==='Derinliğine profil').spec,model.depth+' derinlik');
- assert.equal(rows.find(row=>row.name==='Palet dayama traversi').qty,model.floors.reduce((sum,floor)=>sum+floor.positions.length,0)*fixture.bays);
+ assert.equal(rows.find(row=>row.name==='Palet dayama traversi').qty,(model.levels+Number(Boolean(model.groundPallet?.positions.length)))*fixture.bays);
  const supportQty=rows.reduce((sum,row)=>sum+(row.name==='Ayak takımı'?2*row.qty:row.name==='Ayak Profili'?row.qty:0),0);
  assert.equal(rows.find(row=>row.name==='L PARÇASI').qty,supportQty);
  assert.equal(rows.find(row=>row.name==='Tek yönlü konsol').qty,supportQty*model.levels);

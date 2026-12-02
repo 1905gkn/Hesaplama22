@@ -21,6 +21,7 @@ assert.equal(groundModel.groundPallet.height,900);
 for(const enabled of [true,false]){
  const model=driveStepped({...groundRack,bays:6,driveCustomizationV521:{...groundRack.driveCustomizationV521,groundPallet:enabled}});
  const sections=groundRack.levels+Number(enabled);
+ assert.equal(model.rows.find(row=>row.name==='Palet dayama traversi').qty,6*sections);
  const sets=model.rows.find(row=>row.name==='Deprem çaprazı');
  assert.equal(sets.spec,sections+' kat');
  assert.equal(sets.qty,2);
@@ -30,7 +31,7 @@ for(const enabled of [true,false]){
  assert.equal(model.rows.find(row=>row.name==='L PARÇASI').qty,2*frameQty);
  assert.equal(model.rows.find(row=>row.name==='Tek yönlü konsol').qty,2*frameQty*groundRack.levels);
 }
-assert.equal(groundModel.rows.find(row=>row.name==='Palet dayama traversi').qty,groundModel.capacity-groundModel.groundPallet.positions.length*groundRack.bays);
+assert.equal(groundModel.rows.find(row=>row.name==='Palet dayama traversi').qty,(groundRack.levels+1)*groundRack.bays);
 assert.equal(groundModel.floors[0].palletHeight,1050);
 assert.equal(groundModel.capacity,driveStepped({...groundRack,driveCustomizationV521:{...groundRack.driveCustomizationV521,groundPallet:false}}).capacity+base.bays*base.depth);
 const raised=driveStepped({...groundRack,firstRailHeight:1000});

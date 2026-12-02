@@ -430,7 +430,9 @@ const inventoryRuntime = `
       var traverseSpec=(traverseType?traverseType+(traverseWidth?' · ':''):'')+(traverseWidth?textNumber(traverseWidth)+' mm':'');
       if(system==='drive'){
         add('Üst bağlantı traversi',(2*Math.max(1,feet.length)+Number(Boolean(rack.hasExtra)))*bays,textNumber(traverseWidth)+' mm');
-        add('Palet dayama traversi',bays*levels*n(rack.depth),textNumber(traverseWidth)+' mm');
+        var groundPallet=window.rafexDriveSteppedV521?.({...rack,rafexSystem:'drive'})?.groundPallet;
+        var totalPalletLevels=levels+Number(Boolean(groundPallet?.positions?.length));
+        add('Palet dayama traversi',bays*totalPalletLevels,textNumber(traverseWidth)+' mm');
         var sharedSupport=window.rafexDepthSharedV524?.(rack);
         var consoleFootTeams=columnCount*feet.length-(sharedSupport?.feet?.length||0);
         var consoleExtraProfiles=rack.hasExtra?columnCount-Number(Boolean(sharedSupport?.extra)):0;
@@ -440,11 +442,9 @@ const inventoryRuntime = `
         add('Derinliğine profil',columnCount,textNumber(n(rack.depth))+' derinlik');
         var seismicGroups=Math.floor(bays/3);
         if(seismicGroups){
-          var groundPallet=window.rafexDriveSteppedV521?.({...rack,rafexSystem:'drive'})?.groundPallet;
-          var seismicLevels=levels+Number(Boolean(groundPallet?.positions?.length));
-          add('Deprem çaprazı',seismicGroups,textNumber(seismicLevels)+' kat');
-          add('Deprem çaprazı profili',seismicGroups*seismicLevels*2,'');
-          var rearBraceProfiles=seismicGroups*seismicLevels;
+          add('Deprem çaprazı',seismicGroups,textNumber(totalPalletLevels)+' kat');
+          add('Deprem çaprazı profili',seismicGroups*totalPalletLevels*2,'');
+          var rearBraceProfiles=seismicGroups*totalPalletLevels;
           add('ARKA ÇAPRAZ PROFİL L=3000',rearBraceProfiles,'');
         }
       }

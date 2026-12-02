@@ -41,7 +41,6 @@ export function driveStepped(r){
   if(terminalTie&&run.lastFrame===lastFrame.index)add('Düz arabağ',cols-Number(shared.braces.includes(lastFrame.index)),fmt(n(r.plan.braces[lastFrame.index])||terminalTie)+' mm');
  }
  add('Üst bağlantı traversi',(base.frames.length*2+Number(Boolean(r.hasExtra)))*bays,fmt(pitch)+' mm');
- add('Palet dayama traversi',base.capacity,fmt(pitch)+' mm');
  const extraProfiles=r.hasExtra?cols-Number(shared.extra):0;
  const footTeams=[...feet.values()].reduce((sum,qty)=>sum+qty,0);
  const uprightAccessoryQty=2*footTeams+extraProfiles;
@@ -54,11 +53,12 @@ export function driveStepped(r){
  const first=base.floors[0],groundHeight=n(c.groundPalletHeight,first?.palletHeight??ph);
  const groundPallet=c.groundPallet===true&&first&&first.y-n(r.railHeight,150)>=groundHeight
   ?{height:groundHeight,weight:first.palletWeight??r.palletWeight??null,positions:base.positions}:null;
- const seismicLevels=base.levels+Number(Boolean(groundPallet?.positions.length));
+ const totalPalletLevels=base.levels+Number(Boolean(groundPallet?.positions.length));
+ add('Palet dayama traversi',bays*totalPalletLevels,fmt(pitch)+' mm');
  const seismicGroups=Math.floor(bays/3);
- add('Deprem çaprazı',seismicGroups,fmt(seismicLevels)+' kat');
- add('Deprem çaprazı profili',seismicGroups*seismicLevels*2);
- const rearBraceProfiles=seismicGroups*seismicLevels;
+ add('Deprem çaprazı',seismicGroups,fmt(totalPalletLevels)+' kat');
+ add('Deprem çaprazı profili',seismicGroups*totalPalletLevels*2);
+ const rearBraceProfiles=seismicGroups*totalPalletLevels;
  add('ARKA ÇAPRAZ PROFİL L=3000',rearBraceProfiles);
  return {...base,groundPallet,capacity:base.capacity+(groundPallet?.positions.length??0)*bays,version:521,system:'drive',rows,height:Math.max(height,...base.frames.map(f=>f.height)),automatic:minimum,minimum,errors};
 }
