@@ -19,9 +19,10 @@ function mountCrmWork(notes){
  pagination.append(previous,position,next);tools.append(refresh,search,newTask,assignee);
  header.append(title,tools);panel.append(header,notice,list,pagination);
  notes.before(layout);layout.append(notes,panel);
- let assignable=[],viewerId=null,taskDialog=null;
+ let assignable=[],viewerId=null,taskDialog=null,lastView=null,lastViewKey=null;
  let page=1,request=null,jobs=[],workingOrder=[],dragged=null,saving=false,searchTimer;
  const timers=new Map();
+ const viewKey=()=>JSON.stringify([assignee.value,search.value.trim(),page]);
  const states={working:'Çalışılıyor',waiting:'Bekliyor',done:'Bitti'};
  function elapsed(ms){
   if(!Number.isFinite(ms))return '—';
@@ -77,11 +78,21 @@ function mountCrmWork(notes){
    try{
     const body={title:form.elements.title.value.trim(),bim:form.elements.bim.value.trim(),userId:user.value||undefined};
     const response=await fetch('/api/crm-work',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
-    if(!response.ok){const data=await response.json();throw Error(data.error||'Görev atanamadı.');}
-    box.close();page=1;search.value='';
+    const result=await response.json();
+    if(!response.ok)throw Error(result.error||'Görev atanamadı.');
+    const task=result.task;
+    clearTimeout(searchTimer);box.close();page=1;search.value='';
     if(body.userId&&[...assignee.options].some(option=>option.value===body.userId))assignee.value=body.userId;
     else if(body.userId&&!assignee.hidden)assignee.value='';
-    await load();if(panel.isConnected)notice.textContent='Görev atandı.';
+    if(task&&panel.isConnected){
+     const job={...task,manual:true,status:'waiting',editable:task.ownerId===viewerId};
+     const previous=lastViewKey===viewKey()?lastView:null;
+     const matchingJobs=(previous?.jobs||[]).filter(item=>item.taskId!==task.taskId);
+     lastView={...previous,jobs:[job,...matchingJobs],counts:{...previous?.counts,waiting:(previous?.counts?.waiting||0)+1},workingCount:lastView?.workingCount,workingOrder:lastView?.workingOrder};
+     lastViewKey=viewKey();render(lastView);
+     if(!previous)pagination.hidden=true;
+    }
+    if(panel.isConnected){notice.textContent='Görev atandı.';void load({preserve:!!task});}
    }catch(error){status.textContent=error.message;}
    finally{save.disabled=false;}
   };
@@ -95,7 +106,7 @@ function mountCrmWork(notes){
    if(status==='done')section.open=!!doneOpen||Boolean(data.bimQuery&&jobs.some(job=>job.status==='done'));
    section.append(element(status==='done'?'summary':'h4',name+' ('+(data.counts?.[status]||0)+')'));
    for(const job of jobs.filter(item=>item.status===status)){
-    const row=element('article',null,'crm-work-row'),id=job.taskId||job.bim,label=job.bim?'BIM '+job.bim:'Görev '+job.title;
+    const row=element('article',null,job.manual&&status!=='working'?'crm-work-row crm-work-manual':'crm-work-row'),id=job.taskId||job.bim,label=job.bim?'BIM '+job.bim:'Görev '+job.title;
     row.append(element('strong',job.title||'Proje adı ERP’de boş'));
     if(job.editable){
      const select=element('select');select.setAttribute('aria-label',label+' durumunu değiştir');
@@ -124,8 +135,9 @@ function mountCrmWork(notes){
      }
     }
     const duration=element('small',timing(job));timers.set(duration,job);
-    row.append(element('small',(job.manual?(job.bim?'Elle atandı · BIM '+job.bim:'Elle atandı'):'BIM '+job.bim)+' · '+job.owner),duration);
+    row.append(element('small',(job.bim?'BIM '+job.bim+' · ':'')+job.owner),duration);
     if(job.assignedAt)row.append(element('small','Kayıt '+date.format(new Date(job.assignedAt))));
+    if(job.manual)row.append(element('small','Elle atandı',status==='working'?null:'crm-manual-stamp'));
     section.append(row);
    }
    list.append(section);
@@ -133,9 +145,9 @@ function mountCrmWork(notes){
  }
  const date=new Intl.DateTimeFormat('tr-TR',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Istanbul'});
 
- async function load(){
+ async function load({preserve=false}={}){
   request?.abort();const controller=new AbortController();request=controller;
-  refresh.disabled=true;previous.disabled=true;next.disabled=true;notice.textContent='ERP atamaları yükleniyor…';
+  refresh.disabled=true;previous.disabled=true;next.disabled=true;if(!preserve)notice.textContent='ERP atamaları yükleniyor…';
   const query=new URLSearchParams({page:String(page)});
   if(!assignee.hidden&&assignee.value)query.set('user',assignee.value);
   const bim=search.value.trim();if(bim)query.set('bim',bim);
@@ -143,7 +155,7 @@ function mountCrmWork(notes){
    const response=await fetch('/api/crm-work?'+query,{credentials:'same-origin',cache:'no-store',signal:controller.signal});
    const data=await response.json();
    if(!response.ok)throw Error(data.error||'CRM işleri yüklenemedi.');
-   if(request!==controller||!panel.isConnected)return;
+   if(request!==controller||controller.signal.aborted||!panel.isConnected)return;
    assignee.hidden=!data.superUser;assignable=data.assignable||[];viewerId=data.viewerId;
    if(data.superUser){
     const selected=assignee.value;
@@ -151,18 +163,18 @@ function mountCrmWork(notes){
     const options=data.users.map(user=>{const option=element('option',user.name);option.value=user.id;return option;});
     assignee.replaceChildren(all,...options);assignee.value=options.some(o=>o.value===selected)?selected:'';
    }
-   page=data.page;render({...data,bimQuery:bim});
+   page=data.page;lastView=data;lastViewKey=viewKey();render({...data,bimQuery:bim});
    const pages=data.pages||1;
    notice.textContent=data.erpUnavailable?'ERP atamaları alınamadı. Elle atanan işler gösteriliyor.':data.mappingRequired?'Bu hesap için CRM eşleştirmesi yapılmamış.':data.workingCount>=5?'Çalışılıyor sınırı dolu (5 iş).':data.jobs.length?'':bim?'Bu BIM numarasıyla eşleşen iş bulunamadı.':'Atanmış iş bulunamadı.';
    pagination.hidden=pages===1;position.textContent=page+' / '+pages;
    previous.disabled=page<=1;next.disabled=page>=pages;
   }catch(error){
-   if(error.name!=='AbortError'&&request===controller){list.replaceChildren();timers.clear();pagination.hidden=true;notice.textContent=error.message;}
+   if(error.name!=='AbortError'&&request===controller){if(!preserve){lastView=null;lastViewKey=null;list.replaceChildren();timers.clear();pagination.hidden=true;}notice.textContent=preserve?'Görev kaydedildi. Liste yenilenemedi.':error.message;}
   }finally{if(request===controller)refresh.disabled=false;}
  }
  newTask.onclick=openNewTask;
  refresh.addEventListener('click',()=>{clearTimeout(searchTimer);void load();});
- search.addEventListener('input',()=>{clearTimeout(searchTimer);page=1;searchTimer=setTimeout(load,250);});
+ search.addEventListener('input',()=>{request?.abort();clearTimeout(searchTimer);page=1;searchTimer=setTimeout(load,250);});
  search.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();clearTimeout(searchTimer);page=1;void load();}});
  assignee.addEventListener('change',()=>{page=1;void load();});
  previous.addEventListener('click',()=>{page--;void load();});

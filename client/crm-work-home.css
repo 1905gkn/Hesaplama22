@@ -35,3 +35,5 @@
 .crm-new-task label[hidden]{display:none}
 .crm-new-task :is(input,select){padding:.5rem;border:1px solid #b6cfc0;border-radius:6px}
 .crm-new-task button[type=submit]{background:#1c533d;color:#fff}
+.crm-work-manual{border-bottom:2px solid #98c3f3}
+.crm-work-row .crm-manual-stamp{width:auto;margin-top:2px;padding:3px 7px;border-radius:4px;background:#e5f0ff;color:#174f97;font-weight:700}
