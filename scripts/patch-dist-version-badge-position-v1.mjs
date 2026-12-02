@@ -441,7 +441,7 @@ const inventoryRuntime = `
           var groundPallet=window.rafexDriveSteppedV521?.({...rack,rafexSystem:'drive'})?.groundPallet;
           var seismicLevels=levels+Number(Boolean(groundPallet?.positions?.length));
           add('Deprem çaprazı',seismicGroups,textNumber(seismicLevels)+' kat');
-          add('Deprem çaprazı profili',seismicGroups*seismicLevels*4,'');
+          add('Deprem çaprazı profili',seismicGroups*seismicLevels*2,'');
           var rearBraceProfiles=seismicGroups*seismicLevels;
           add('ARKA ÇAPRAZ PROFİL L=3000',rearBraceProfiles,'');
           add('L PARÇASI',2*rearBraceProfiles,'');
