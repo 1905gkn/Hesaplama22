@@ -33,39 +33,77 @@ async function assignments(){
  return inFlight;
 }
 
-export async function crmWork(request,{proxyApi,readAssignments=assignments}){
+export async function crmWork(request,{proxyApi,readAssignments=assignments,relaySecret=process.env.RAFEX_APPROVAL_RELAY_SECRET}){
  const reply=(value,status=200)=>Response.json(value,{status,headers:{'cache-control':'private, no-store'}});
- if(request.method!=='GET')return reply({error:'Yalnız GET desteklenir.'},405);
- let user;
- try{
-  const session=await proxyApi(new Request(new URL('/api/me',request.url),{headers:request.headers}));
-  if(!session.ok)return reply({error:'Oturum doğrulanamadı.'},session.status===401?401:503);
-  ({user}=await session.json());
- }catch{return reply({error:'Oturum doğrulanamadı.'},503);}
- if(!user?.id)return reply({error:'Oturum gerekli.'},401);
- const superUser=user.role==='super';
+ const write=request.method==='PATCH';
+ if(!write&&request.method!=='GET')return reply({error:'Yöntem desteklenmiyor.'},405);
  const query=new URL(request.url).searchParams;
- if(!superUser&&(query.has('assignee')||query.has('accounts')))return reply({error:'Bu listeyi yalnızca süper kullanıcı görebilir.'},403);
- if(user.role==='observer')return reply({error:'Bu hesap CRM İş Takibi’ne erişemez.'},403);
- let mine=new Set();
- if(!superUser){
-  try{
-   const result=await proxyApi(new Request(new URL('/api/crm-account-mappings',request.url),{headers:request.headers}));
-   if(!result.ok)throw Error('Mapping unavailable');
-   const {assignees}=await result.json();
-   if(!Array.isArray(assignees))throw Error('Invalid mapping');
-   mine=new Set(assignees);
-  }catch{return reply({error:'CRM eşleştirmesi alınamadı. Yenile ile tekrar deneyin.'},503);}
-  if(!mine.size)return reply({superUser:false,users:[],jobs:[],total:0,page:1,pageSize,mappingRequired:true});
- }
+ const upstream=(path,options={})=>proxyApi(new Request(new URL(path,request.url),{headers:request.headers,...options}));
  try{
-  const rows=await readAssignments();
-  const users=superUser?[...new Map(rows.map(row=>[personKey(row.assignee),row.assignee])).entries()]
-   .map(([id,name])=>({id,name})).sort((a,b)=>a.name.localeCompare(b.name,'tr')):[];
-  if(superUser&&query.get('accounts')==='1')return reply({users});
-  const assignee=query.get('assignee');
-  const filtered=rows.filter(row=>superUser?(!assignee||personKey(row.assignee)===assignee):mine.has(personKey(row.assignee)));
-  const page=Math.min(Math.max(1,Math.floor(Number(query.get('page'))||1)),Math.max(1,Math.ceil(filtered.length/pageSize)));
-  return reply({superUser,users,jobs:filtered.slice((page-1)*pageSize,page*pageSize),total:filtered.length,page,pageSize});
- }catch{return reply({error:'ERP atamaları alınamadı. Yenile ile tekrar deneyin.'},502);}
+  const session=await upstream('/api/me');
+  if(!session.ok)return reply({error:'Oturum doğrulanamadı.'},session.status===401?401:503);
+  const {user}=await session.json();
+  if(!user?.id)return reply({error:'Oturum gerekli.'},401);
+  if(user.role==='observer')return reply({error:'Bu hesap CRM İş Takibi’ne erişemez.'},403);
+  const superUser=user.role==='super';
+  if(!superUser&&(query.has('user')||query.has('accounts')))return reply({error:'Bu listeyi yalnızca süper kullanıcı görebilir.'},403);
+  if(superUser&&!write&&query.get('accounts')==='1'){
+   const rows=await readAssignments();
+   const users=[...new Map(rows.map(row=>[personKey(row.assignee),row.assignee]))]
+    .map(([id,name])=>({id,name})).sort((a,b)=>a.name.localeCompare(b.name,'tr'));
+   return reply({users});
+  }
+  const stateResponse=await upstream('/api/crm-work-state');
+  if(!stateResponse.ok)throw Error('Workflow unavailable');
+  const state=await stateResponse.json();
+  let accounts;
+  if(superUser)accounts=state.accounts;
+  else{
+   const mapping=await upstream('/api/crm-account-mappings');
+   if(!mapping.ok)throw Error('Mapping unavailable');
+   const {assignees}=await mapping.json();
+   accounts=assignees.length?[{id:user.id,name:user.full_name||user.username,assignees,workflow:state.workflow}]:[];
+  }
+  const users=superUser?accounts.map(({id,name})=>({id:String(id),name})).sort((a,b)=>a.name.localeCompare(b.name,'tr')):[];
+  const chosen=query.get('user');
+  const own=accounts.find(account=>Number(account.id)===Number(user.id));
+  const scope=write?(own?[own]:[]):chosen?accounts.filter(account=>String(account.id)===chosen):accounts;
+  if(write&&!own)return reply({error:'Önce hesabınıza bir CRM eşleştirmesi yapılmalı.'},403);
+  const rows=scope.length?await readAssignments():[];
+  if(write){
+   const change=await request.json().catch(()=>null);
+   if(!change)return reply({error:'Geçersiz işlem.'},400);
+   const leavingWorking=['waiting','done'].includes(change.status)&&own.workflow?.working?.includes(change.id);
+   if(!leavingWorking&&!Array.isArray(change.order)&&!rows.some(row=>row.bim===change.id&&own.assignees.includes(personKey(row.assignee))))return reply({error:'Bu iş hesabınıza eşleştirilmemiş.'},403);
+   if(!relaySecret)return reply({error:'CRM iş kaydı yapılandırılmamış.'},503);
+   const headers=new Headers(request.headers);headers.set('x-rafex-work-relay',relaySecret);
+   return upstream('/api/crm-work-state',{method:'PATCH',headers,body:JSON.stringify(change)});
+  }
+  const byAssignee=new Map();
+  for(const account of scope){
+   for(const alias of account.assignees){
+    if(!byAssignee.has(alias))byAssignee.set(alias,[]);
+    byAssignee.get(alias).push(account);
+   }
+  }
+  const groups={working:[],waiting:[],done:[]},seen=new Set();
+  for(const row of rows)for(const account of byAssignee.get(personKey(row.assignee))||[]){
+   const key=String(account.id)+'|'+row.bim;
+   if(seen.has(key))continue;
+   seen.add(key);
+   const workflow=account.workflow||{},progress=Object.hasOwn(workflow.jobs||{},row.bim)?workflow.jobs[row.bim]:{};
+   const status=progress.status||'waiting';
+   groups[status].push({...row,...progress,status,owner:account.name,ownerId:String(account.id),editable:Number(account.id)===Number(user.id),rank:(workflow.working||[]).indexOf(row.bim)});
+  }
+  const visibleWorking=new Set(groups.working.map(job=>job.ownerId+'|'+job.bim));
+  for(const account of scope)for(const [rank,bim] of (account.workflow?.working||[]).entries()){
+   if(visibleWorking.has(String(account.id)+'|'+bim))continue;
+   groups.working.push({...account.workflow.jobs[bim],bim,title:'ERP ataması artık görünmüyor',status:'working',owner:account.name,ownerId:String(account.id),editable:Number(account.id)===Number(user.id),rank});
+  }
+  groups.working.sort((a,b)=>a.owner.localeCompare(b.owner,'tr')||a.rank-b.rank);
+  const total=groups.waiting.length+groups.done.length, pages=Math.max(1,Math.ceil(Math.max(groups.waiting.length,groups.done.length)/pageSize));
+  const page=Math.min(Math.max(1,Math.floor(Number(query.get('page'))||1)),pages);
+  const slice=group=>group.slice((page-1)*pageSize,page*pageSize);
+  return reply({superUser,users,viewerId:String(user.id),workingCount:own?.workflow?.working?.length||0,jobs:[...groups.working,...slice(groups.waiting),...slice(groups.done)],counts:{working:groups.working.length,waiting:groups.waiting.length,done:groups.done.length},total,page,pages,pageSize,mappingRequired:!superUser&&!accounts.length});
+ }catch{return reply({error:'CRM iş listesi alınamadı. Yenile ile tekrar deneyin.'},502);}
 }
