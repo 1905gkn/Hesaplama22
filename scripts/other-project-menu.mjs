@@ -22,17 +22,31 @@ function openProjectReports(){
   const sections=groups.map(group=>{
    const section=document.createElement('section'),scroll=document.createElement('div'),table=document.createElement('table');
    scroll.className='rafex-report-table';
-   table.innerHTML='<thead><tr><th>Hafta</th><th>Alınan</th><th>Kapanan</th><th>Açık</th><th>Ort. kapanış süresi</th><th>Kapanan işler</th></tr></thead><tbody></tbody>';
+   table.innerHTML='<thead><tr><th>Hafta</th><th>Alınan</th><th>Kapanan</th><th>Açık</th><th>Ort. kapanış süresi</th><th>Hafta içi işler</th></tr></thead><tbody></tbody>';
    const body=table.tBodies[0];
    for(const week of group.weeks){
     const row=body.insertRow(),start=new Date(week.week+'T00:00:00Z'),end=new Date(start.getTime()+6*86400000);
     for(const value of [date.format(start)+' – '+date.format(end),week.received,week.closed,week.open,duration(week.averageMs)])row.insertCell().textContent=value;
     const cell=row.insertCell();
-    if(!week.closedJobs.length){cell.textContent='—';continue;}
-    const details=document.createElement('details'),list=document.createElement('ul');
-    details.append(node('summary','İşleri göster'),list);
-    for(const job of week.closedJobs)list.append(node('li','BIM '+job.bim+(job.title?' · '+job.title:'')+' · '+duration(job.durationMs)));
-    cell.append(details);
+    if(!week.jobs.length){cell.textContent='—';continue;}
+    const toggle=node('button','İşleri göster ('+week.jobs.length+')'),detailRow=body.insertRow(),detail=detailRow.insertCell();
+    const id='crm-report-'+group.id+'-'+week.week;
+    toggle.type='button';toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls',id);
+    detailRow.id=id;detailRow.hidden=true;detail.colSpan=6;
+    cell.append(toggle);
+    toggle.onclick=()=>{
+     detailRow.hidden=!detailRow.hidden;
+     toggle.setAttribute('aria-expanded',String(!detailRow.hidden));
+     toggle.textContent=(detailRow.hidden?'İşleri göster':'İşleri gizle')+' ('+week.jobs.length+')';
+     if(detailRow.hidden||detail.firstChild)return;
+     const list=document.createElement('ul'),labels={waiting:'Bekliyor',working:'Çalışılıyor',done:'Bitti'};
+     for(const job of week.jobs){
+      const title=job.title?' · '+job.title:'';
+      const elapsed=job.durationMs==null?'':' · '+duration(job.durationMs);
+      list.append(node('li','BIM '+job.bim+title+' · '+labels[job.status]+elapsed));
+     }
+     detail.append(list);
+    };
    }
    scroll.append(table);section.append(node('h4',group.name),scroll);return section;
   });

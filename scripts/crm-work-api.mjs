@@ -47,7 +47,7 @@ export function crmWeeklyReport(rows,accounts,weeks,now=Date.now()){
  for(const account of accounts){
   const names=new Set(account.assignees),seen=new Set(),buckets=new Map();
   for(let start=current;start>=earliest;start-=weekMs){
-   buckets.set(start,{week:new Date(start).toISOString().slice(0,10),received:0,closed:0,open:0,totalMs:0,closedJobs:[]});
+   buckets.set(start,{week:new Date(start).toISOString().slice(0,10),received:0,closed:0,open:0,totalMs:0,jobs:[]});
   }
   for(const row of rows){
    if(!names.has(personKey(row.assignee))||seen.has(row.bim))continue;
@@ -56,10 +56,11 @@ export function crmWeeklyReport(rows,accounts,weeks,now=Date.now()){
    if(!bucket)continue;
    bucket.received++;
    const job=Object.hasOwn(account.workflow?.jobs||{},row.bim)?account.workflow.jobs[row.bim]:null;
-   if(job?.status!=='done'||!Number.isFinite(job.finishedAt)||job.finishedAt<assigned){bucket.open++;continue;}
-   const durationMs=job.finishedAt-assigned;
-   bucket.closed++;bucket.totalMs+=durationMs;
-   bucket.closedJobs.push({bim:row.bim,title:row.title,durationMs});
+   const closed=job?.status==='done'&&Number.isFinite(job.finishedAt)&&job.finishedAt>=assigned;
+   const durationMs=closed?job.finishedAt-assigned:null;
+   if(closed){bucket.closed++;bucket.totalMs+=durationMs;}else bucket.open++;
+   const status=closed?'done':job?.status==='working'?'working':'waiting';
+   bucket.jobs.push({bim:row.bim,title:row.title,status,durationMs});
   }
   report.push({id:String(account.id),name:account.name,weeks:[...buckets.values()].map(({totalMs,...bucket})=>({...bucket,averageMs:bucket.closed?Math.round(totalMs/bucket.closed):null}))});
  }
