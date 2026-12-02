@@ -16,7 +16,8 @@ const extra={...r,hasExtra:true},placements=cadPlacements(extra,templates),posts
 assert.equal(posts.length,r.bays+1);
 assert(posts.every(p=>Math.abs(p.z-(r.depth-r.foot)/2)<1e-9&&Math.abs(p.sy*terminal.height-r.height)<1e-9));
 assert.equal(placements.filter(p=>p.name==='drivePost').length,p.filter(p=>p.name==='drivePost').length);
-assert.equal(rackParts(extra,{cad:true}).length-rackParts(extra,{cad:true,driveExtraCad:true}).length,r.bays+1);
+assert.equal(rackParts(extra,{cad:true}).length-rackParts(extra,{cad:true,driveExtraCad:true}).length,2*r.bays+1);
+assert.equal(placements.filter(p=>p.name==='b2bBeam').length-p.filter(p=>p.name==='b2bBeam').length,r.bays);
 const shared={...extra,depthSharedSupport:{side:'left',feet:[],braces:[],extra:true,intervals:[]}};
 assert.equal(cadPlacements(shared,templates).filter(p=>p.name==='driveExtraPost').length,r.bays);
 const terminalFace=posts[0].z+terminal.geometries[0].boundingBox.min.z;

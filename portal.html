@@ -5362,8 +5362,8 @@
             levels = Math.max(1, Math.min(15, Number(drawing?.levels) || 1)),
             palletWidth = Math.max(600, Number(drawing?.palW) || 1200),
             uprightWidth = Math.max(70, Math.min(110, Number(drawing?.footType) || 90)),
-            bayPitch = palletWidth + 150 + uprightWidth,
-            modelWidth = bays * (palletWidth + 150) + (bays + 1) * uprightWidth,
+            bayPitch = palletWidth + 150 + (m2ActiveModule === "drive" ? 0 : uprightWidth),
+            modelWidth = bays * bayPitch + uprightWidth,
             storedLevelHeight = Math.max(380, Math.min(5000, Number(drawing?.levelH) || 1580)),
             loadHeight = Math.max(300, Math.min(3000, Number(drawing?.palletHeight) || storedLevelHeight - 380)),
             traverseHeight = 80,
@@ -5766,7 +5766,7 @@
           footSelection = m2ResolveFootProfiles(footCalculationHeight, footLoad),
           selectedFoot = m2ApplyFootProfileOptions(footSelection, event),
           footType = selectedFoot?.width || Number($("m2FootType").value) || 120,
-          effectivePalW = m2ActiveModule === "b2b" ? b2bPalletGeometry().sectionWidth : palW + 150,
+          effectivePalW = m2ActiveModule === "b2b" ? b2bPalletGeometry().sectionWidth : palW + 150 - (m2ActiveModule === "drive" ? footType : 0),
           totalWidth = bays * effectivePalW + (bays + 1) * footType,
           visibleBays = Math.min(bays, 3),
           visibleLevels = Math.min(levels, 6),
@@ -5775,7 +5775,7 @@
         if ($("m2Capacity")) $("m2Capacity").textContent = `${fmt(bays * levels * depth)} palet`;
         $("m2Channels").textContent = fmt(bays * levels);
         $("m2Width").textContent = `${fmt(totalWidth)} mm`;
-        $("m2WidthFormula").textContent = m2ActiveModule === "b2b" ? `(${fmt(bays)} × ${fmt(effectivePalW)} travers) + (${fmt(bays + 1)} × ${fmt(footType)} ayak)` : `(${fmt(bays)} × ${fmt(palW)}) + (${fmt(bays + 1)} × ${fmt(footType)})`;
+        $("m2WidthFormula").textContent = m2ActiveModule === "b2b" ? `(${fmt(bays)} × ${fmt(effectivePalW)} travers) + (${fmt(bays + 1)} × ${fmt(footType)} ayak)` : m2ActiveModule === "drive" ? `(${fmt(bays)} × ${fmt(palW + 150)} aks) + (${fmt(footType)} ayak)` : `(${fmt(bays)} × ${fmt(palW)}) + (${fmt(bays + 1)} × ${fmt(footType)})`;
         $("m2Height").textContent = `${fmt(sideUprightHeight)} mm`;
         $("m2RailResult").textContent = `${fmt(railLength)} mm`;
         $("m2TotalPalletLoad").textContent = `${fmt(totalPalletLoad)} kg`;

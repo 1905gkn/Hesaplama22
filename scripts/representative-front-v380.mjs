@@ -9,7 +9,7 @@ export function transform(html){
  replace("    bays:Math.max(1,number('m2Bays',1)),",`    bays:Math.max(1,number('m2Bays',1)),
     totalWidth:Number(m2LastDrawing?.totalWidth||m2LastDrawing?.widthMm)||0,`);
  replace("c.totalWidth=c.bays*c.bayPitch+c.footType;","c.totalWidth=Number(d.totalWidth||d.widthMm)||c.bays*c.bayPitch+c.footType;");
- replace("    svg.setAttribute('viewBox','0 0 '+w+' '+h);svg.innerHTML=out;",`    const totalWidth=Number(layout.totalWidth||c.totalWidth)||c.bays*(c.palletWidth+240)+90;
+ replace("    svg.setAttribute('viewBox','0 0 '+w+' '+h);svg.innerHTML=out;",`    const totalWidth=Number(layout.totalWidth||c.totalWidth)||c.bays*(c.palletWidth+150)+90;
     const lengthY=Math.min(h-46,ground+30),metres=new Intl.NumberFormat('tr-TR',{maximumFractionDigits:3}).format(totalWidth/1000);
     out+='<g class="rafex-front-total-v380" data-display-bays="5" data-total-mm="'+totalWidth+'"><line class="dim-line dim-main" x1="'+left+'" y1="'+lengthY+'" x2="'+right+'" y2="'+lengthY+'"/><path class="dim-line dim-main" d="M'+left+' '+(lengthY-4)+'v8M'+right+' '+(lengthY-4)+'v8"/><text x="'+((left+right)/2)+'" y="'+(lengthY+18)+'" text-anchor="middle" style="font:700 13px Arial">TOPLAM UZUNLUK · '+metres+' m</text><text x="'+((left+right)/2)+'" y="'+(lengthY+34)+'" text-anchor="middle" style="font:12px Arial">5 temsili blok</text></g>';
     svg.setAttribute('viewBox','0 0 '+w+' '+h);svg.innerHTML=out;`);

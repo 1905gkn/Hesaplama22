@@ -57,7 +57,7 @@ export function mekikStepped(r) {
    // Preserve native FIFO/FILO outer-entry exclusions, but retain a required
    // inner terminal support instead of dropping it merely for being first.
    run.stations=run.supports.filter(p=>run.terminalSupports?.includes(p)||(!(r.systemType==='fifo'&&p===frames[0].start)&&p!==frames.at(-1).end));
-   if(r.hasExtra&&run.lastFrame===frames.length-1){const extra=length-n(r.footType,100)/2;if(extra>=run.start&&extra<=run.end)run.stations.push(extra);}
+   if(r.hasExtra&&run.lastFrame===frames.length-1){const extra=length-n(r.footType,100)/2;if(!run.stations.some(at=>Math.abs(at-extra)<.1))run.stations.push(extra);}
    if(!run.stations.length)run.stations=[run.supports[0]];
   }
   floors.push({index:i,y:first+i*gap,count,positions:usable,runs,...manual598?.floors[i]});

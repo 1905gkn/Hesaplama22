@@ -42,6 +42,7 @@ export function driveStepped(r){
   for(let j=run.firstFrame;j<run.lastFrame;j++)add('Düz arabağ',cols-Number(shared.braces.includes(j)),fmt(n(r.plan.braces[j]))+' mm');
   if(terminalTie&&run.lastFrame===lastFrame.index)add('Düz arabağ',cols-Number(shared.braces.includes(lastFrame.index)),fmt(n(r.plan.braces[lastFrame.index])||terminalTie)+' mm');
  }
+ if(r.hasExtra)add('Üst bağlantı traversi',bays,fmt(pitch)+' mm');
  const railQty=base.floors.reduce((sum,l)=>sum+l.runs.length*bays*2,0);
  add('Palet yastığı',railQty);add('Arka stoper',railQty);
  add('Forklift stoperi',cols);add('Giriş konsolu',cols*base.floors.reduce((sum,l)=>sum+l.runs.length,0));

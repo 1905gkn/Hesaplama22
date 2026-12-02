@@ -173,7 +173,7 @@ class DriveInFrontViewer {
     return {
       palletWeight:next.palletWeight??null,deepLevels:next.deepLevels||null,driveStepped:next.driveStepped||null,showPallets:next.showPallets!==false,
       bays: clamp(Math.round(Number(next.bays) || 1), 1, 50),
-      totalWidth: Number(next.totalWidth) > 0 ? Number(next.totalWidth) : clamp(Math.round(Number(next.bays) || 1),1,50) * (clamp(Number(next.palletWidth)||1200,300,3000)+240)+90,
+      totalWidth: Number(next.totalWidth) > 0 ? Number(next.totalWidth) : clamp(Math.round(Number(next.bays) || 1),1,50) * (clamp(Number(next.palletWidth)||1200,300,3000)+150)+90,
       levels: clamp(Math.round(Number(next.levels) || 4), 1, 15),
       palletWidth: clamp(Number(next.palletWidth) || 1200, 300, 3000),
       palletDepth,
@@ -270,7 +270,7 @@ class DriveInFrontViewer {
     this.palletBounds = [];
     const c = this.config;const stepped=c.driveStepped;
     const uprightWidth = 90;
-    const bayClear = c.palletWidth + 150;
+    const bayClear = c.palletWidth + 150 - uprightWidth;
     const bayPitch = bayClear + uprightWidth;
     const rackWidth = FRONT_DISPLAY_BAYS * bayClear + (FRONT_DISPLAY_BAYS + 1) * uprightWidth;
     const rackHeight = driveInUprightHeight(c);
@@ -407,7 +407,7 @@ class DriveInFrontViewer {
     };
     const lowerLeft = project(bounds.min.x, bounds.min.z);
     const upperRight = project(bounds.max.x, bounds.max.z);
-    const rackWidth = FRONT_DISPLAY_BAYS * (this.config.palletWidth + 150) + (FRONT_DISPLAY_BAYS + 1) * 90;
+    const rackWidth = FRONT_DISPLAY_BAYS * (this.config.palletWidth + 150) + 90;
     const rackEdgeA = project(0, 0).x;
     const rackEdgeB = project(rackWidth, 0).x;
     const palletPoints = this.palletBounds.map(box => {
@@ -425,8 +425,8 @@ class DriveInFrontViewer {
       )),
       palletPoints,
       uprightTopY: project(0, driveInUprightHeight(this.config)).y,
-      columnXs: Array.from({length:FRONT_DISPLAY_BAYS+1},(_,i)=>project(45+i*(this.config.palletWidth+240),0).x).sort((a,b)=>a-b),
-      bayPitch: this.config.palletWidth + 240,
+      columnXs: Array.from({length:FRONT_DISPLAY_BAYS+1},(_,i)=>project(45+i*(this.config.palletWidth+150),0).x).sort((a,b)=>a-b),
+      bayPitch: this.config.palletWidth + 150,
       totalWidth: this.config.totalWidth,
       displayBays: FRONT_DISPLAY_BAYS,
       loadTopY: project(0, Math.max(...Array.from({length:this.config.levels},(_,i)=>(this.config.driveStepped?.floors?.[i]?.y??this.config.deepLevels?.[i]?.y??this.config.firstLevelHeight+i*this.config.levelSpacing)+(this.config.driveStepped?.floors?.[i]?.palletHeight??this.config.deepLevels?.[i]?.palletHeight??this.config.palletHeight)))).y,

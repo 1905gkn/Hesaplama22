@@ -39,7 +39,7 @@ export function driveTerminalPost(frame){
  geometry.computeBoundingBox();
  const size=geometry.boundingBox.getSize(new THREE.Vector3());
  const postHoleFaces=(frame.postHoleFaces||[]).filter(f=>f.at>=source.boundingBox.min.z-.00002&&f.at<=source.boundingBox.max.z+.00002).map(f=>({...f,at:f.at-origin.z}));
- const template={cadKind:'drivePost',geometries:[geometry],finishes:['paint'],width:size.x,height:size.y,depth:size.z,postHoleFaces};
+ const template={cadKind:'drivePost',geometries:[geometry],finishes:['paint'],width:size.x,bodyWidthX:size.x,height:size.y,depth:size.z,postHoleFaces};
  terminalPostCache.set(frame,template);
  return template;
 }
@@ -133,6 +133,12 @@ export function cadPlacements(r,templates){
   for(let lane=0;lane<=r.bays;lane++){
    const x=-(r.width-r.foot)/2+lane*pitch;
    if(!isSharedDepthMember(r,x,z))add('driveExtraPost',x,0,z,r.foot/t.width,r.height/t.height,1);
+  }
+  const beam=templates.b2bBeam,sy=.14/(beam.referenceHeight||.12);
+  const front=t.postHoleFaces.find(face=>face.sign===1);
+  const mount=z+(front?.at??t.depth/2)-(beam.connectorContactZ??beam.connectorMinZ??-(beam.depth||.063)/2)+.0002;
+  for(let lane=0;lane<r.bays;lane++){
+   add('b2bBeam',-(r.width-r.foot)/2+(lane+.5)*pitch,r.height-(beam.topY??.18)*sy,mount,deepBeamScale(r,t,beam),sy,1);
   }
  }
  if(r.system==='drive'&&templates.driveConsole){

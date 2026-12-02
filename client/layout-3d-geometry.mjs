@@ -102,6 +102,9 @@ export function rackParts(r,{cad=false,driveConsole=false,driveRail=false,driveE
    const x=-(r.width-r.foot)/2+lane*pitch;
    if(!isSharedDepthMember(r,x,z))box('foot',x,r.height/2,z,r.foot,r.height,r.foot);
   }
+  for(let lane=0;lane<r.bays;lane++){
+   box('beam',-(r.width-r.foot)/2+(lane+.5)*pitch,r.height-.07,z+r.foot/2,pitch-r.foot,.14,.063);
+  }
  }
  if(r.system==='mekik2'&&r.mekikStepped&&r.hasExtra){const s=r.mekikStepped,pitch=(r.width-r.foot)/r.bays;for(let row=0;row<=r.bays;row++){const heights=s.lanes?.filter(l=>l.index===row-1||l.index===row).map(l=>l.model.height/1000);post(-r.width/2+r.foot/2+row*pitch,(r.depth-r.foot)/2,heights?Math.max(...heights):r.height);}}
  if(simple&&r.system==='b2b'){
