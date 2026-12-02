@@ -57,7 +57,7 @@ const runtime = String.raw`
     palletWidth:Math.max(300,number('m2PalW',800)),
     palletDepth:Math.max(300,palletDepth()),
     palletHeight:Math.max(300,number('m2LevelH',1200)),
-    depthPallets:Math.max(1,number('m2Depth',5)),
+    depthPallets:Math.min(13,Math.max(1,number('m2Depth',5))),
     systemType:document.getElementById('m2System')?.value||'fifo',
     firstPalletGap:Math.max(0,number('m2FirstPalletGap',200)),
     palletGap:Math.max(0,number('m2PalletGap',50)),

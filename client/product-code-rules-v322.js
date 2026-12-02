@@ -65,7 +65,17 @@
     const w=fixed(width,3),d=fixed(depth,4),t=fixed(Math.round(positive(gauge)*100),3);
     return w.length===3&&d.length===4&&t.length===3?(system==='b2b-accessory'?'TCC':'TZS')+w+d+t:'';
   }
-  function codeFor(item,spec,system,selectedProfile){
+  const driveRailCodes=Object.freeze({
+    DA:Object.freeze({2:'DP2DA2650200',3:'DP3DA3300200',4:'DP4DA4350200',5:'DP5DA5400200',6:'DP6DA6450200',7:'DP7DA7500200',8:'DP8DA8550200',9:'DP9DA10250200',10:'DP10DA10650200'}),
+    DE:Object.freeze({3:'DP3DE2700200',4:'DP4DE3550200',5:'DP5DE4400200',6:'DP6DE5250200',7:'DP7DE6100200',8:'DP8DE6950200',9:'DP9DE7800200',10:'DP10DE8650200',11:'DP11DE9500200'})
+  });
+  function driveRail(depth,rack){
+    const width=Number(rack?.palW??rack?.palletWidth),palletDepth=Number(rack?.palD??rack?.palletDepth);
+    if(width!==1200)return '';
+    const type=palletDepth===800?'DE':palletDepth===1000?'DA':null;
+    return type?driveRailCodes[type][Number(depth)]||'':'';
+  }
+  function codeFor(item,spec,system,rack){
     const text=String(spec||''),name=String(item||'').toLocaleLowerCase('tr-TR');
     const p=profileData(text);
     if(name==='ayak pabucu'&&/kaynaklı/i.test(text))return weldedShoe(p?.width);
@@ -78,7 +88,7 @@
     }
     if(name==='ayak profili'){
       const l=text.match(/\bL\s+([\d.]+)\s*mm/i);
-      return l?yds(p?text:selectedProfile,localizedInteger(l[1])):'';
+      return l?yds(p?text:rack?.footProfile,localizedInteger(l[1])):'';
     }
     if(name==='travers'||name==='kutu travers'||name==='toplama katı kutu travers'){
       const first=text.match(/^([\d.]+)\s*mm\s*·\s*(.+)$/i);
@@ -94,6 +104,10 @@
       const m=text.match(/^([\d.]+)\s*[×x]\s*([\d.]+)\s*mm\s*·\s*(\d+(?:[,.]\d+)?)\s*mm/i);
       return m?tray(localizedInteger(m[1]),localizedInteger(m[2]),m[3],name==='tava'&&(!system||system==='b2b')?'b2b-accessory':system):'';
     }
+    if(name==='ray'&&system==='drive'){
+      const depth=text.match(/(?:^|·)\s*(\d+)\s+derinlik\s*$/i);
+      return depth?driveRail(depth[1],rack):'';
+    }
     if(name==='düz arabağ'){
       const l=text.match(/^([\d.]+)\s*(?:×|mm)/);
       return l?'DAB90'+fixed(localizedInteger(l[1]),4):'';
@@ -101,9 +115,9 @@
     return '';
   }
   function split(spec){
-    const text=String(spec||''),match=text.match(/^((?:HR\d+|CCT\d+|APKHR\d+|SIMK?\d+|KLDM12110|EPHR|YDS\d+|HRKT\d+|MRKT\d+|ZTmR\d+|ZTHR\d+|TCC\d+|TZS\d+|DAB90\d+))\s*·\s*([\s\S]*)$/);
+    const text=String(spec||''),match=text.match(/^((?:HR\d+|CCT\d+|APKHR\d+|SIMK?\d+|KLDM12110|EPHR|YDS\d+|HRKT\d+|MRKT\d+|ZTmR\d+|ZTHR\d+|TCC\d+|TZS\d+|DP\d{1,2}D[EA]\d+|DAB90\d+))\s*·\s*([\s\S]*)$/);
     return match?{code:match[1],description:match[2]}:{code:'',description:text};
   }
-  root.rafexProductCodeRulesV322=Object.freeze({dimension,thickness,shim,weldedShoe,profileData,frame,ccBeam,boxBeam,zsBeam,tray,yds,codeFor,split,anchor:'KLDM12110',safetyPin:'EPHR'});
+  root.rafexProductCodeRulesV322=Object.freeze({dimension,thickness,shim,weldedShoe,profileData,frame,ccBeam,boxBeam,zsBeam,tray,yds,driveRail,codeFor,split,anchor:'KLDM12110',safetyPin:'EPHR'});
 })(typeof window==='undefined'?globalThis:window);
 

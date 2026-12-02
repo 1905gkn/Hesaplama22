@@ -9,7 +9,7 @@ export function transform(html){
   replace('      var system=rackSystem(rack);','      productRackV322=rack;\n      var system=rackSystem(rack);');
   replace("    if(!targetSystem||targetSystem==='common')accessories()","    productRackV322=null;\n    if(!targetSystem||targetSystem==='common')accessories()");
   replace("      name=String(name);spec=String(spec||'');unit=String(unit||'adet');",`      name=String(name);spec=String(spec||'');unit=String(unit||'adet');
-      var productCodeV322=window.rafexProductCodeRulesV322.codeFor(name,spec,productRackV322?rackSystem(productRackV322):undefined,productRackV322?.footProfile);
+      var productCodeV322=window.rafexProductCodeRulesV322.codeFor(name,spec,productRackV322?rackSystem(productRackV322):undefined,productRackV322);
       if(productCodeV322)spec=productCodeV322+' · '+spec;`);
   replace("add('Ayak pabucu',profileQty,'Kaynaklı');","add('Ayak pabucu',profileQty,'Kaynaklı · '+profile);");
   replace("add('Şim',profileQty,'');","add('Şim',profileQty,profile);");

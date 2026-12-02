@@ -4934,6 +4934,7 @@
       }
       function m2LimitedNumber(id, min, max, unit) {
         const input = $(id), raw = Math.round(Number(input.value) || min), value = Math.max(min, Math.min(max, raw));
+        if (id === "m2Depth") input.max = String(max);
         const note = $(`${id}Limit`);
         if (note) {
           note.classList.toggle("warning", raw > max || raw < min);
@@ -5717,7 +5718,7 @@
       function drawMekik2(event) {
         const bays = m2LimitedNumber("m2Bays", 1, 50, "göz"),
           levels = m2LimitedNumber("m2Levels", 1, 15, "kat"),
-          depth = m2LimitedNumber("m2Depth", 1, 60, "palet"),
+          depth = m2LimitedNumber("m2Depth", 1, m2ActiveModule === "drive" ? 13 : 60, "palet"),
           palW = m2Number("m2PalW", 600, 1800),
           palletWeight = m2Number("m2PalletWeight", 0, 10000),
           railThickness = m2ApplyRailThicknessOptions(palletWeight, event),

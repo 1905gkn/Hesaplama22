@@ -27,15 +27,23 @@ assert.equal(rules.codeFor('Tava','250 × 600 mm · 1,50 mm'),'TCC2500600150');
 assert.equal(rules.codeFor('Tava','250 × 1.100 mm · 0,60 mm','mr'),'TZS2501100060');
 assert.equal(rules.codeFor('Toplama katı tavası','250 × 1.100 mm · 0,60 mm'),'TZS2501100060');
 assert.equal(rules.split('TZS2501100060 · Tava').code,'TZS2501100060');
+const euro={palW:1200,palD:800},american={palW:1200,palD:1000};
+assert.equal(rules.codeFor('Ray','2,5 mm kalınlık · H 150 mm · L 9.600 mm · 9 derinlik','drive',american),'DP9DA10250200');
+assert.equal(rules.codeFor('Ray','L 2.710 mm · 3 derinlik','drive',euro),'DP3DE2700200');
+assert.equal(rules.codeFor('Ray','L 2.710 mm · 3 derinlik','mekik2',euro),'');
+assert.equal(rules.driveRail(13,american),'');
+assert.equal(rules.driveRail(3,{...euro,palW:1300}),'');
+assert.equal(rules.split('DP9DA10250200 · Ray').code,'DP9DA10250200');
 assert.equal(rules.codeFor('Düz arabağ','200 × 200 mm · galvaniz'),'DAB900200');
 assert.equal(rules.codeFor('Düz arabağ','1.000 × 200 mm · galvaniz'),'DAB901000');
 vm.runInContext(fs.readFileSync(new URL('./project-products-v372.js',import.meta.url),'utf8'),context);
 const snapshot=context.rafexProjectProductsV372.snapshot([
   {name:'Tava',spec:'TCC2500600150 · 250 × 600 mm · 1,50 mm',qty:2},
   {name:'Tava',spec:'TZS2501100060 · 250 × 1.100 mm · 0,60 mm',qty:3},
-  {name:'Travers',spec:'HRKT0950080040200 · 950 mm',qty:4}
+  {name:'Travers',spec:'HRKT0950080040200 · 950 mm',qty:4},
+  {name:'Ray',spec:'DP9DA10250200 · L 9.600 mm · 9 derinlik',qty:6}
 ]);
-assert.equal(JSON.stringify(snapshot.products.map(p=>[p.code,p.quantity])),JSON.stringify([['TCC2500600150',2],['TZS2501100060',3],['HRKT0950080040200',4]]));
+assert.equal(JSON.stringify(snapshot.products.map(p=>[p.code,p.quantity])),JSON.stringify([['TCC2500600150',2],['TZS2501100060',3],['HRKT0950080040200',4],['DP9DA10250200',6]]));
 if(process.argv[2]){
   const original=fs.readFileSync(process.argv[2],'utf8'),html=transform(original);
   assert.equal(transform(html),html);
