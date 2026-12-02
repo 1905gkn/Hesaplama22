@@ -33,7 +33,20 @@ async function assignments(){
  return inFlight;
 }
 
-const weekMs=7*24*60*60*1000,turkeyOffset=3*60*60*1000;
+const minuteMs=60000,dayMs=1440*minuteMs,weekMs=7*dayMs,turkeyOffset=180*minuteMs;
+const workOpen=510*minuteMs,workClose=1110*minuteMs;
+
+export function crmWorkingDurationMs(start,end){
+ if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)return 0;
+ const from=start+turkeyOffset,to=end+turkeyOffset;
+ let total=0;
+ for(let day=Math.floor(from/dayMs)*dayMs;day<to;day+=dayMs){
+  const weekday=new Date(day).getUTCDay();
+  if(weekday===0||weekday===6)continue;
+  total+=Math.max(0,Math.min(to,day+workClose)-Math.max(from,day+workOpen));
+ }
+ return total;
+}
 function weekStart(value){
  const day=new Date(value+turkeyOffset);
  day.setUTCHours(0,0,0,0);
@@ -57,7 +70,7 @@ export function crmWeeklyReport(rows,accounts,weeks,now=Date.now()){
    bucket.received++;
    const job=Object.hasOwn(account.workflow?.jobs||{},row.bim)?account.workflow.jobs[row.bim]:null;
    const closed=job?.status==='done'&&Number.isFinite(job.finishedAt)&&job.finishedAt>=assigned;
-   const durationMs=closed?job.finishedAt-assigned:null;
+   const durationMs=closed?crmWorkingDurationMs(assigned,job.finishedAt):null;
    if(closed){bucket.closed++;bucket.totalMs+=durationMs;}else bucket.open++;
    const status=closed?'done':job?.status==='working'?'working':'waiting';
    bucket.jobs.push({bim:row.bim,title:row.title,status,durationMs});

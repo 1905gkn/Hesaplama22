@@ -6,7 +6,7 @@ function openProjectReports(){
  const dialog=document.createElement('dialog');
  dialog.id='rafexProjectReports';
  dialog.setAttribute('aria-labelledby','rafexProjectReportsTitle');
- dialog.innerHTML='<form method="dialog" class="rafex-reports-head"><h2 id="rafexProjectReportsTitle">Raporlar</h2><button aria-label="Kapat">×</button></form><button type="button" data-crm-report>CRM Süre Raporu</button><section data-report-view hidden><h3>CRM Süre Raporu</h3><p>Haftalar pazartesi başlar. İşler ERP kayıt haftasında sayılır. Ortalama kapanış süresi, ERP kayıt tarihi ile Bitti tarihi arasındaki süredir.</p><div class="rafex-report-filters"><label data-person-filter hidden>Kişi<select data-person></select></label><label>Dönem<select data-weeks><option value="4">Son 4 hafta</option><option value="12" selected>Son 12 hafta</option><option value="26">Son 26 hafta</option><option value="52">Son 52 hafta</option></select></label></div><p role="status" data-report-status></p><div data-report-results></div></section>';
+ dialog.innerHTML='<form method="dialog" class="rafex-reports-head"><h2 id="rafexProjectReportsTitle">Raporlar</h2><button aria-label="Kapat">×</button></form><button type="button" data-crm-report>CRM Süre Raporu</button><section data-report-view hidden><h3>CRM Süre Raporu</h3><p>Haftalar pazartesi başlar. İşler ERP kayıt haftasında sayılır. Kapanış süresi, ERP kaydı ile Bitti tarihi arasında yalnızca hafta içi 08.30–18.30 (İstanbul saati) dikkate alınarak hesaplanır.</p><div class="rafex-report-filters"><label data-person-filter hidden>Kişi<select data-person></select></label><label>Dönem<select data-weeks><option value="4">Son 4 hafta</option><option value="12" selected>Son 12 hafta</option><option value="26">Son 26 hafta</option><option value="52">Son 52 hafta</option></select></label></div><p role="status" data-report-status></p><div data-report-results></div></section>';
  const trigger=dialog.querySelector('[data-crm-report]'),view=dialog.querySelector('[data-report-view]');
  const person=dialog.querySelector('[data-person]'),weeks=dialog.querySelector('[data-weeks]'),status=dialog.querySelector('[data-report-status]'),results=dialog.querySelector('[data-report-results]');
  const node=(tag,content)=>{const el=document.createElement(tag);el.textContent=content;return el;};
@@ -14,15 +14,16 @@ function openProjectReports(){
  let request;
  function duration(ms){
   if(ms==null)return '—';
+  if(ms===0)return '0 dk';
   const minutes=Math.floor(ms/60000);
   if(!minutes)return '1 dk’dan az';
-  return [[Math.floor(minutes/1440),'g'],[Math.floor(minutes/60)%24,'sa'],[minutes%60,'dk']].filter(([n])=>n).map(([n,unit])=>n+' '+unit).join(' ');
+  return [[Math.floor(minutes/60),'sa'],[minutes%60,'dk']].filter(([n])=>n).map(([n,unit])=>n+' '+unit).join(' ');
  }
  function render(groups){
   const sections=groups.map(group=>{
    const section=document.createElement('section'),scroll=document.createElement('div'),table=document.createElement('table');
    scroll.className='rafex-report-table';
-   table.innerHTML='<thead><tr><th>Hafta</th><th>Alınan</th><th>Kapanan</th><th>Açık</th><th>Ort. kapanış süresi</th><th>Hafta içi işler</th></tr></thead><tbody></tbody>';
+   table.innerHTML='<thead><tr><th>Hafta</th><th>Alınan</th><th>Kapanan</th><th>Açık</th><th>Ort. çalışma süresi</th><th>Hafta içi işler</th></tr></thead><tbody></tbody>';
    const body=table.tBodies[0];
    for(const week of group.weeks){
     const row=body.insertRow(),start=new Date(week.week+'T00:00:00Z'),end=new Date(start.getTime()+6*86400000);
