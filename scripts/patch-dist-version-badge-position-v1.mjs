@@ -361,8 +361,8 @@ const inventoryRuntime = `
     return out;
   }
   function rows(targetSystem){
-    ${driveRearBracePlan.toString()}
     var map=new Map();
+    ${driveRearBracePlan.toString()}
     function add(name,qty,spec,unit){
       qty=n(qty);if(!qty||!name)return;
       name=String(name);spec=String(spec||'');unit=String(unit||'adet');
