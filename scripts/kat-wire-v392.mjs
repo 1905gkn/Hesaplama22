@@ -25,7 +25,7 @@ export function channelAccessoryCounts(system,flow,rail,columns,levels){
  const systemKey=String(system).toLowerCase(),flowKey=String(flow).toLowerCase();
  const drive=systemKey==='drive'||flowKey==='drive';
  const fifo=['mekik2','mekik','shuttle'].includes(systemKey)&&flowKey==='fifo';
- return {pad:drive?0:fifo?rail*2:rail,rearStop:fifo?0:rail,forkStop:fifo?rail*2:columns,entryConsole:fifo?rail*2:columns*levels};
+ return {pad:drive?0:fifo?rail*2:rail,rearStop:drive||fifo?0:rail,forkStop:fifo?rail*2:columns,entryConsole:drive?0:fifo?rail*2:columns*levels};
 }
 
 export function runtime(){

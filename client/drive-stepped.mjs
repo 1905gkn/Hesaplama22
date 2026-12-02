@@ -45,9 +45,7 @@ export function driveStepped(r){
  const extraProfiles=r.hasExtra?cols-Number(shared.extra):0;
  const footTeams=[...feet.values()].reduce((sum,qty)=>sum+qty,0);
  add('Tek yönlü konsol',2*footTeams+extraProfiles);
- const railQty=base.floors.reduce((sum,l)=>sum+l.runs.length*bays*2,0);
- add('Arka stoper',railQty);
- add('Forklift stoperi',cols);add('Giriş konsolu',cols*base.floors.reduce((sum,l)=>sum+l.runs.length,0));
+ add('Forklift stoperi',cols);
  add('Yatay çapraz seti',bays*Math.floor(base.levels/2));
  if(extraProfiles)add('Ayak Profili',extraProfiles,(r.footProfile?r.footProfile+' · ':'')+'L '+fmt(Math.max(height,...base.frames.map(f=>f.height)))+' mm');
  const first=base.floors[0],groundHeight=n(c.groundPalletHeight,first?.palletHeight??ph);
