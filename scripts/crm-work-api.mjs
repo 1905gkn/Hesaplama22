@@ -7,19 +7,20 @@ const rowKeys=new WeakMap();
 function assignmentKey(row){let key=rowKeys.get(row);if(key===undefined){key=personKey(row.assignee);rowKeys.set(row,key);}return key;}
 
 function readDate(value){
- const m=/^(\d{1,2})\.(\d{2})\.(\d{4}) (\d{2}):(\d{2}):(\d{2})$/.exec(clean(value));
+ const m=/^(\d{1,2})\.(\d{1,2})\.(\d{4}) (\d{2}):(\d{2}):(\d{2})$/.exec(clean(value));
  if(!m)return null;
  const [,day,month,year,hour,minute,second]=m;
- const time=Date.parse(year+'-'+month+'-'+day.padStart(2,'0')+'T'+hour+':'+minute+':'+second+'+03:00');
+ const time=Date.parse(year+'-'+month.padStart(2,'0')+'-'+day.padStart(2,'0')+'T'+hour+':'+minute+':'+second+'+03:00');
  return Number.isFinite(time)?new Date(time).toISOString():null;
 }
 
 export function readCrmAssignments(rows){
  if(!Array.isArray(rows))throw Error('Invalid ERP response');
  return rows.flatMap(row=>{
-  const bim=Number.isSafeInteger(row?.bimno)?String(row.bimno):clean(row?.bimno),assignee=clean(row?.atama2);
+  const number=row?.CRMNo??row?.bimno;
+  const bim=Number.isSafeInteger(number)?String(number):clean(number),assignee=clean(row?.Atama2??row?.atama2);
   if(!bim||!assignee)return [];
-  return [{bim,title:clean(row.projeno),assignee,assignedAt:readDate(row.kayittarihi_d)}];
+  return [{bim,title:clean(row.Projeno??row.projeno),assignee,assignedAt:readDate(row['KayıtTarihi']??row.kayittarihi_d)}];
  }).sort((a,b)=>(b.assignedAt||'').localeCompare(a.assignedAt||'')||b.bim.localeCompare(a.bim,'tr',{numeric:true}));
 }
 
@@ -74,13 +75,13 @@ export function crmWeeklyReport(rows,accounts,weeks,now=Date.now()){
    if(!bucket)continue;
    bucket.received++;
    const job=Object.hasOwn(account.workflow?.jobs||{},id)?account.workflow.jobs[id]:null;
-   const closed=job?.status==='done'&&Number.isFinite(job.finishedAt)&&job.finishedAt>=assigned;
-   const durationMs=closed?crmWorkingDurationMs(assigned,job.finishedAt):null;
-   if(closed){bucket.closed++;bucket.totalMs+=durationMs;}else bucket.open++;
+   const closed=job?.status==='done';
+   const durationMs=closed&&Number.isFinite(job.finishedAt)&&job.finishedAt>=assigned?crmWorkingDurationMs(assigned,job.finishedAt):null;
+   if(closed){bucket.closed++;if(durationMs!==null){bucket.totalMs+=durationMs;bucket.timed=(bucket.timed||0)+1;}}else bucket.open++;
    const status=closed?'done':job?.status==='working'?'working':'waiting';
    bucket.jobs.push({bim:row.bim,title:row.title,status,durationMs,manual:row.manual===true});
   }
-  report.push({id:String(account.id),name:account.name,weeks:[...buckets.values()].map(({totalMs,...bucket})=>({...bucket,averageMs:bucket.closed?Math.round(totalMs/bucket.closed):null}))});
+  report.push({id:String(account.id),name:account.name,weeks:[...buckets.values()].map(({totalMs,timed,...bucket})=>({...bucket,averageMs:timed?Math.round(totalMs/timed):null}))});
  }
  return report;
 }

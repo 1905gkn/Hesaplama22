@@ -33,7 +33,7 @@ function openProjectReports(){
   signal.addEventListener('abort',()=>{
    for(const {reject} of pending.splice(0))reject(signal.reason);
   },{once:true});
-  async function showCompletedWeight(bim,target){
+  async function showProjectWeight(bim,target){
    if(signal.aborted)return;
    if(!weights.has(bim)){
     weights.set(bim,new Promise((resolve,reject)=>pending.push({bim,resolve,reject})));
@@ -42,13 +42,13 @@ function openProjectReports(){
    try{
     const data=await weights.get(bim);
     if(signal.aborted)return;
-    if(!data.count){target.textContent=' · ERP’de teklif yok';return;}
+    if(!data.count){target.textContent=' · ERP’de teklif yok';return data;}
     target.textContent=' · '+data.count+' teklif · Toplam '+weight(data.totalKg)+' · Ortalama '+weight(data.averageKg);
     if(data.missing)target.append(' · '+data.missing+' teklifin ağırlığı eksik');
-    const details=node('details',''),rows=node('ul','');
-    details.append(node('summary','Teklifleri göster'));
+    const rows=node('ul','');
     for(const offer of data.offers)rows.append(node('li','Teklif BIM '+(offer.bim||'—')+' · '+weight(offer.kg)));
-    details.append(rows);target.after(details);
+    target.after(rows);
+    return data;
    }catch(error){
     if(!signal.aborted)target.textContent=' · '+error.message;
    }
@@ -56,36 +56,57 @@ function openProjectReports(){
   const sections=groups.map(group=>{
    const section=document.createElement('section'),scroll=document.createElement('div'),table=document.createElement('table');
    scroll.className='rafex-report-table';
-   table.innerHTML='<thead><tr><th>Hafta</th><th>Alınan</th><th>Kapanan</th><th>Açık</th><th>Ort. çalışma süresi</th><th>Hafta içi işler</th></tr></thead><tbody></tbody>';
+   table.innerHTML='<thead><tr><th>Hafta</th><th>Alınan</th><th>Kapanan</th><th>Açık</th><th>Ort. çalışma süresi</th><th>Çalışılan / kapanan projeler ve teklifler</th></tr></thead><tbody></tbody>';
    const body=table.tBodies[0];
    for(const week of group.weeks){
     const row=body.insertRow(),start=new Date(week.week+'T00:00:00Z'),end=new Date(start.getTime()+6*86400000);
     for(const value of [date.format(start)+' – '+date.format(end),week.received,week.closed,week.open,duration(week.averageMs)])row.insertCell().textContent=value;
     const cell=row.insertCell();
     if(!week.jobs.length){cell.textContent='—';continue;}
-    const toggle=node('button','İşleri göster ('+week.jobs.length+')'),detailRow=body.insertRow(),detail=detailRow.insertCell();
+    const projects=week.jobs.filter(job=>['working','done'].includes(job.status)&&!job.manual&&/^\d{1,32}$/.test(job.bim));
+    const projectBims=new Set(projects.map(job=>job.bim));
+    const summary=node('p',projects.length+' proje · '+projects.filter(job=>job.status==='working').length+' çalışılıyor · '+projects.filter(job=>job.status==='done').length+' kapandı');
+    const toggle=node('button','İşleri ve teklifleri göster ('+week.jobs.length+')'),detailRow=body.insertRow(),detail=detailRow.insertCell();
     const id='crm-report-'+group.id+'-'+week.week;
     toggle.type='button';toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls',id);
     detailRow.id=id;detailRow.hidden=true;detail.colSpan=6;
-    cell.append(toggle);
-    toggle.onclick=()=>{
+    cell.append(summary,toggle);
+    toggle.onclick=async()=>{
      detailRow.hidden=!detailRow.hidden;
      toggle.setAttribute('aria-expanded',String(!detailRow.hidden));
-     toggle.textContent=(detailRow.hidden?'İşleri göster':'İşleri gizle')+' ('+week.jobs.length+')';
+     toggle.textContent=(detailRow.hidden?'İşleri ve teklifleri göster':'İşleri ve teklifleri gizle')+' ('+week.jobs.length+')';
      if(detailRow.hidden||detail.firstChild)return;
-     const list=document.createElement('ul'),completed=[],labels={waiting:'Bekliyor',working:'Çalışılıyor',done:'Bitti'};
+     const list=document.createElement('ul'),weighted=[],labels={waiting:'Bekliyor',working:'Çalışılıyor',done:'Bitti'};
      for(const job of week.jobs){
       const title=job.title?' · '+job.title:'';
       const elapsed=job.durationMs==null?'':' · '+duration(job.durationMs);
       const item=node('li',(job.bim?'BIM '+job.bim:'Görev')+title+' · '+labels[job.status]+elapsed);
-      if(job.status==='done'&&!job.manual&&/^\d{1,32}$/.test(job.bim)){
+      if(!job.manual&&projectBims.has(job.bim)){
        const target=node('span',' · Teklif ağırlığı getiriliyor…');
-       item.append(target);completed.push({bim:job.bim,target});
+       item.append(target);weighted.push({bim:job.bim,target});
       }
       list.append(item);
      }
      detail.append(list);
-     for(const {bim,target} of completed)void showCompletedWeight(bim,target);
+     if(!weighted.length)return;
+     const totals=node('p','Haftanın teklif ağırlıkları getiriliyor…');
+     cell.append(totals);
+     const reports=await Promise.all(weighted.map(({bim,target})=>showProjectWeight(bim,target)));
+     if(signal.aborted)return;
+     const byOffer=new Map(),unnumbered=[];
+     for(const report of reports.filter(Boolean)){
+      for(const offer of report.offers){
+       if(!offer.bim){unnumbered.push(offer);continue;}
+       if(!byOffer.has(offer.bim)||byOffer.get(offer.bim).kg==null)byOffer.set(offer.bim,offer);
+      }
+     }
+     const offers=[...byOffer.values(),...unnumbered];
+     const count=offers.length,measured=offers.filter(offer=>offer.kg!=null);
+     const centiKg=measured.reduce((sum,offer)=>sum+Math.round(offer.kg*100),0);
+     const incomplete=reports.filter(report=>!report).length;
+     totals.textContent=count+' teklif · Toplam '+weight(measured.length?centiKg/100:null)+' · Ortalama '+weight(measured.length?Math.round(centiKg/measured.length)/100:null);
+     if(incomplete)totals.append(' · '+incomplete+' projenin teklifleri alınamadı');
+     if(count>measured.length)totals.append(' · '+(count-measured.length)+' teklifin ağırlığı eksik');
     };
    }
    scroll.append(table);section.append(node('h4',group.name),scroll);return section;
