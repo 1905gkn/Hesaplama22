@@ -20,7 +20,39 @@ function openProjectReports(){
   if(!minutes)return '1 dk’dan az';
   return [[Math.floor(minutes/60),'sa'],[minutes%60,'dk']].filter(([n])=>n).map(([n,unit])=>n+' '+unit).join(' ');
  }
- function render(groups){
+ function render(groups,signal){
+  const weights=new Map(),pending=[];
+  let active=0;
+  function drainWeights(){
+   while(!signal.aborted&&active<4&&pending.length){
+    const {bim,resolve,reject}=pending.shift();
+    active++;
+    fetchOfferReport(bim,signal).then(resolve,reject).finally(()=>{active--;drainWeights();});
+   }
+  }
+  signal.addEventListener('abort',()=>{
+   for(const {reject} of pending.splice(0))reject(signal.reason);
+  },{once:true});
+  async function showCompletedWeight(bim,target){
+   if(signal.aborted)return;
+   if(!weights.has(bim)){
+    weights.set(bim,new Promise((resolve,reject)=>pending.push({bim,resolve,reject})));
+    drainWeights();
+   }
+   try{
+    const data=await weights.get(bim);
+    if(signal.aborted)return;
+    if(!data.count){target.textContent=' · ERP’de teklif yok';return;}
+    target.textContent=' · '+data.count+' teklif · Toplam '+weight(data.totalKg)+' · Ortalama '+weight(data.averageKg);
+    if(data.missing)target.append(' · '+data.missing+' teklifin ağırlığı eksik');
+    const details=node('details',''),rows=node('ul','');
+    details.append(node('summary','Teklifleri göster'));
+    for(const offer of data.offers)rows.append(node('li','Teklif BIM '+(offer.bim||'—')+' · '+weight(offer.kg)));
+    details.append(rows);target.after(details);
+   }catch(error){
+    if(!signal.aborted)target.textContent=' · '+error.message;
+   }
+  }
   const sections=groups.map(group=>{
    const section=document.createElement('section'),scroll=document.createElement('div'),table=document.createElement('table');
    scroll.className='rafex-report-table';
@@ -41,13 +73,19 @@ function openProjectReports(){
      toggle.setAttribute('aria-expanded',String(!detailRow.hidden));
      toggle.textContent=(detailRow.hidden?'İşleri göster':'İşleri gizle')+' ('+week.jobs.length+')';
      if(detailRow.hidden||detail.firstChild)return;
-     const list=document.createElement('ul'),labels={waiting:'Bekliyor',working:'Çalışılıyor',done:'Bitti'};
+     const list=document.createElement('ul'),completed=[],labels={waiting:'Bekliyor',working:'Çalışılıyor',done:'Bitti'};
      for(const job of week.jobs){
       const title=job.title?' · '+job.title:'';
       const elapsed=job.durationMs==null?'':' · '+duration(job.durationMs);
-      list.append(node('li',(job.bim?'BIM '+job.bim:'Görev')+title+' · '+labels[job.status]+elapsed));
+      const item=node('li',(job.bim?'BIM '+job.bim:'Görev')+title+' · '+labels[job.status]+elapsed);
+      if(job.status==='done'&&!job.manual&&/^\d{1,32}$/.test(job.bim)){
+       const target=node('span',' · Teklif ağırlığı getiriliyor…');
+       item.append(target);completed.push({bim:job.bim,target});
+      }
+      list.append(item);
      }
      detail.append(list);
+     for(const {bim,target} of completed)void showCompletedWeight(bim,target);
     };
    }
    scroll.append(table);section.append(node('h4',group.name),scroll);return section;
@@ -70,7 +108,7 @@ function openProjectReports(){
     person.replaceChildren(new Option('Tüm kullanıcılar',''),...data.users.map(user=>new Option(user.name,user.id)));
     person.value=data.users.some(user=>user.id===selected)?selected:'';
    }
-   render(data.report);
+   render(data.report,current.signal);
    status.textContent=data.erpUnavailable?'ERP atamaları alınamadı. Rapor yalnızca elle atanan işleri içeriyor.':data.mappingRequired?'Bu hesap için CRM eşleştirmesi yapılmamış.':data.report.length?'':'Raporlanacak kullanıcı yok.';
   }catch(error){if(error.name!=='AbortError'&&request===current)status.textContent=error.message;}
  }
@@ -83,15 +121,20 @@ function openProjectReports(){
  dialog.querySelector('[data-offer-report]').onclick=()=>{
   request?.abort();view.hidden=true;offerView.hidden=false;
  };
+ async function fetchOfferReport(bim,signal){
+  const query=new URLSearchParams({report:'offer-weight',bim});
+  const response=await fetch('/api/crm-work?'+query,{credentials:'same-origin',cache:'no-store',signal});
+  const data=await response.json();
+  if(!response.ok)throw Error(data.error||'Teklifler alınamadı.');
+  return data;
+ }
  dialog.querySelector('[data-offer-form]').onsubmit=async event=>{
   event.preventDefault();
   request?.abort();const current=new AbortController();request=current;
   offerStatus.textContent='Teklifler getiriliyor…';offerResults.replaceChildren();
-  const query=new URLSearchParams({report:'offer-weight',bim:new FormData(event.currentTarget).get('bim').trim()});
+  const bim=new FormData(event.currentTarget).get('bim').trim();
   try{
-   const response=await fetch('/api/crm-work?'+query,{credentials:'same-origin',cache:'no-store',signal:current.signal});
-   const data=await response.json();
-   if(!response.ok)throw Error(data.error||'Teklifler alınamadı.');
+   const data=await fetchOfferReport(bim,current.signal);
    if(request!==current||!dialog.open)return;
    offerStatus.textContent=data.count?data.count+' teklif · Toplam '+weight(data.totalKg)+' · Ortalama '+weight(data.averageKg):'Bu CRM kaydında teklif bulunamadı.';
    if(!data.count)return;
@@ -171,7 +214,7 @@ export function transform(html){
  .rafex-other-project-list{position:absolute;top:calc(100% + 5px);left:0;z-index:1400;width:max-content;min-width:176px;max-width:calc(100vw - 1rem);display:grid;gap:3px;padding:5px;background:#fff;border:1px solid #bfd2c6;border-radius:9px;box-shadow:0 5px 18px #18392c24}
  .rafex-other-project-list button{text-align:left;background:#fff;color:#173f31;border:0;border-radius:5px;padding:.65rem .7rem}
  .rafex-other-project-list button:hover,.rafex-other-project-list button:focus-visible{background:#e9f2ec}
- #rafexProjectReports{width:min(850px,94vw);max-height:88vh;overflow:auto;background:#fff;color:#173f31;border:1px solid #bfd2c6;border-radius:12px;padding:18px}
+ #rafexProjectReports{box-sizing:border-box;width:min(1440px,96vw);height:90vh;max-height:94vh;overflow:auto;background:#fff;color:#173f31;border:1px solid #bfd2c6;border-radius:12px;padding:18px}
  #rafexProjectReports::backdrop{background:#142e2480}
  #rafexProjectReports [hidden]{display:none}
  .rafex-reports-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
