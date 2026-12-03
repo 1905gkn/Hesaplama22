@@ -314,6 +314,7 @@ class DriveInFrontViewer {
         this.addPart(topTraverse.model,scale,new THREE.Vector3(x,y,height-size.z*scale.z/2),technicalMaterials.topTraverse,{rotateY:false,rotationZ:Math.PI});
       }
     }
+    const baseTieSpans=new Map();
     for (let level = 0; level < c.levels; level += 1) {
       const supportZ = c.driveStepped?.floors?.[level]?.y ?? c.deepLevels?.[level]?.y ?? c.firstLevelHeight + level * c.levelSpacing;const levelPalletHeight598=c.driveStepped?.floors?.[level]?.palletHeight??c.deepLevels?.[level]?.palletHeight??c.palletHeight;const floor=stepped?.floors[level],firstPallet=floor?.positions[0]||0,runs=floor?.runs||[{start:0,end:depth,supports:[0]}];
       // Formdaki ilk kat ve kat aralığı değerleri taşıma üst kotunu belirtir.
@@ -339,8 +340,21 @@ class DriveInFrontViewer {
       }
       for (let i = 0; i <= FRONT_DISPLAY_BAYS; i += 1) {
         const x = uprightWidth / 2 + i * bayPitch;
-        if(!stepped)this.addPart(this.models.arabag, arabagScale, new THREE.Vector3(x, frontY - ayakSize.y - arabagSize.y / 2, supportZ + arabagSize.z / 2), technicalMaterials.arabag);else for(const run of runs)for(let fi=run.firstFrame;fi<run.lastFrame;fi++){const a=stepped.frames[fi].end,b=stepped.frames[fi+1].start;if(b>a)this.addPart(this.models.arabag,new THREE.Vector3(uprightWidth/arabagSize.x,(b-a)/arabagSize.y,1),new THREE.Vector3(x,frontY-(a+b)/2,supportZ+arabagSize.z/2),technicalMaterials.arabag);}
+        if(!stepped){
+          this.addPart(this.models.arabag,arabagScale,new THREE.Vector3(x,frontY-ayakSize.y-arabagSize.y/2,supportZ+arabagSize.z/2),technicalMaterials.arabag);
+        }else for(const run of runs)for(let fi=run.firstFrame;fi<run.lastFrame;fi++){
+          const a=stepped.frames[fi].end,b=stepped.frames[fi+1].start;
+          if(b<=a)continue;
+          const y=frontY-(a+b)/2,scale=new THREE.Vector3(uprightWidth/arabagSize.x,(b-a)/arabagSize.y,1);
+          this.addPart(this.models.arabag,scale,new THREE.Vector3(x,y,supportZ+arabagSize.z/2),technicalMaterials.arabag);
+          if(i===0)baseTieSpans.set(fi,{y,scale});
+        }
       }
+    }
+    if(!stepped)baseTieSpans.set(0,{y:frontY-ayakSize.y-arabagSize.y/2,scale:arabagScale});
+    for(const {y,scale} of baseTieSpans.values())for(let i=0;i<=FRONT_DISPLAY_BAYS;i++){
+      const x=uprightWidth/2+i*bayPitch;
+      this.addPart(this.models.arabag,scale,new THREE.Vector3(x,y,Math.max(80,arabagSize.z/2)),technicalMaterials.arabag);
     }
     const groundPallet=stepped?.groundPallet;
     if(groundPallet&&c.showPallets)for(let bay=0;bay<FRONT_DISPLAY_BAYS;bay++){

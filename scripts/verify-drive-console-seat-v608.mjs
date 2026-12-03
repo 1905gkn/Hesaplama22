@@ -32,6 +32,8 @@ assert.equal(rackParts(extra,{cad:true}).length-rackParts(extra,{cad:true,driveE
 assert.equal(placements.filter(p=>p.name==='b2bBeam').length-p.filter(p=>p.name==='b2bBeam').length,r.bays);
 for(const [fixture,parts] of [[rack,p],[{...rack,hasExtra:true},placements]]){
  const model=driveStepped(fixture),rows=model.rows;
+ const expectedTies=rows.filter(row=>row.name==='Düz arabağ').reduce((sum,row)=>sum+row.qty,0);
+ assert.equal(parts.filter(part=>part.name==='deepStraightTie').length,expectedTies);
  assert.equal(rows.find(row=>row.name==='Derinliğine profil').qty,fixture.bays+1);
  assert.deepEqual(rows.find(row=>row.name==='Kılavuz rayı'),{name:'Kılavuz rayı',qty:fixture.bays+1,spec:model.depth+' derinlik',unit:'adet'});
  assert.equal(rows.find(row=>row.name==='Deprem çaprazı')?.qty??0,0);
@@ -55,14 +57,15 @@ assert.equal(cadPlacements(shared,templates).filter(p=>p.name==='driveExtraPost'
 const terminalFace=posts[0].z+terminal.geometries[0].boundingBox.min.z;
 const terminalTies=items=>items.filter(p=>p.name==='deepStraightTie'&&Math.abs(p.z+p.tieSpan/2-terminalFace)<1e-9);
 assert.equal(terminalTies(p).length,0);
-assert.equal(terminalTies(placements).length,(r.bays+1)*r.floors.length);
-assert.equal(terminalTies(cadPlacements(shared,templates)).length,(r.bays+1)*r.floors.length);
+assert.equal(terminalTies(placements).filter(tie=>tie.y===.08).length,r.bays+1);
+assert.equal(terminalTies(placements).length,(r.bays+1)*(r.floors.length+1));
+assert.equal(terminalTies(cadPlacements(shared,templates)).length,(r.bays+1)*(r.floors.length+1));
 const sharedTie={...shared,depthSharedSupport:{...shared.depthSharedSupport,braces:[1]}};
 const consoleRows=driveStepped({...rack,hasExtra:true,depthSharedSupport:{feet:[0],braces:[],extra:true}}).rows;
 const separateRows=driveStepped({...rack,hasExtra:true}).rows;
 assert.equal(separateRows.find(row=>row.name==='Tek yönlü konsol').qty-consoleRows.find(row=>row.name==='Tek yönlü konsol').qty,3*r.levels);
 assert.equal(separateRows.find(row=>row.name==='L PARÇASI').qty-consoleRows.find(row=>row.name==='L PARÇASI').qty,3);
-assert.equal(terminalTies(cadPlacements(sharedTie,templates)).length,r.bays*r.floors.length);
+assert.equal(terminalTies(cadPlacements(sharedTie,templates)).length,r.bays*(r.floors.length+1));
 for(const [fixture,count] of [[{...rack,hasExtra:true},r.bays+1],[{...rack,hasExtra:true,depthSharedSupport:sharedTie.depthSharedSupport},r.bays]]){
  const ties=driveStepped(fixture).rows.filter(row=>row.name==='Düz arabağ'&&row.spec==='200 mm');
  assert.equal(ties.reduce((total,row)=>total+row.qty,0),count*(r.floors.length+1));

@@ -55,12 +55,16 @@ export function deepStraightTiePlacements(r,posts,template,tieHeight,driveExtraP
     ?{min:(r.depth-r.foot)/2+driveExtraPost.geometries[0].boundingBox.min.z}
     :near(start-r.depth/2);
    if(!back||!front||back===front||front.min-back.max<.008)continue;
-   const seen=new Set();
+   const seen=new Set(),baseY=Math.max(.08,tieHeight/2);
    for(const floor of floors){
     if(floor.runs&&!floor.runs.some(run=>run.firstFrame<=i&&(run.lastFrame>i||i===frames.length-1&&terminal.length>frames.length&&run.lastFrame===i)))continue;
-    const y=Math.max(0,floor.y/1000-.2-tieHeight/2);
+    const y=Math.max(drive?baseY+tieHeight+.005:0,floor.y/1000-.2-tieHeight/2);
     if(seen.has(y))continue;seen.add(y);
     items.push({name:'deepStraightTie',color:/^(pgv|galvanized)$/i.test(r.footColor)?(r.beamColor||'ral1007'):'ral5010',x,y,z:(back.max+front.min)/2,sx:1,sy:1,sz:1,tieSpan:front.min-back.max});
+   }
+   if(drive&&seen.size){
+    const baseTie={...items.at(-1),y:baseY};
+    items.push(baseTie);
    }
   }
  }
