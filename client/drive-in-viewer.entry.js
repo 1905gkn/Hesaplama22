@@ -261,6 +261,11 @@ class DriveInFrontViewer {
   }
   rebuild() {
     this.ensureInnerPosts605();
+    if(this.config.driveStepped?.hasExtra&&this.postSource605&&!this.terminalPostJob){
+      this.terminalPostJob=prepareDriveNativePost(this.postSource605,4).then(model=>{
+        if(!this.destroyed){this.models.terminalPost=model;this.rebuild();}
+      }).catch(error=>console.warn('Drive-In uç profili yüklenemedi',error));
+    }
     this.layoutSignature=null;
     this.nativeFacing=null;
     disposePalletWeights599(this.root);
@@ -294,10 +299,18 @@ class DriveInFrontViewer {
     const paletThicknessScale = palletThickness / paletSize.z;
     const paletScale = new THREE.Vector3(paletDepthScale, paletWidthScale, paletThicknessScale);
     const frontY = depth / 2;
+    const terminalPost=stepped?.hasExtra?this.models.terminalPost:null;
+    const terminalSize=terminalPost?metricsOf(terminalPost).size:null;
+    const terminalY=depth-uprightWidth/2;
 
     for (let i = 0; i <= FRONT_DISPLAY_BAYS; i += 1) {
       const x = uprightWidth / 2 + i * bayPitch;
       if(stepped){for(const f of stepped.frames)this.addPart(this.models.innerPosts605?.[(f.index<stepped.frames.length-1?1:0)|(f.index>0?2:0)]||this.models.ayak,new THREE.Vector3(uprightWidth/ayakSize.x,f.depth/ayakSize.y,f.height/ayakSize.z),new THREE.Vector3(x,frontY-(f.start+f.end)/2,f.height/2),technicalMaterials.ayak);}else this.addPart(this.models.ayak, ayakScale, new THREE.Vector3(x, frontY - ayakSize.y / 2, rackHeight / 2), technicalMaterials.ayak);
+    }
+
+    if(terminalPost)for(let i=0;i<=FRONT_DISPLAY_BAYS;i++){
+      const x=uprightWidth/2+i*bayPitch;
+      this.addPart(terminalPost,new THREE.Vector3(uprightWidth/terminalSize.x,1,rackHeight/terminalSize.z),new THREE.Vector3(x,frontY-terminalY,rackHeight/2),technicalMaterials.ayak,{rotateY:false});
     }
 
     const topTraverse=this.models.topTraverse;
@@ -348,6 +361,14 @@ class DriveInFrontViewer {
           const y=frontY-(a+b)/2,scale=new THREE.Vector3(uprightWidth/arabagSize.x,(b-a)/arabagSize.y,1);
           this.addPart(this.models.arabag,scale,new THREE.Vector3(x,y,supportZ+arabagSize.z/2),technicalMaterials.arabag);
           if(i===0)baseTieSpans.set(fi,{y,scale});
+        }
+        if(terminalSize&&stepped.terminalTie&&runs.some(run=>run.lastFrame===stepped.frames.length-1)){
+          const a=stepped.frames.at(-1).end,b=terminalY-terminalSize.y/2;
+          if(b>a){
+            const y=frontY-(a+b)/2,scale=new THREE.Vector3(uprightWidth/arabagSize.x,(b-a)/arabagSize.y,1);
+            this.addPart(this.models.arabag,scale,new THREE.Vector3(x,y,supportZ+arabagSize.z/2),technicalMaterials.arabag);
+            if(i===0)baseTieSpans.set(stepped.frames.length-1,{y,scale});
+          }
         }
       }
     }

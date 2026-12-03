@@ -52,7 +52,7 @@ async function source(file){
  function node(i){const n=json.nodes[i],parts=n.mesh==null?[]:templates[n.mesh].map(m=>m.clone()),g=parts.length===1?parts[0]:new THREE.Group();if(parts.length>1)g.add(...parts);g.name=n.name||g.name;if(n.matrix)g.applyMatrix4(new THREE.Matrix4().fromArray(n.matrix));else{g.position.fromArray(n.translation||[0,0,0]);g.quaternion.fromArray(n.rotation||[0,0,0,1]);g.scale.fromArray(n.scale||[1,1,1]);}for(const c of n.children||[])g.add(node(c));return g;}
  const result=new THREE.Group();for(const id of json.scenes[json.scene||0].nodes)result.add(node(id));return result;
 }
-const models={};for(const [key,name]of Object.entries({ayak:'ayak-top',ray:'ray',konsol:'konsol',arabag:'arabag',palet:'palet'}))models[key]=await source('dist/drive-in/drive-in-'+name+'.glb');models.ayak=await prepareDriveNativePost(models.ayak);
+const models={};for(const [key,name]of Object.entries({ayak:'ayak-top',ray:'ray',konsol:'konsol',arabag:'arabag',palet:'palet'}))models[key]=await source('dist/drive-in/drive-in-'+name+'.glb');const nativePostSource=models.ayak;models.ayak=await prepareDriveNativePost(nativePostSource);models.terminalPost=await prepareDriveNativePost(nativePostSource,4);
 const code=fs.readFileSync('client/drive-in-viewer.entry.js','utf8'),body=code.replace(/^import .*;\r?\n/gm,'').split('let active = null;')[0];
 const context={prepareCad,objectBearing608,addPalletWeights599,disposePalletWeights599,nativeWeightBoxes599,THREE,driveInUprightHeight,prepareDriveNativePost,createDriveNativeFacing,batchDriveStaticParts,createDemandFrame,createStaticSceneTransforms};
 const Viewer=vm.runInNewContext(body+'\nDriveInFrontViewer',context);
@@ -64,6 +64,14 @@ export function harness(config,Type=Viewer){
  viewer.renderer={info:{render:{}},setSize(){},render(scene,camera){if(scene.matrixWorldAutoUpdate)scene.updateMatrixWorld();camera.updateMatrixWorld();let calls=0,triangles=0;scene.traverseVisible(m=>{if(m.isMesh){const n=m.isInstancedMesh?m.count:1;if(n){calls++;triangles+=n*Math.min(m.geometry.index?.count??m.geometry.attributes.position.count,m.geometry.drawRange.count)/3;}}});this.info.render={calls,triangles};}};
  viewer.drawFrame=createDemandFrame(()=>viewer.drawScene(),queue);return {viewer,queue,events};
 }
+const terminalTest=harness({levels:2,railLength:3500,driveStepped:{hasExtra:true,terminalTie:400,height:5000,frames:[{index:0,start:0,end:1100,depth:1100,height:5000},{index:1,start:2000,end:3100,depth:1100,height:5000}],floors:[400,2000].map(y=>({y,positions:[0],runs:[{start:0,end:3500,supports:[0,3100],firstFrame:0,lastFrame:1}]}))}}).viewer;
+const ties=[],terminalPosts=[],addTerminalPart=terminalTest.addPart.bind(terminalTest);
+terminalTest.addPart=(...args)=>{if(args[0]===models.arabag)ties.push(args);if(args[0]===models.terminalPost)terminalPosts.push(args);return addTerminalPart(...args);};
+terminalTest.rebuild();
+assert.equal(terminalPosts.length,6);
+assert.equal(ties.length,36);
+assert.equal(ties.filter(([, ,p])=>p.z===80).length,12);
+terminalTest.destroyed=true;terminalTest.drawFrame.dispose();
 const results=[];
 for(const config of [{levels:4,bays:4},{levels:12,bays:30,depthPallets:20,footColor:'pgv',traverseColor:'ral2004'},{levels:8,bays:15,showPallets:false},{levels:4,bays:6,driveStepped:{height:7000,frames:[{start:0,end:1100,depth:1100,height:7000},{start:2000,end:3100,depth:1100,height:5000}],floors:Array.from({length:4},(_,i)=>({positions:[i>1?2000:0],runs:[{start:i>1?2000:0,end:4000,supports:[2000,3000],firstFrame:0,lastFrame:1}]}))}}]){
  const {viewer:v,queue,events}=harness(config);const top=[];const add=v.addPart.bind(v);v.addPart=(...args)=>{if(args[0]===models.topTraverse.model)top.push(args);return add(...args)};v.rebuild();assert.equal(top.length,5);const mount=context.frontUprightMount(models.ayak);assert(Math.abs(mount.width-.709)<.005&&Math.abs(mount.inset-6.16)<.03);assert(top.every(([,scale])=>Math.abs(scale.x*models.topTraverse.span-(v.config.palletWidth+150-90*mount.width))<1e-6));assert(top.every(([,scale,position])=>Math.abs(position.z+new THREE.Box3().setFromObject(models.topTraverse.model).getSize(new THREE.Vector3()).z*scale.z/2-(config.driveStepped?.frames[0].height||driveInUprightHeight(v.config)))<1e-6));assert.equal(queue.size,1);assert.equal(v.renderCount,0);queue.run();assert.equal(v.renderCount,1);assert.equal(v.layoutEvents,1);assert.equal(v.boundsScans,1);

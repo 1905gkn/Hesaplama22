@@ -69,5 +69,5 @@ export function driveStepped(r){
  add('Deprem çaprazı profili',seismicGroups*totalPalletLevels*2);
  const rearBraceProfiles=rearBracing.openBays.length*totalPalletLevels;
  add('ARKA ÇAPRAZ PROFİL L=3000',rearBraceProfiles);
- return {...base,groundPallet,rearBracing,capacity:base.capacity+(groundPallet?.positions.length??0)*bays,version:521,system:'drive',rows,height:Math.max(height,...base.frames.map(f=>f.height)),automatic:minimum,minimum,errors};
+ return {...base,groundPallet,rearBracing,hasExtra:Boolean(r.hasExtra),terminalTie,capacity:base.capacity+(groundPallet?.positions.length??0)*bays,version:521,system:'drive',rows,height:Math.max(height,...base.frames.map(f=>f.height)),automatic:minimum,minimum,errors};
 }
