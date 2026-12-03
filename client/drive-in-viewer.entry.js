@@ -165,7 +165,8 @@ class DriveInFrontViewer {
     const palletDepth = clamp(Number(next.palletDepth) || 800, 300, 3000);
     const depthPallets = clamp(Math.round(Number(next.depthPallets) || 5), 1, 60);
     const systemType = String(next.systemType || "fifo").toLowerCase() === "filo" ? "filo" : "fifo";
-    const firstPalletGap = clamp(Number(next.firstPalletGap) || 200, 0, 2000);
+    const inputFirstGap=Number(next.firstPalletGap??50);
+    const firstPalletGap=clamp(Number.isFinite(inputFirstGap)?inputFirstGap:50,0,2000);
     const palletGap = clamp(Number(next.palletGap) || 50, 0, 2000);
     const gapCount = Math.max(0, depthPallets - 1);
     const specialGapCount = systemType === "filo" ? Math.min(1, gapCount) : Math.min(2, gapCount);

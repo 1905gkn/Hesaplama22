@@ -2868,7 +2868,7 @@
                 <div class="m2-parts" id="m2Parts"></div>
                 <div class="m2-rule" id="m2Rule"></div>
               </div>
-              <div class="m2-note">Ayak tipi; <b>palet ağırlığı × derinlemesine palet × yüklü kat sayısı ÷ ayak adedi</b> yükü ve ilk kat yüksekliğiyle Ayak Hesaplama kapasite tablosundan otomatik önerilir. <b>1. Kat</b> seçilirse yük hesabında bir kat eksiltilir ve yükseklik olarak zeminden <b>alttan 2. traversin üst kotuna</b> kadar olan ölçü kullanılır; öneri açılır listeden değiştirilebilir. Varsayılan kat adımı, girilen palet yüksekliği, 80 mm travers ve 300 mm net üst boşluğun toplamıdır. Derinlik yerleşiminde ilk/uç palet aralığı <b id="m2FirstGapNote">200 mm</b>, diğer palet araları <b id="m2RegularGapNote">50 mm</b>’dir.</div>
+              <div class="m2-note">Ayak tipi; <b>palet ağırlığı × derinlemesine palet × yüklü kat sayısı ÷ ayak adedi</b> yükü ve ilk kat yüksekliğiyle Ayak Hesaplama kapasite tablosundan otomatik önerilir. <b>1. Kat</b> seçilirse yük hesabında bir kat eksiltilir ve yükseklik olarak zeminden <b>alttan 2. traversin üst kotuna</b> kadar olan ölçü kullanılır; öneri açılır listeden değiştirilebilir. Varsayılan kat adımı, girilen palet yüksekliği, 80 mm travers ve 300 mm net üst boşluğun toplamıdır. Derinlik yerleşiminde ilk/uç palet aralığı <b id="m2FirstGapNote">${m2ActiveModule === "drive" ? 50 : 200} mm</b>, diğer palet araları <b id="m2RegularGapNote">50 mm</b>’dir.</div>
             </section>
             <section class="m2-views">
               <div class="m2-view-tabs"><button class="active" data-m2-tab="top" onclick="m2ShowView('top')">Üst Görünüş</button><button data-m2-tab="side" onclick="m2ShowView('side')">Yandan Görünüş</button><button data-m2-tab="front" onclick="m2ShowView('front')">Önden Görünüş</button></div>
@@ -2883,10 +2883,10 @@
             <div class="m2-spacing-dialog" role="dialog" aria-modal="true" aria-labelledby="m2SpacingTitle" aria-describedby="m2SpacingDescription">
               <div class="m2-spacing-dialog-head"><div><h3 id="m2SpacingTitle">Palet Arası Mesafeleri Özelleştir</h3><p id="m2SpacingDescription">Değerleri düzenleyin. Palet yerleşimi, ray uzunluğu ve teknik görünüşler yalnız Kaydet düğmesine basıldığında güncellenir.</p></div><button class="m2-spacing-close" type="button" aria-label="Pencereyi kapat" onclick="m2CancelSpacingSettings()">×</button></div>
               <div class="m2-spacing-sections">
-                <section class="m2-spacing-section"><b>İlk palet arası mesafesi</b><small>FIFO’da ilk ve son aralıkta, FILO’da giriş aralığında kullanılır.</small><label>Mesafe (mm)<input id="m2FirstPalletGap" type="number" min="0" max="2000" step="10" value="200" inputmode="numeric"></label></section>
+                <section class="m2-spacing-section"><b>İlk palet arası mesafesi</b><small>FIFO’da ilk ve son aralıkta, FILO’da giriş aralığında kullanılır.</small><label>Mesafe (mm)<input id="m2FirstPalletGap" type="number" min="0" max="2000" step="10" value="${m2ActiveModule === "drive" ? 50 : 200}" inputmode="numeric"></label></section>
                 <section class="m2-spacing-section"><b>Paletler arası mesafe</b><small>İlk/uç aralık dışındaki bütün palet aralarında kullanılır.</small><label>Mesafe (mm)<input id="m2PalletGap" type="number" min="0" max="2000" step="10" value="50" inputmode="numeric"></label></section>
               </div>
-              <div class="m2-spacing-dialog-foot"><span>Varsayılan düzen: ilk/uç 200 mm, diğer aralıklar 50 mm.</span><button type="button" onclick="m2ApplySpacingSettings()">Kaydet</button></div>
+              <div class="m2-spacing-dialog-foot"><span>Varsayılan düzen: ilk/uç ${m2ActiveModule === "drive" ? 50 : 200} mm, diğer aralıklar 50 mm.</span><button type="button" onclick="m2ApplySpacingSettings()">Kaydet</button></div>
             </div>
           </div>
           <div class="m2-spacing-modal" id="m2LevelSpacingModal" hidden onclick="if(event.target===this)m2CloseLevelSpacingSettings()" onkeydown="if(event.key==='Escape')m2CloseLevelSpacingSettings()">
@@ -3399,7 +3399,7 @@
         const entry = m2SavedRackTypes[index]; if (!entry?.drawing) return;
         m2SelectedSavedType = index; m2LayoutState.selected = null;
         const drawing = entry.drawing;
-        const values = { m2Bays: drawing.bays, m2Levels: drawing.levels, m2Depth: drawing.depth, m2PalW: drawing.palW, m2PalletWeight: drawing.palletWeight ?? 1000, m2FootType: drawing.footType, m2RailHeight: drawing.railHeight ?? 150, m2LevelH: drawing.palletHeight ?? Math.max(300, Number(drawing.levelH || 1580) - 380), m2FirstLevelHeight: drawing.firstRailHeight ?? 430, m2LevelSpacing: drawing.levelH ?? 1580, m2FirstPalletGap: drawing.firstPalletGap ?? 200, m2PalletGap: drawing.palletGap ?? 50 };
+        const values = { m2Bays: drawing.bays, m2Levels: drawing.levels, m2Depth: drawing.depth, m2PalW: drawing.palW, m2PalletWeight: drawing.palletWeight ?? 1000, m2FootType: drawing.footType, m2RailHeight: drawing.railHeight ?? 150, m2LevelH: drawing.palletHeight ?? Math.max(300, Number(drawing.levelH || 1580) - 380), m2FirstLevelHeight: drawing.firstRailHeight ?? 430, m2LevelSpacing: drawing.levelH ?? 1580, m2FirstPalletGap: drawing.firstPalletGap ?? (m2ActiveModule === "drive" ? 50 : 200), m2PalletGap: drawing.palletGap ?? 50 };
         Object.entries(values).forEach(([id, value]) => { if ($(id) && value != null) $(id).value = value; });
         if ([800, 1000].includes(Number(drawing.palD))) $("m2PalD").value = String(drawing.palD);
         else { $("m2PalD").value = "other"; $("m2PalDOther").value = drawing.palD; }
@@ -3531,7 +3531,7 @@
         const payload = project?.payload; if (!payload) return false;
         const drawing = payload.drawing;
         if (drawing) {
-          $("m2ProjectName").value = project.project_name + (asCopy ? " - Kopya" : ""); $("m2Bays").value = drawing.bays; $("m2Levels").value = drawing.levels; $("m2Depth").value = drawing.depth; $("m2PalW").value = drawing.palW; $("m2PalletWeight").value = drawing.palletWeight ?? 1000; $("m2FootType").value = drawing.footType; $("m2RailHeight").value = drawing.railHeight ?? 150; $("m2LevelH").value = drawing.palletHeight ?? Math.max(300, Number(drawing.levelH || 1580) - 380); $("m2FirstLevelHeight").value = drawing.firstRailHeight ?? 430; $("m2LevelSpacing").value = drawing.levelH ?? 1580; $("m2FirstPalletGap").value = drawing.firstPalletGap ?? 200; $("m2PalletGap").value = drawing.palletGap ?? 50;
+          $("m2ProjectName").value = project.project_name + (asCopy ? " - Kopya" : ""); $("m2Bays").value = drawing.bays; $("m2Levels").value = drawing.levels; $("m2Depth").value = drawing.depth; $("m2PalW").value = drawing.palW; $("m2PalletWeight").value = drawing.palletWeight ?? 1000; $("m2FootType").value = drawing.footType; $("m2RailHeight").value = drawing.railHeight ?? 150; $("m2LevelH").value = drawing.palletHeight ?? Math.max(300, Number(drawing.levelH || 1580) - 380); $("m2FirstLevelHeight").value = drawing.firstRailHeight ?? 430; $("m2LevelSpacing").value = drawing.levelH ?? 1580; $("m2FirstPalletGap").value = drawing.firstPalletGap ?? (m2ActiveModule === "drive" ? 50 : 200); $("m2PalletGap").value = drawing.palletGap ?? 50;
           if (drawing.palD === 800 || drawing.palD === 1000) m2SetChoiceValue("m2PalD", drawing.palD); else { m2SetChoiceValue("m2PalD", "other"); $("m2PalDOther").value = drawing.palD; }
           m2SetChoiceValue("m2System", drawing.systemType || "fifo"); m2SetChoiceValue("m2Extra", drawing.hasExtra ? 1 : 0); m2SetChoiceValue("m2FootLoadStart", drawing.footLoadStart || "ground"); m2PrepareSavedFootProfile(drawing); if (m2ActiveModule === "b2b") b2bApplySavedInputState(drawing.b2b); drawMekik2();
         }
@@ -5017,7 +5017,7 @@
       function m2OpenSpacingSettings() {
         const modal = $("m2SpacingModal"); if (!modal) return;
         m2SpacingDraftSnapshot = {
-          first: $("m2FirstPalletGap")?.value ?? "200",
+          first: $("m2FirstPalletGap")?.value ?? (m2ActiveModule === "drive" ? "50" : "200"),
           regular: $("m2PalletGap")?.value ?? "50",
         };
         modal.hidden = false;
@@ -5432,7 +5432,7 @@
           loadClearanceMm = Math.max(0, levelHeightMm - loadHeightMm - traverseHeightMm),
           firstRailHeightMm = Math.max(0, Math.min(5000, Number(drawing?.firstRailHeight) || 430)),
           palletDepthMm = Math.max(1, Number(drawing?.palD) || 800),
-          palletLayout = m2PalletDepthLayout(drawing?.depth, palletDepthMm, drawing?.systemType, drawing?.firstPalletGap ?? 200, drawing?.palletGap ?? 50),
+          palletLayout = m2PalletDepthLayout(drawing?.depth, palletDepthMm, drawing?.systemType, drawing?.firstPalletGap ?? (drawing?.rafexSystem === "drive" || drawing?.systemType === "drive" ? 50 : 200), drawing?.palletGap ?? 50),
           palletGapSummary = m2PalletGapSummary(palletLayout.gaps),
           palletHeightMm = Math.min(166, loadHeightMm),
           topRailHeightMm = firstRailHeightMm + (levelCount - 1) * levelHeightMm,

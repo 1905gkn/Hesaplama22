@@ -334,7 +334,7 @@ assert.equal((portal.match(/<button[^>]*data-m2-spacing-button="pallet"/g) || []
 assert.equal((portal.match(/<button[^>]*data-m2-spacing-button="level"/g) || []).length, 3, "Kat arası mesafe özelleştirme düğmesi üç görünüşte de bulunmalı");
 assert.match(portal, /id="m2FirstLevelHeight"[^>]*value="430"/, "İlk kat yüksekliği varsayılanı 430 mm olmalı");
 assert.match(portal, /id="m2LevelSpacing"[^>]*value="1580"/, "İki palet arası dikey mesafe varsayılanı 1580 mm olmalı");
-assert.match(portal, /id="m2FirstPalletGap"[^>]*value="200"/, "İlk palet aralığı varsayılanı 200 mm olmalı");
+assert.match(portal, /id="m2FirstPalletGap"[^>]*value="\$\{m2ActiveModule === "drive" \? 50 : 200\}"/, "İlk palet aralığı varsayılanı 200 mm olmalı");
 assert.match(portal, /id="m2PalletGap"[^>]*value="50"/, "Diğer palet aralıkları varsayılanı 50 mm olmalı");
 assert.match(portal, /onclick="m2ApplySpacingSettings\(\)">Kaydet<\/button>/, "Palet aralıkları yalnız Kaydet ile uygulanmalı");
 assert.match(portal, /closest\?\.\("#m2SpacingModal"\)\) return;/, "Palet aralığı yazılırken ağır çizim hesabı tetiklenmemeli");

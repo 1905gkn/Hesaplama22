@@ -64,6 +64,9 @@ export function harness(config,Type=Viewer){
  viewer.renderer={info:{render:{}},setSize(){},render(scene,camera){if(scene.matrixWorldAutoUpdate)scene.updateMatrixWorld();camera.updateMatrixWorld();let calls=0,triangles=0;scene.traverseVisible(m=>{if(m.isMesh){const n=m.isInstancedMesh?m.count:1;if(n){calls++;triangles+=n*Math.min(m.geometry.index?.count??m.geometry.attributes.position.count,m.geometry.drawRange.count)/3;}}});this.info.render={calls,triangles};}};
  viewer.drawFrame=createDemandFrame(()=>viewer.drawScene(),queue);return {viewer,queue,events};
 }
+assert.equal(harness({}).viewer.config.firstPalletGap,50);
+assert.equal(harness({firstPalletGap:0}).viewer.config.firstPalletGap,0);
+assert.equal(harness({firstPalletGap:200}).viewer.config.firstPalletGap,200);
 const terminalTest=harness({levels:2,railLength:3500,driveStepped:{hasExtra:true,terminalTie:400,height:5000,frames:[{index:0,start:0,end:1100,depth:1100,height:5000},{index:1,start:2000,end:3100,depth:1100,height:5000}],floors:[400,2000].map(y=>({y,positions:[0],runs:[{start:0,end:3500,supports:[0,3100],firstFrame:0,lastFrame:1}]}))}}).viewer;
 const ties=[],terminalPosts=[],addTerminalPart=terminalTest.addPart.bind(terminalTest);
 terminalTest.addPart=(...args)=>{if(args[0]===models.arabag)ties.push(args);if(args[0]===models.terminalPost)terminalPosts.push(args);return addTerminalPart(...args);};

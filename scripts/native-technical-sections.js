@@ -9,7 +9,7 @@
     await loads.get(name);if(!api()?.capture)throw Error(name+' çıktı çizicisi bulunamadı');return api();
   }
   function config(d,system){
-    const c={bays:Number(d.bays)||1,levels:Number(d.levels)||4,palletWidth:Number(d.palW)||1200,palletDepth:Number(d.palD)||800,palletHeight:Number(d.palletHeight)||1200,firstLevelHeight:Number(d.firstRailHeight??430),levelSpacing:Number(d.levelH)||1580,footType:Number(d.footType)||90,footColor:d.mekikFootColor||'ral5010',traverseColor:d.mekikTraverseColor||'ral1007',traverseHeight:Number(d.mekikTraverseHeight)||50,sideClearance:Number(d.mekikSideClearance??75),depthPallets:Number(d.depth)||5,systemType:d.systemType||'fifo',firstPalletGap:Number(d.firstPalletGap??200),palletGap:Number(d.palletGap??50)};
+    const c={bays:Number(d.bays)||1,levels:Number(d.levels)||4,palletWidth:Number(d.palW)||1200,palletDepth:Number(d.palD)||800,palletHeight:Number(d.palletHeight)||1200,firstLevelHeight:Number(d.firstRailHeight??430),levelSpacing:Number(d.levelH)||1580,footType:Number(d.footType)||90,footColor:d.mekikFootColor||'ral5010',traverseColor:d.mekikTraverseColor||'ral1007',traverseHeight:Number(d.mekikTraverseHeight)||50,sideClearance:Number(d.mekikSideClearance??75),depthPallets:Number(d.depth)||5,systemType:d.systemType||'fifo',firstPalletGap:Number(d.firstPalletGap??(system==='drive'?50:200)),palletGap:Number(d.palletGap??50)};
     c.uprightHeight=system==='drive'?window.rafexDriveInUprightHeight(d):c.firstLevelHeight+(c.levels-1)*c.levelSpacing+c.palletHeight/2;c.bayPitch=c.palletWidth+c.sideClearance*2;c.totalWidth=c.bays*c.bayPitch+c.footType;
     return c;
   }

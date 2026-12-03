@@ -16,7 +16,7 @@ export function transform(html){
  const side=`window.rafexDriveInUprightHeight=d=>(${driveInUprightHeight.toString()})(d,window.rafexDriveSteppedV521??null);window.rafexNativeSideSection=function(d){
  const m2LastDrawing=d,bays=d.bays,depth=d.depth,levels=d.levels,railLength=d.railLength,totalWidth=d.totalWidth,footType=d.footType,palletHeight=d.palletHeight,sideUprightHeight=d.sideUprightHeight,totalRackHeight=d.totalRackHeight,visibleDepth=Math.min(depth,10),visibleBays=Math.min(bays,10),firstRailHeight=d.firstRailHeight,levelH=d.levelH,clearance=d.clearance;
  ${dimLine}
- const palletLayout=m2PalletDepthLayout(depth,d.palD,d.systemType,d.firstPalletGap??200,d.palletGap??50);
+ const palletLayout=m2PalletDepthLayout(depth,d.palD,d.systemType,d.firstPalletGap??(d.rafexSystem==='drive'||d.systemType==='drive'?50:200),d.palletGap??50);
  ${elevation} return elevation('side');};`;
  const css='<style data-rafex-native-technical-sections>html .rafex-v19-type-card.rafex-two-native-views{grid-template-rows:28px minmax(0,1fr) minmax(0,1fr)!important}html .rafex-two-native-views>[data-rafex-native-view="front"]{grid-row:2!important}html .rafex-two-native-views>[data-rafex-native-view="side"]{grid-row:3!important}</style>';
  const bodyEnd=html.lastIndexOf('</body>');return html.slice(0,bodyEnd)+css+'<script>'+side+fs.readFileSync(new URL('./native-technical-sections.js',import.meta.url),'utf8')+'</script>'+html.slice(bodyEnd);

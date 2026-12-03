@@ -17,6 +17,14 @@ console.log('PASS both deep systems: distinct level heights/weights/types, catal
 
 const groundRack={...base,id:2,rafexSystem:'drive',systemType:'drive',firstRailHeight:1600,driveCustomizationV521:{groundPallet:true,groundPalletHeight:900,levelSpecs:[{palletHeight:1050}]}};
 const groundModel=driveStepped(JSON.parse(JSON.stringify(groundRack)));
+const recalculateGap={...groundRack,palletPositions:[]};
+const defaultGapModel=driveStepped(recalculateGap);
+assert.equal(defaultGapModel.positions[1]-defaultGapModel.positions[0]-groundRack.palD,50);
+assert.deepEqual(groundModel.positions,groundRack.palletPositions);
+for(const firstPalletGap of [0,200]){
+ const saved=driveStepped({...recalculateGap,firstPalletGap});
+ assert.equal(saved.positions[1]-saved.positions[0]-groundRack.palD,firstPalletGap);
+}
 assert.equal(groundModel.groundPallet.height,900);
 for(const enabled of [true,false]){
  const model=driveStepped({...groundRack,bays:8,driveCustomizationV521:{...groundRack.driveCustomizationV521,groundPallet:enabled}});
