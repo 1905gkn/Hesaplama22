@@ -85,7 +85,26 @@ export function crmWeeklyReport(rows,accounts,weeks,now=Date.now()){
  return report;
 }
 
-export async function crmWork(request,{proxyApi,readAssignments=assignments,relaySecret=process.env.RAFEX_APPROVAL_RELAY_SECRET}){
+export function summarizeCrmOffers(rows){
+ if(!Array.isArray(rows))throw Error('Invalid ERP offer response');
+ const offers=rows.map(row=>{
+  const raw=String(row?.ToplamKG??'').trim();
+  const normalized=raw.includes(',')?raw.replace(/\./g,'').replace(',','.'):raw;
+  const value=/^\d+(?:\.\d+)?$/.test(normalized)?Math.round(Number(normalized)*100):NaN;
+  return {bim:Number.isSafeInteger(row?.TeklifBimno)?String(row.TeklifBimno):clean(row?.TeklifBimno),kg:Number.isSafeInteger(value)?value/100:null};
+ });
+ const measured=offers.filter(offer=>offer.kg!==null);
+ const total=measured.reduce((sum,offer)=>sum+Math.round(offer.kg*100),0);
+ return {offers,count:offers.length,missing:offers.length-measured.length,totalKg:measured.length?total/100:null,averageKg:measured.length?Math.round(total/measured.length)/100:null};
+}
+
+async function readErpOffers(bim){
+ const response=await fetch(ERP_WORK_URL+'/'+encodeURIComponent(bim)+'/teklifler',{headers:{accept:'application/json'},signal:AbortSignal.timeout(10000)});
+ if(!response.ok)throw Error('ERP offer request failed');
+ return response.json();
+}
+
+export async function crmWork(request,{proxyApi,readAssignments=assignments,readOffers=readErpOffers,relaySecret=process.env.RAFEX_APPROVAL_RELAY_SECRET}){
  const reply=(value,status=200)=>Response.json(value,{status,headers:{'cache-control':'private, no-store'}});
  const create=request.method==='POST',write=request.method==='PATCH';
  if(!create&&!write&&request.method!=='GET')return reply({error:'Yöntem desteklenmiyor.'},405);
@@ -152,6 +171,17 @@ export async function crmWork(request,{proxyApi,readAssignments=assignments,rela
     if(!rows.some(row=>row.bim===change.id&&own.assignees.includes(assignmentKey(row))))return reply({error:'Bu iş hesabınıza eşleştirilmemiş.'},403);
    }
    return relay('PATCH',change);
+  }
+  if(query.get('report')==='offer-weight'){
+   const bim=(query.get('bim')||'').trim();
+   if(!/^\d{1,32}$/.test(bim))return reply({error:'Geçerli bir CRM BIM numarası girin.'},400);
+   try{
+    if(!superUser){
+     const rows=await readAssignments();
+     if(!rows.some(row=>row.bim===bim&&own?.assignees.includes(assignmentKey(row))))return reply({error:'Bu CRM kaydı hesabınıza eşleştirilmemiş.'},403);
+    }
+    return reply({bim,...summarizeCrmOffers(await readOffers(bim))});
+   }catch{return reply({error:'ERP teklif bilgileri alınamadı.'},502);}
   }
   let rows=[],erpUnavailable=false;
   if(scope.some(account=>account.assignees.length)){

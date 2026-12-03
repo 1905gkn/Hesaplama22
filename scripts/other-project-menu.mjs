@@ -7,6 +7,7 @@ function openProjectReports(){
  dialog.id='rafexProjectReports';
  dialog.setAttribute('aria-labelledby','rafexProjectReportsTitle');
  dialog.innerHTML='<form method="dialog" class="rafex-reports-head"><h2 id="rafexProjectReportsTitle">Raporlar</h2><button aria-label="Kapat">×</button></form><button type="button" data-crm-report>CRM Süre Raporu</button><section data-report-view hidden><h3>CRM Süre Raporu</h3><p>Haftalar pazartesi başlar. İşler kayıt veya atama haftasında sayılır. Kapanış süresi, kayıt veya atama ile Bitti tarihi arasında yalnızca hafta içi 08.30–18.30 (İstanbul saati) dikkate alınarak hesaplanır.</p><div class="rafex-report-filters"><label data-person-filter hidden>Kişi<select data-person></select></label><label>Dönem<select data-weeks><option value="4">Son 4 hafta</option><option value="12" selected>Son 12 hafta</option><option value="26">Son 26 hafta</option><option value="52">Son 52 hafta</option></select></label></div><p role="status" data-report-status></p><div data-report-results></div></section>';
+ dialog.insertAdjacentHTML('beforeend','<button type="button" data-offer-report>CRM Teklif Ağırlığı Raporu</button><section data-offer-view hidden><h3>CRM Teklif Ağırlığı Raporu</h3><form data-offer-form class="rafex-report-filters"><label>CRM BIM No<input name="bim" inputmode="numeric" pattern="[0-9]{1,32}" required></label><button type="submit">Teklifleri getir</button></form><p role="status" data-offer-status></p><div class="rafex-report-table" data-offer-results></div></section>');
  const trigger=dialog.querySelector('[data-crm-report]'),view=dialog.querySelector('[data-report-view]');
  const person=dialog.querySelector('[data-person]'),weeks=dialog.querySelector('[data-weeks]'),status=dialog.querySelector('[data-report-status]'),results=dialog.querySelector('[data-report-results]');
  const node=(tag,content)=>{const el=document.createElement(tag);el.textContent=content;return el;};
@@ -73,7 +74,41 @@ function openProjectReports(){
    status.textContent=data.erpUnavailable?'ERP atamaları alınamadı. Rapor yalnızca elle atanan işleri içeriyor.':data.mappingRequired?'Bu hesap için CRM eşleştirmesi yapılmamış.':data.report.length?'':'Raporlanacak kullanıcı yok.';
   }catch(error){if(error.name!=='AbortError'&&request===current)status.textContent=error.message;}
  }
- trigger.onclick=()=>{trigger.hidden=true;view.hidden=false;void load();};
+ const offerView=dialog.querySelector('[data-offer-view]');
+ const offerStatus=dialog.querySelector('[data-offer-status]');
+ const offerResults=dialog.querySelector('[data-offer-results]');
+ const kg=new Intl.NumberFormat('tr-TR',{maximumFractionDigits:2});
+ const ton=new Intl.NumberFormat('tr-TR',{maximumFractionDigits:5});
+ const weight=value=>value==null?'—':kg.format(value)+' kg / '+ton.format(value/1000)+' ton';
+ dialog.querySelector('[data-offer-report]').onclick=()=>{
+  request?.abort();view.hidden=true;offerView.hidden=false;
+ };
+ dialog.querySelector('[data-offer-form]').onsubmit=async event=>{
+  event.preventDefault();
+  request?.abort();const current=new AbortController();request=current;
+  offerStatus.textContent='Teklifler getiriliyor…';offerResults.replaceChildren();
+  const query=new URLSearchParams({report:'offer-weight',bim:new FormData(event.currentTarget).get('bim').trim()});
+  try{
+   const response=await fetch('/api/crm-work?'+query,{credentials:'same-origin',cache:'no-store',signal:current.signal});
+   const data=await response.json();
+   if(!response.ok)throw Error(data.error||'Teklifler alınamadı.');
+   if(request!==current||!dialog.open)return;
+   offerStatus.textContent=data.count?data.count+' teklif · Toplam '+weight(data.totalKg)+' · Ortalama '+weight(data.averageKg):'Bu CRM kaydında teklif bulunamadı.';
+   if(!data.count)return;
+   if(data.missing)offerStatus.textContent+=' · '+data.missing+' teklifin ağırlığı ERP’de yok veya geçersiz.';
+   const table=document.createElement('table');
+   table.innerHTML='<thead><tr><th>CRM BIM No</th><th>Teklif BIM No</th><th>Ağırlık</th></tr></thead><tbody></tbody>';
+   for(const offer of data.offers){
+    const row=table.tBodies[0].insertRow();
+    for(const value of [data.bim,offer.bim||'—',weight(offer.kg)])row.insertCell().textContent=value;
+   }
+   offerResults.append(table);
+  }catch(error){if(error.name!=='AbortError'&&request===current)offerStatus.textContent=error.message;}
+ };
+ trigger.onclick=()=>{
+  if(offerStatus.textContent==='Teklifler getiriliyor…')offerStatus.textContent='';
+  offerView.hidden=true;view.hidden=false;void load();
+ };
  person.onchange=weeks.onchange=()=>void load();
  dialog.addEventListener('close',()=>{request?.abort();dialog.remove();},{once:true});
  document.body.append(dialog);dialog.showModal();
