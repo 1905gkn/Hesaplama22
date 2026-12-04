@@ -42,26 +42,27 @@ function openProjectReports(){
    try{
     const data=await weights.get(bim);
     if(signal.aborted)return;
-    if(!data.count){target.textContent=' · ERP’de teklif yok';return data;}
-    target.textContent=' · '+data.count+' teklif · Toplam '+weight(data.totalKg)+' · Ortalama '+weight(data.averageKg);
+    if(!data.count){target.textContent='ERP’de teklif yok';return data;}
+    target.textContent=data.count+' teklif · Toplam '+weight(data.totalKg)+' · Ortalama '+weight(data.averageKg);
     if(data.missing)target.append(' · '+data.missing+' teklifin ağırlığı eksik');
     const rows=node('ul','');
     for(const offer of data.offers)rows.append(node('li','Teklif BIM '+(offer.bim||'—')+' · '+weight(offer.kg)));
     target.after(rows);
     return data;
    }catch(error){
-    if(!signal.aborted)target.textContent=' · '+error.message;
+    if(!signal.aborted)target.textContent=error.message;
    }
   }
   const sections=groups.map(group=>{
    const section=document.createElement('section'),scroll=document.createElement('div'),table=document.createElement('table');
    scroll.className='rafex-report-table';
-   table.innerHTML='<thead><tr><th>Hafta</th><th>Alınan</th><th>Kapanan</th><th>Açık</th><th>Ort. çalışma süresi</th><th>Çalışılan / kapanan projeler ve teklifler</th></tr></thead><tbody></tbody>';
+   table.innerHTML='<thead><tr><th>Hafta</th><th>Alınan</th><th>Kapanan</th><th>Açık</th><th>Ort. çalışma süresi</th><th>Çalışılan / kapanan projeler</th><th>Haftalık teklif ağırlığı</th></tr></thead><tbody></tbody>';
    const body=table.tBodies[0];
    for(const week of group.weeks){
     const row=body.insertRow(),start=new Date(week.week+'T00:00:00Z'),end=new Date(start.getTime()+6*86400000);
     for(const value of [date.format(start)+' – '+date.format(end),week.received,week.closed,week.open,duration(week.averageMs)])row.insertCell().textContent=value;
-    const cell=row.insertCell();
+    const cell=row.insertCell(),weightCell=row.insertCell();
+    weightCell.textContent='—';
     if(!week.jobs.length){cell.textContent='—';continue;}
     const projects=week.jobs.filter(job=>['working','done'].includes(job.status)&&!job.manual&&/^\d{1,32}$/.test(job.bim));
     const projectBims=new Set(projects.map(job=>job.bim));
@@ -69,28 +70,32 @@ function openProjectReports(){
     const toggle=node('button','İşleri ve teklifleri göster ('+week.jobs.length+')'),detailRow=body.insertRow(),detail=detailRow.insertCell();
     const id='crm-report-'+group.id+'-'+week.week;
     toggle.type='button';toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls',id);
-    detailRow.id=id;detailRow.hidden=true;detail.colSpan=6;
+    detailRow.id=id;detailRow.hidden=true;detail.colSpan=7;
     cell.append(summary,toggle);
     toggle.onclick=async()=>{
      detailRow.hidden=!detailRow.hidden;
      toggle.setAttribute('aria-expanded',String(!detailRow.hidden));
      toggle.textContent=(detailRow.hidden?'İşleri ve teklifleri göster':'İşleri ve teklifleri gizle')+' ('+week.jobs.length+')';
      if(detailRow.hidden||detail.firstChild)return;
-     const list=document.createElement('ul'),weighted=[],labels={waiting:'Bekliyor',working:'Çalışılıyor',done:'Bitti'};
+     const projectTable=document.createElement('table'),weighted=[],labels={waiting:'Bekliyor',working:'Çalışılıyor',done:'Bitti'};
+     projectTable.className='rafex-report-projects';
+     projectTable.innerHTML='<thead><tr><th scope="col">Proje</th><th scope="col">Teklifler ve ağırlık</th></tr></thead><tbody></tbody>';
      for(const job of week.jobs){
       const title=job.title?' · '+job.title:'';
       const elapsed=job.durationMs==null?'':' · '+duration(job.durationMs);
-      const item=node('li',(job.bim?'BIM '+job.bim:'Görev')+title+' · '+labels[job.status]+elapsed);
+      const projectRow=projectTable.tBodies[0].insertRow();
+      projectRow.insertCell().textContent=(job.bim?'BIM '+job.bim:'Görev')+title+' · '+labels[job.status]+elapsed;
+      const projectWeights=projectRow.insertCell();
       if(!job.manual&&projectBims.has(job.bim)){
-       const target=node('span',' · Teklif ağırlığı getiriliyor…');
-       item.append(target);weighted.push({bim:job.bim,target});
+       const target=node('span','Teklif ağırlığı getiriliyor…');
+       projectWeights.append(target);weighted.push({bim:job.bim,target});
       }
-      list.append(item);
+      else projectWeights.textContent='—';
      }
-     detail.append(list);
+     detail.append(projectTable);
      if(!weighted.length)return;
      const totals=node('p','Haftanın teklif ağırlıkları getiriliyor…');
-     cell.append(totals);
+     weightCell.replaceChildren(totals);
      const reports=await Promise.all(weighted.map(({bim,target})=>showProjectWeight(bim,target)));
      if(signal.aborted)return;
      const byOffer=new Map(),unnumbered=[];
@@ -246,6 +251,8 @@ export function transform(html){
  .rafex-report-table table{width:100%;border-collapse:collapse}
  .rafex-report-table th,.rafex-report-table td{padding:.48rem;text-align:left;vertical-align:top;border-bottom:1px solid #e3ede7}
  .rafex-report-table th{background:#edf5ef}
+ .rafex-report-projects td:first-child{width:44%}
+ .rafex-report-projects{min-width:480px}
  .rafex-report-table ul{margin:.4rem 0;padding-left:1.2rem}
  </style>`;
  const at=html.lastIndexOf('</body>');if(at<0)throw Error('Missing body');
