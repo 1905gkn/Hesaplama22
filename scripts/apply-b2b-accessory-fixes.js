@@ -51,8 +51,8 @@ build = replaceRequired(
   `    return oriented;
   }
 
-  doubleRowPalletStopModel(targetWidth, section, leftEdge, mountCenter) {
-    const rearPosts = [];
+  palletStopUprightPair(section, rear) {
+    const posts = [];
     const frame = section.children[0];
     frame.updateMatrixWorld(true);
     frame.traverse(post => {
@@ -60,17 +60,28 @@ build = replaceRequired(
       const bounds = new THREE.Box3().setFromObject(post);
       const size = bounds.getSize(new THREE.Vector3());
       if (size.z < 500 || size.x > 250 || size.y > 250) return;
-      rearPosts.push({bounds, center:bounds.getCenter(new THREE.Vector3())});
+      posts.push({bounds, center:bounds.getCenter(new THREE.Vector3())});
     });
-    const deepest = Math.max(...rearPosts.map(post => post.center.y));
-    const rearPair = rearPosts.filter(post => Math.abs(post.center.y - deepest) < 25).sort((a,b) => a.center.x - b.center.x);
-    const left = rearPair[0], right = rearPair.at(-1);
+    const station = posts.reduce((value,post) => rear ? Math.max(value,post.center.y) : Math.min(value,post.center.y), rear ? -Infinity : Infinity);
+    return posts.filter(post => Math.abs(post.center.y - station) < 25).sort((a,b) => a.center.x - b.center.x);
+  }
+
+  placePalletStop(section, targetWidth, leftEdge, frameDepth, supportHeight) {
+    const doubleRow = this.options.rowType === "double";
+    const pair = this.palletStopUprightPair(section, doubleRow);
+    const left = pair[0], right = pair.at(-1);
+    const mountCenter = frameDepth + this.options.rowGap / 2;
     const mounting = left && right && left !== right ? {
-      depthScale: Math.max(1, 2 * (mountCenter - (left.center.y + right.center.y) / 2)) / 325,
+      depthScale: doubleRow ? Math.max(1, 2 * (mountCenter - (left.center.y + right.center.y) / 2)) / 325 : 1,
       leftOffset: left.bounds.max.x - leftEdge,
       rightOffset: right.bounds.min.x - leftEdge - targetWidth
     } : null;
-    return this.palletStopMount(targetWidth, true, mounting);
+    const stop = this.palletStopMount(targetWidth, doubleRow, mounting);
+    // The reference uses the outside face for single rows and the tie axis for double rows.
+    const depth = doubleRow ? mountCenter : (left ? left.bounds.min.y : 116) - 128;
+    const height = supportHeight == null ? (doubleRow ? 405 : 353) : supportHeight + (doubleRow ? 100 : 78);
+    stop.position.set(leftEdge, depth, -height);
+    return stop;
   }
 
   palletStopMount(targetWidth, doubleRow = false, mounting = null) {
@@ -124,14 +135,14 @@ build = replaceRequired(
 build = replaceRequired(
   build,
   '          const stop = this.accessoryModel(this.models.palletStop, { x:clearWidth, y:163 * depthScale, z:90 }, false);',
-  '          if (this.options.rowType === "double" && this.accessoryRowIndex !== 0) return;\n          const doubleRowStop = this.options.rowType === "double";\n          const stop = doubleRowStop\n            ? this.doubleRowPalletStopModel(clearWidth, section, clearLeft, frameDepth + this.options.rowGap / 2)\n            : this.palletStopMount(clearWidth);',
+  '          if (this.options.rowType === "double" && this.accessoryRowIndex !== 0) return;\n          const stop = this.placePalletStop(section, clearWidth, clearLeft, frameDepth, this.traverseTop(level));',
   'Çift sıra palet dayama adedi ve modeli',
 );
 
 build = replaceRequired(
   build,
   '          stop.position.set(clearLeft - 4 * sectionScale, 42 * depthScale, -(supportTop + 40));',
-  '          const stopY = doubleRowStop ? frameDepth + this.options.rowGap / 2 : 42 * depthScale;\n          stop.position.set(doubleRowStop ? clearLeft : clearLeft - 4 * sectionScale, stopY, -(doubleRowStop ? this.traverseTop(level) : supportTop + 40));',
+  '          // Pallet stop placement follows its selected reference assembly.',
   'Çift sıra palet dayama orta konumu',
 );
 

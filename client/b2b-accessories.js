@@ -285,7 +285,7 @@
     viewer.addAccessories = function (section, sectionScale, depthScale) {
       const items = Array.isArray(this.options.accessories) ? this.options.accessories : [];
       if (!items.length) return;
-      const useNativeStops = typeof this.doubleRowPalletStopModel === 'function';
+      const useNativeStops = typeof this.placePalletStop === 'function';
       const stops = useNativeStops ? items.filter(item => item.type === 'palletStop') : [];
       if (stops.length) {
         const options = this.options;

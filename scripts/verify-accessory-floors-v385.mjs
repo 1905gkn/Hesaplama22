@@ -11,8 +11,7 @@ const groundParts=[];
 const stubStop=()=>({position:{set(){}},traverse(){}});
 const groundModel=Object.create(env.window.TestModel.prototype);
 groundModel.addCollectionShelves=()=>{};
-groundModel.palletStopMount=stubStop;
-groundModel.doubleRowPalletStopModel=stubStop;
+groundModel.placePalletStop=stubStop;
 groundModel.models={palletStop:{}};
 for(const rowType of ['single','double']){
  groundModel.options=groundModel.normalizeOptions({rowType,levels:4,firstPalletPosition:'ground',accessories:[{type:'palletStop',levels:[0]}]});

@@ -7,10 +7,8 @@ export function transformViewerSource(source){
           if(accessory.type!=="palletStop"||!this.models.palletStop||this.options.firstPalletPosition==="traverse"||this.options.tunnelHeight>0)return;
           const doubleRow=this.options.rowType==="double";
           if(doubleRow&&this.accessoryRowIndex!==0)return;
-          const center=frameDepth+this.options.rowGap/2;
-          const stop=doubleRow?this.doubleRowPalletStopModel(clearWidth,section,clearLeft,center):this.palletStopMount(clearWidth);
+          const stop=this.placePalletStop(section,clearWidth,clearLeft,frameDepth,null);
           stop.name='Palet Dayama K1';
-          stop.position.set(doubleRow?clearLeft:clearLeft-4*sectionScale,doubleRow?center:42*depthScale,-(doubleRow?200:245));
           section.add(stop);
           return;
         }`);

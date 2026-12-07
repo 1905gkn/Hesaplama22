@@ -413,10 +413,10 @@ class B2BViewer {
       const leftX=SOURCE_CLEAR_LEFT*localScale,rightX=leftX+spec.sectionWidth,moduleHeight=Math.max(500,this.uprightHeight());
       const stopLevels=new Set((spec.accessories||[]).filter(item=>item.type==="palletStop").flatMap(item=>item.levels));
       const supports=[...stopLevels].flatMap(level=>{
-        if(level===0)return spec.tunnelHeight>0?[]:[200];
+        if(level===0)return spec.tunnelHeight>0?[]:[405];
         const lastLevel=spec.levels-(spec.firstPalletPosition==="traverse"?0:1);
         if(level>lastLevel||this.traverseBottom(level-1)<spec.tunnelHeight)return [];
-        return [this.traverseTop(level-1)];
+        return [this.traverseTop(level-1)+100];
       });
       const standard=Array.from({length:spec.straightTieCount},(_,index)=>spec.straightTiePositions[index]||moduleHeight*(index+1)/(spec.straightTieCount+1));
       for(const height of supports){
