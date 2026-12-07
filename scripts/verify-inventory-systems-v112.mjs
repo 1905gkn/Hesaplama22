@@ -8,7 +8,7 @@ import {inventorySystem,konsolInventory} from './inventory-system-quantities-v11
 const fixture=fs.mkdtempSync(path.join(os.tmpdir(),'rafex-inventory-'));
 fs.mkdirSync(path.join(fixture,'dist/server'),{recursive:true});
 const file=path.join(fixture,'dist/server/index.js');
-const baseline=fs.readFileSync('portal.html','utf8');
+const baseline=fs.readFileSync('portal.html','utf8').replaceAll('\r\n','\n');
 fs.writeFileSync(file,"const HTML_BASE64 = '"+Buffer.from(baseline).toString('base64')+"';");
 execFileSync(process.execPath,[path.resolve('scripts/patch-dist-version-badge-position-v1.mjs')],{cwd:fixture});
 const html=Buffer.from(fs.readFileSync(file,'utf8').match(/HTML_BASE64\s*=\s*["']([^"']+)/)[1],'base64').toString();
@@ -28,7 +28,8 @@ const stops={levels:5,rowType:'double',accessories:[{type:'palletStop',levels:[1
 const stopRack={rafexSystem:'b2b',levels:5,sideUprightHeight:6500,b2b:stops,b2bLayout:{rowCount:2,sectionWidth:2700}};
 state.racks=[stopRack];
 const doubleRows=context.rows('b2b');
-assert.equal(doubleRows.find(row=>row.name==='Düz arabağ').qty,10);
+assert.equal(context.b2bStraightTiePlan(stopRack).count,5);
+assert.equal(doubleRows.find(row=>row.name==='Düz arabağ')?.qty,10,JSON.stringify(doubleRows));
 assert.equal(doubleRows.find(row=>row.name==='Palet Dayama Profili').qty,10);
 assert.equal(doubleRows.find(row=>row.name==='Palet Dayama L Parçası').qty,20);
 state.racks=[{...stopRack,b2b:{...stops,rowType:'single'},b2bLayout:{...stopRack.b2bLayout,rowCount:1}}];
