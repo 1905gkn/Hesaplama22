@@ -14,7 +14,8 @@ accessory_src="$project_root/assets/accessory-src"
 pallet_stop_glb="$dist_root/accessories/b2b-palet-dayama.glb"
 h_traverse_glb="$dist_root/accessories/b2b-h-travers.glb"
 tray_glb="$dist_root/accessories/b2b-tava.glb"
-cat "$accessory_src"/palet-dayama.* | base64 -d | gzip -dc > "$pallet_stop_glb"
+cp "$project_root/assets/b2b-palet-dayama-tek.glb" "$pallet_stop_glb"
+cp "$pallet_stop_glb" "$dist_root/b2b-palet-dayama-tek.glb"
 cat "$accessory_src"/h-travers.* | base64 -d | gzip -dc > "$h_traverse_glb"
 cat "$accessory_src"/tava.* | base64 -d | gzip -dc > "$tray_glb"
 
@@ -66,7 +67,7 @@ replaceRequired(oldFit, newFit, 'B2B kamera genişlik hesabı');
 // Aksesuar ürün GLB'lerini mevcut viewer model havuzuna ekle.
 replaceRequired(
 `          loader.loadAsync(source("b2b-sac-arabag")),\n        ]).finally(() => draco.dispose());`,
-`          loader.loadAsync(source("b2b-sac-arabag")),\n          loader.loadAsync(source("b2b-palet-dayama")),\n          loader.loadAsync(source("b2b-palet-dayama-cift")),\n          loader.loadAsync(source("b2b-h-travers")),\n          loader.loadAsync(source("b2b-tava")),\n          loader.loadAsync("/mr-zs-travers.glb?v=b2b-collection-zs-103"),\n          loader.loadAsync("/mr-tava.glb?v=b2b-collection-zs-103"),\n        ]).finally(() => draco.dispose());`,
+`          loader.loadAsync(source("b2b-sac-arabag")),\n          loader.loadAsync(source("b2b-palet-dayama-tek")),\n          loader.loadAsync(source("b2b-palet-dayama-cift")),\n          loader.loadAsync(source("b2b-h-travers")),\n          loader.loadAsync(source("b2b-tava")),\n          loader.loadAsync("/mr-zs-travers.glb?v=b2b-collection-zs-103"),\n          loader.loadAsync("/mr-tava.glb?v=b2b-collection-zs-103"),\n        ]).finally(() => draco.dispose());`,
 'B2B model yükleme listesi');
 replaceRequired(
 `      const [module, pallet, traverse, foot, straightTie] = await sharedModelsPromise;`,

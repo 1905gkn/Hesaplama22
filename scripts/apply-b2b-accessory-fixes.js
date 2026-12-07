@@ -52,10 +52,17 @@ build = replaceRequired(
   }
 
   doubleRowPalletStopModel(targetWidth) {
-    const source = this.models.doublePalletStop;
+    return this.palletStopMount(targetWidth, true);
+  }
+
+  palletStopMount(targetWidth, doubleRow = false) {
+    const source = doubleRow ? this.models.doublePalletStop : this.models.palletStop;
     source.updateMatrixWorld(true);
     const group = new THREE.Group();
-    const profileMinX = 20.11297, profileWidth = 2700, centerDepth = 331.24977, tieCenterZ = -47.97376;
+    const profileWidth = 2700;
+    const [profileMinX, mountDepth, mountZ] = doubleRow
+      ? [20.11297, 331.24977, -47.97376]
+      : [122.42816, 42.07736, -3960.02441];
     source.traverse(part => {
       if (!part.isMesh) return;
       const name = (part.name || "").replace(/_/g, " ").toUpperCase();
@@ -64,7 +71,7 @@ build = replaceRequired(
       const geometry = part.geometry.clone().applyMatrix4(part.matrixWorld);
       geometry.computeBoundingBox();
       const rightBracket = isBracket && geometry.boundingBox.min.x > profileMinX + profileWidth / 2;
-      geometry.translate(-profileMinX, -centerDepth, -tieCenterZ);
+      geometry.translate(-profileMinX, -mountDepth, -mountZ);
       if (isProfile) geometry.scale(targetWidth / profileWidth, 1, 1);
       if (rightBracket) geometry.translate(targetWidth - profileWidth, 0, 0);
       const mesh = new THREE.Mesh(geometry, part.material);
@@ -95,7 +102,7 @@ build = replaceRequired(
 build = replaceRequired(
   build,
   '          const stop = this.accessoryModel(this.models.palletStop, { x:clearWidth, y:163 * depthScale, z:90 }, false);',
-  '          if (this.options.rowType === "double" && this.accessoryRowIndex !== 0) return;\n          const doubleRowStop = this.options.rowType === "double";\n          const stop = doubleRowStop\n            ? this.doubleRowPalletStopModel(clearWidth)\n            : this.accessoryModel(this.models.palletStop, { x:clearWidth, y:163 * depthScale, z:90 }, false);',
+  '          if (this.options.rowType === "double" && this.accessoryRowIndex !== 0) return;\n          const doubleRowStop = this.options.rowType === "double";\n          const stop = doubleRowStop\n            ? this.doubleRowPalletStopModel(clearWidth)\n            : this.palletStopMount(clearWidth);',
   'Çift sıra palet dayama adedi ve modeli',
 );
 
