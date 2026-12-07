@@ -133,6 +133,9 @@ html=transformPlanMarkFonts(html);
 html=backMesh(html);
 html=b2bLiveInput(html);
 html=engineering(html);
+const mrDefaults = { mrDepth: 500, mrLevelGap: 500, mrFirstTraverse: 100 };
+html = html.replace(/(<input\b[^>]*\bid="(mrDepth|mrLevelGap|mrFirstTraverse)"[^>]*\bvalue=")[^"]*(")/g,
+  (_, start, id, end) => `${start}${mrDefaults[id]}${end}`);
 execFileSync(process.execPath,['scripts/verify-b2b-live-input-v486.mjs'],{stdio:'inherit'});
 // Both the static entry and API fallback must serve the same optimized runtime.
 fs.writeFileSync(serverPath,source.replace(match[2],Buffer.from(html,'utf8').toString('base64')));

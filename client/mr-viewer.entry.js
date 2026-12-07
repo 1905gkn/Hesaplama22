@@ -228,7 +228,9 @@ class MRViewer {
       const [upright, traverse, tray] = await Promise.all([
         loadFinishedPart("upright", this.config.uprightFinish),
         loadFinishedPart("traverse", this.config.traverseFinish),
-        loadFinishedPart("tray"),
+        this.config.accessories.some((item) => item.type === "tray" && item.levels.length)
+          ? loadFinishedPart("tray")
+          : null,
       ]);
       if (this.destroyed || token !== this.loadToken) return;
       this.disposeDimensions();
