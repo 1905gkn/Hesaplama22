@@ -233,10 +233,10 @@ class MRViewer {
           : null,
       ]);
       if (this.destroyed || token !== this.loadToken) return;
+      this.root.position.set(0, 0, 0);
       this.disposeDimensions();
       this.root.clear();
       const { modules, levels, width, depth, firstTraverse, levelGap, uprightHeight, uprightWidth, traverseHeight } = this.config;
-      this.root.position.set(0, 0, 0);
       const levelYs = Array.from({ length: levels }, (_, index) => firstTraverse + index * levelGap);
       const framePitch = width + uprightWidth;
       const totalWidth = modules * width + (modules + 1) * uprightWidth;
