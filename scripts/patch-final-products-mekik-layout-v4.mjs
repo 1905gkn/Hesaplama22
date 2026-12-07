@@ -121,7 +121,7 @@ const runtime = String.raw`<style data-rafex-final-products-mekik="v4">
       else if(item.type==='palletStop')return;
       if(name&&qty>0)out.push({item:name,spec:item.type==='tray'?String(Number(item.width)||300)+' mm':'Aksesuar',qty:Math.round(qty),unit:(labels&&labels.unitEach)||'adet'});
     });
-    b2bPalletStopParts(d.b2b,d.levels,rowCount,clear).forEach(function(row){out.push({item:row.name,spec:row.spec,qty:row.qty*multiplier,unit:(labels&&labels.unitEach)||'adet'});});
+    if(items.some(item=>item?.type==="palletStop"))b2bPalletStopParts(d.b2b,d.levels,rowCount,clear).forEach(function(row){out.push({item:row.name,spec:row.spec,qty:row.qty*multiplier,unit:(labels&&labels.unitEach)||'adet'});});
     var custom=Array.isArray(d.accessories)?d.accessories:[];
     custom.forEach(function(item){var qty=Math.max(0,Math.round(Number(item&&item.qty)||0))*multiplier;if(qty)out.push({item:String(item.name||'Aksesuar'),spec:String(item.code||'Aksesuar'),qty:qty,unit:(labels&&labels.unitEach)||'adet'});});
     return out;

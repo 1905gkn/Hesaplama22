@@ -76,7 +76,7 @@ const runtime = String.raw`<script data-rafex-user-request-v8="1">(function(){
       const itemName=item.type==='hTraverse'?'H Travers':'Tava';
       out.push({item:itemName,spec,code:spec,qty:Math.round(qty),unit:labels?.unitEach||'adet'});
     });
-    b2bPalletStopParts(d.b2b,d.levels,rows,clear).forEach(row=>out.push({item:row.name,spec:row.spec,qty:row.qty*mult,unit:labels?.unitEach||'adet'}));
+    if(d.b2b?.accessories?.some(item=>item?.type==="palletStop"))b2bPalletStopParts(d.b2b,d.levels,rows,clear).forEach(row=>out.push({item:row.name,spec:row.spec,qty:row.qty*mult,unit:labels?.unitEach||'adet'}));
     return out;
   }
   function merge(rows,row){const key=low(row.item)+'|'+low(row.spec);const f=rows.find(x=>low(x?.item)+'|'+low(x?.spec)===key);if(f)f.qty=(Number(f.qty)||0)+(Number(row.qty)||0);else rows.push({...row});}
