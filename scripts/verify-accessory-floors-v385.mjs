@@ -1,6 +1,8 @@
 import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
 import {transformViewerSource} from './accessory-floors-v385.mjs';
 const source=fs.readFileSync(process.argv[2]||'dist/b2b-viewer.patched.entry.js','utf8');assert.equal(transformViewerSource(source),source);
+assert(source.includes("numericLevel === 0 && this.models.palletStop"),"K1 must reach the native ground mount");
+assert(!/if\s*\(\s*Number\(humanLevel\)\s*===\s*0\s*\)\s*return/.test(source),"No early return before the K1 mount");
 const env={window:{dispatchEvent(){}},CustomEvent:class{},THREE:{Vector3:class{constructor(x,y,z){Object.assign(this,{x,y,z})}}},console};vm.createContext(env);
 vm.runInContext(source.replace(/^import .*;\s*$/gm,'')+'\nwindow.TestModel=B2BViewer;',env);
 const model=Object.create(env.window.TestModel.prototype);model.options=model.normalizeOptions({levels:4,firstPalletPosition:'ground',accessories:[{type:'palletStop',levels:[0,2]},{type:'tray',levels:[3]}]});

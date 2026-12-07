@@ -2,7 +2,6 @@ export function transformViewerSource(source){
  if(source.includes('/* accessory-floors-v385 */'))return source;
  const replace=(a,b)=>{if(source.split(a).length!==2)throw Error('v385 anchor '+a.slice(0,95));source=source.replace(a,b)};
  replace('level >= 1 && level <= 25','level >= (item.type === "palletStop" ? 0 : 1) && level <= 25');
- replace('levels.forEach((humanLevel) => {','levels.forEach((humanLevel) => {\n        if(Number(humanLevel)===0)return; // Ground stops retain their existing separate geometry.');
  replace(' const notes=[];',' const notes=[];\n if(Math.abs(from)<1&&options.firstPalletPosition!==\'traverse\'&&!tunnel&&(options.accessories||[]).some(item=>item.type===\'palletStop\'&&(item.levels||[]).some(value=>Number(value)===0)))notes.push(\'Palet dayama\');');
  replace('    const layer = new THREE.Group();\n    layer.name = "B2B 3D Ölçüler";','    const layer = new THREE.Group();\n    this.accessoryLabelledV385=new Set();\n    layer.name = "B2B 3D Ölçüler";');
  replace('    const notes=b2bAccessoryNotesV384(this.options,from,index=>this.traverseTop(index));',`    const support=from===0&&this.options.firstPalletPosition==='traverse'&&!(this.options.tunnelHeight>0)?this.traverseTop(0):from;

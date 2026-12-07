@@ -51,11 +51,29 @@ build = replaceRequired(
   `    return oriented;
   }
 
-  doubleRowPalletStopModel(targetWidth) {
-    return this.palletStopMount(targetWidth, true);
+  doubleRowPalletStopModel(targetWidth, section, leftEdge, mountCenter) {
+    const rearPosts = [];
+    const frame = section.children[0];
+    frame.updateMatrixWorld(true);
+    frame.traverse(post => {
+      if (!post.isMesh || !/AYAK|HRTD|UPRIGHT/i.test(post.name)) return;
+      const bounds = new THREE.Box3().setFromObject(post);
+      const size = bounds.getSize(new THREE.Vector3());
+      if (size.z < 500 || size.x > 250 || size.y > 250) return;
+      rearPosts.push({bounds, center:bounds.getCenter(new THREE.Vector3())});
+    });
+    const deepest = Math.max(...rearPosts.map(post => post.center.y));
+    const rearPair = rearPosts.filter(post => Math.abs(post.center.y - deepest) < 25).sort((a,b) => a.center.x - b.center.x);
+    const left = rearPair[0], right = rearPair.at(-1);
+    const mounting = left && right && left !== right ? {
+      depthScale: Math.max(1, 2 * (mountCenter - (left.center.y + right.center.y) / 2)) / 325,
+      leftOffset: left.bounds.max.x - leftEdge,
+      rightOffset: right.bounds.min.x - leftEdge - targetWidth
+    } : null;
+    return this.palletStopMount(targetWidth, true, mounting);
   }
 
-  palletStopMount(targetWidth, doubleRow = false) {
+  palletStopMount(targetWidth, doubleRow = false, mounting = null) {
     const source = doubleRow ? this.models.doublePalletStop : this.models.palletStop;
     source.updateMatrixWorld(true);
     const group = new THREE.Group();
@@ -75,7 +93,8 @@ build = replaceRequired(
       geometry.translate(-profileMinX, -mountDepth, -mountZ);
       if (isProfile) geometry.scale(targetWidth / profileWidth, 1, 1);
       if (rightMount) geometry.translate(targetWidth - profileWidth, 0, 0);
-      if (isTie) geometry.scale(1, (Math.max(0, this.options.rowGap) + 140) / 340, 1);
+      if (!isProfile && mounting) geometry.translate(rightMount ? mounting.rightOffset : mounting.leftOffset, 0, 0);
+      if (isTie) geometry.scale(1, mounting?.depthScale ?? (Math.max(0, this.options.rowGap) + 140) / 340, 1);
       const mesh = new THREE.Mesh(geometry, part.material);
       mesh.name = isTie ? "Düz Arabağ · Palet dayama bağlantısı" : isProfile ? "Palet Dayama Profili" : "L Parçası";
       if (isTie) mesh.userData.palletStopSupportTie = true;
@@ -105,7 +124,7 @@ build = replaceRequired(
 build = replaceRequired(
   build,
   '          const stop = this.accessoryModel(this.models.palletStop, { x:clearWidth, y:163 * depthScale, z:90 }, false);',
-  '          if (this.options.rowType === "double" && this.accessoryRowIndex !== 0) return;\n          const doubleRowStop = this.options.rowType === "double";\n          const stop = doubleRowStop\n            ? this.doubleRowPalletStopModel(clearWidth)\n            : this.palletStopMount(clearWidth);',
+  '          if (this.options.rowType === "double" && this.accessoryRowIndex !== 0) return;\n          const doubleRowStop = this.options.rowType === "double";\n          const stop = doubleRowStop\n            ? this.doubleRowPalletStopModel(clearWidth, section, clearLeft, frameDepth + this.options.rowGap / 2)\n            : this.palletStopMount(clearWidth);',
   'Çift sıra palet dayama adedi ve modeli',
 );
 
