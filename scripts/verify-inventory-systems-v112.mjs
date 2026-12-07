@@ -20,7 +20,7 @@ assert.equal(second.split('<script data-rafex-layout-inventory="v44">').length-1
 new vm.Script(runtime);
 const state={racks:[]};
 const host={dataset:{},classList:{remove(){}},innerHTML:''};
-const context=vm.createContext({fmt:String,m2LayoutState:state,m2LayoutSymbols:[],window:{rafexMrQuantitySummaryV42:()=>[{item:'MR ayak',qty:4,spec:'MR',unit:'adet'}]},document:{getElementById:()=>host,querySelectorAll:()=>[]}});
+const context=vm.createContext({fmt:String,m2B2BEffectiveFootHeight:rack=>rack.sideUprightHeight,m2LayoutState:state,m2LayoutSymbols:[],window:{rafexMrQuantitySummaryV42:()=>[{item:'MR ayak',qty:4,spec:'MR',unit:'adet'}]},document:{getElementById:()=>host,querySelectorAll:()=>[]}});
 const start=runtime.indexOf('  function esc('),end=runtime.indexOf('  function schedule(',start);
 vm.runInContext(baseline.slice(baseline.indexOf('      function b2bStraightTieCount'),baseline.indexOf('      function m2LevelDetail')),context);
 vm.runInContext(runtime.slice(start,end),context);
