@@ -2567,8 +2567,8 @@
         const maximum = Math.max(0, Number(levels ?? settings?.levels) || 0);
         return [...new Set((settings?.accessories || []).filter(item => item?.type === "palletStop").flatMap(item => (item.levels || []).map(Number)).filter(level => Number.isInteger(level) && level >= 0 && level <= maximum))];
       }
-      function b2bPalletStopParts(settings, levels, rowCount, sectionWidth) {
-        const qty = b2bPalletStopLevels(settings, levels).length * rowCount;
+      function b2bPalletStopParts(settings, levels, sectionWidth) {
+        const qty = b2bPalletStopLevels(settings, levels).length;
         return qty ? [
           {name:"Palet Dayama Profili",spec:sectionWidth > 0 ? `L ${fmt(sectionWidth)} mm` : "",qty},
           {name:"Palet Dayama L Parçası",spec:"",qty:qty * 2}

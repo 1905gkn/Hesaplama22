@@ -60,7 +60,7 @@ export function transform(html){
   // using their actual supporting beam index; their visible name follows the pallet level.
   replace(
     "[0, 250].forEach((baseHeight, groundIndex) => {\n              const stop = this.accessoryModel(this.models.palletStop, { x:clearWidth, y:163 * depthScale, z:90 }, false);\n              stop.name = groundIndex === 0 ? 'Palet Dayama ZEMIN' : 'Palet Dayama ZEMIN +250';\n              stop.position.set(clearLeft - 4 * sectionScale, 42 * depthScale, -(baseHeight + 45));\n              section.add(stop);\n            });",
-    "const stop = this.accessoryModel(this.models.palletStop, { x:clearWidth, y:163 * depthScale, z:90 }, false);\n            stop.name = 'Palet Dayama K1';\n            stop.position.set(clearLeft - 4 * sectionScale, 42 * depthScale, -(200 + 45));\n            section.add(stop);"
+    "const doubleGroundStop = this.options.rowType === 'double';\n            if (doubleGroundStop && this.accessoryRowIndex !== 0) return;\n            const stop = doubleGroundStop ? this.doubleRowPalletStopModel(clearWidth) : this.accessoryModel(this.models.palletStop, { x:clearWidth, y:163 * depthScale, z:90 }, false);\n            stop.name = 'Palet Dayama K1';\n            stop.position.set(doubleGroundStop ? clearLeft : clearLeft - 4 * sectionScale, doubleGroundStop ? frameDepth + this.options.rowGap / 2 : 42 * depthScale, -(doubleGroundStop ? 200 : 245));\n            section.add(stop);"
   );
   replace(
     "stop.name = `Palet Dayama K${humanLevel}`;",

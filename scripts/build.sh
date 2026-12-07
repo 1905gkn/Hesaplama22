@@ -18,6 +18,7 @@ cat "$accessory_src"/palet-dayama.* | base64 -d | gzip -dc > "$pallet_stop_glb"
 cat "$accessory_src"/h-travers.* | base64 -d | gzip -dc > "$h_traverse_glb"
 cat "$accessory_src"/tava.* | base64 -d | gzip -dc > "$tray_glb"
 
+cp "$project_root/assets/b2b-palet-dayama-cift.glb" "$dist_root/b2b-palet-dayama-cift.glb"
 test -s "$pallet_stop_glb"
 test -s "$h_traverse_glb"
 test -s "$tray_glb"
@@ -65,15 +66,15 @@ replaceRequired(oldFit, newFit, 'B2B kamera genişlik hesabı');
 // Aksesuar ürün GLB'lerini mevcut viewer model havuzuna ekle.
 replaceRequired(
 `          loader.loadAsync(source("b2b-sac-arabag")),\n        ]).finally(() => draco.dispose());`,
-`          loader.loadAsync(source("b2b-sac-arabag")),\n          loader.loadAsync(source("b2b-palet-dayama")),\n          loader.loadAsync(source("b2b-h-travers")),\n          loader.loadAsync(source("b2b-tava")),\n          loader.loadAsync("/mr-zs-travers.glb?v=b2b-collection-zs-103"),\n          loader.loadAsync("/mr-tava.glb?v=b2b-collection-zs-103"),\n        ]).finally(() => draco.dispose());`,
+`          loader.loadAsync(source("b2b-sac-arabag")),\n          loader.loadAsync(source("b2b-palet-dayama")),\n          loader.loadAsync(source("b2b-palet-dayama-cift")),\n          loader.loadAsync(source("b2b-h-travers")),\n          loader.loadAsync(source("b2b-tava")),\n          loader.loadAsync("/mr-zs-travers.glb?v=b2b-collection-zs-103"),\n          loader.loadAsync("/mr-tava.glb?v=b2b-collection-zs-103"),\n        ]).finally(() => draco.dispose());`,
 'B2B model yükleme listesi');
 replaceRequired(
 `      const [module, pallet, traverse, foot, straightTie] = await sharedModelsPromise;`,
-`      const [module, pallet, traverse, foot, straightTie, palletStop, hTraverse, tray, mrTraverse, mrTray] = await sharedModelsPromise;`,
+`      const [module, pallet, traverse, foot, straightTie, palletStop, doublePalletStop, hTraverse, tray, mrTraverse, mrTray] = await sharedModelsPromise;`,
 'B2B model destructuring');
 replaceRequired(
 `        straightTie: straightTie.scene.clone(true),\n      };`,
-`        straightTie: straightTie.scene.clone(true),\n        palletStop: palletStop.scene.clone(true),\n        hTraverse: hTraverse.scene.clone(true),\n        tray: tray.scene.clone(true),\n        mrTraverse: mrTraverse.scene.clone(true),\n        mrTray: mrTray.scene.clone(true),\n      };`,
+`        straightTie: straightTie.scene.clone(true),\n        palletStop: palletStop.scene.clone(true),\n        doublePalletStop: doublePalletStop.scene.clone(true),\n        hTraverse: hTraverse.scene.clone(true),\n        tray: tray.scene.clone(true),\n        mrTraverse: mrTraverse.scene.clone(true),\n        mrTray: mrTray.scene.clone(true),\n      };`,
 'B2B viewer model map');
 
 replaceRequired(

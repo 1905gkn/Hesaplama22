@@ -413,7 +413,7 @@ class B2BViewer {
       const leftX=SOURCE_CLEAR_LEFT*localScale,rightX=leftX+spec.sectionWidth,moduleHeight=Math.max(500,this.uprightHeight());
       const stopLevels=new Set((spec.accessories||[]).filter(item=>item.type==="palletStop").flatMap(item=>item.levels));
       const supports=[...stopLevels].flatMap(level=>{
-        if(level===0)return spec.tunnelHeight>0?[]:[40];
+        if(level===0)return spec.tunnelHeight>0?[]:[200];
         if(level>spec.levels)return [];
         const height=this.traverseTop(level-1);
         return height>spec.tunnelHeight?[height]:[];

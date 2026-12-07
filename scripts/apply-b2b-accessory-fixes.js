@@ -51,61 +51,25 @@ build = replaceRequired(
   `    return oriented;
   }
 
-  doubleRowPalletStopModel(source, targetX, rowGap, targetZ = 90) {
-    const raw = source.clone(true);
-    raw.updateMatrixWorld(true);
+  doubleRowPalletStopModel(targetWidth) {
+    const source = this.models.doublePalletStop;
+    source.updateMatrixWorld(true);
     const group = new THREE.Group();
-    const gap = Math.max(0, Number(rowGap) || 0);
-    const profileDepth = Math.min(80, gap);
-    const sideDepth = Math.max(0, (gap - profileDepth) / 2);
-    const sourceWidth = 2700;
-    const sx = targetX / sourceWidth;
-    let profilePart = null;
-    const lugParts = [];
-
-    raw.traverse((part) => {
-      if (!part.isMesh || !part.geometry) return;
-      const name = (part.name || "").toLocaleUpperCase("tr-TR");
-      if (name.includes("TC PROFIL")) profilePart = part;
-      else if (name.includes("L PARCA")) lugParts.push(part);
-    });
-
-    if (!profilePart) return this.accessoryModel(source, { x:targetX, y:gap, z:targetZ }, false);
-
-    const cloneMaterials = (part) => {
-      const materials = Array.isArray(part.material) ? part.material : [part.material];
-      const adjusted = materials.map((base) => {
-        const material = base.clone();
-        material.metalness = Math.max(.18, Number(material.metalness) || 0);
-        material.roughness = Math.max(.42, Number(material.roughness) || 0);
-        return material;
-      });
-      return Array.isArray(part.material) ? adjusted : adjusted[0];
-    };
-
-    const addMappedMesh = (part, yFrom, yTo) => {
-      const targetDepth = Math.max(0, yTo - yFrom);
-      if (targetDepth <= .01) return;
-      const geometry = part.geometry.clone();
-      geometry.applyMatrix4(part.matrixWorld);
+    const profileMinX = 20.11297, profileWidth = 2700, centerDepth = 331.24977, tieCenterZ = -47.97376;
+    source.traverse(part => {
+      if (!part.isMesh) return;
+      const name = (part.name || "").replace(/_/g, " ").toUpperCase();
+      const isProfile = name.includes("TC PROFIL"), isBracket = name.includes("L PARÇA") || name.includes("L PARCA");
+      if (!isProfile && !isBracket) return;
+      const geometry = part.geometry.clone().applyMatrix4(part.matrixWorld);
       geometry.computeBoundingBox();
-      const bounds = geometry.boundingBox;
-      const sourceDepth = Math.max(1, bounds.max.y - bounds.min.y);
-      const sourceHeight = Math.max(1, bounds.max.z - bounds.min.z);
-      geometry.translate(0, -bounds.min.y, -bounds.min.z);
-      geometry.scale(sx, targetDepth / sourceDepth, -targetZ / sourceHeight);
-      geometry.translate(0, yFrom, 0);
-      const mesh = new THREE.Mesh(geometry, cloneMaterials(part));
-      mesh.name = part.name || "Palet Dayama Parçası";
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
+      const rightBracket = isBracket && geometry.boundingBox.min.x > profileMinX + profileWidth / 2;
+      geometry.translate(-profileMinX, -centerDepth, -tieCenterZ);
+      if (isProfile) geometry.scale(targetWidth / profileWidth, 1, 1);
+      if (rightBracket) geometry.translate(targetWidth - profileWidth, 0, 0);
+      const mesh = new THREE.Mesh(geometry, part.material);
+      mesh.name = isProfile ? "Palet Dayama Profili" : "L Parçası";
       group.add(mesh);
-    };
-
-    addMappedMesh(profilePart, sideDepth, sideDepth + profileDepth);
-    lugParts.forEach((part) => {
-      addMappedMesh(part, 0, sideDepth);
-      addMappedMesh(part, sideDepth + profileDepth, gap);
     });
     return group;
   }
@@ -131,14 +95,14 @@ build = replaceRequired(
 build = replaceRequired(
   build,
   '          const stop = this.accessoryModel(this.models.palletStop, { x:clearWidth, y:163 * depthScale, z:90 }, false);',
-  '          if (this.options.rowType === "double" && this.accessoryRowIndex !== 0) return;\n          const doubleRowStop = this.options.rowType === "double";\n          const stop = doubleRowStop\n            ? this.doubleRowPalletStopModel(this.models.palletStop, clearWidth, this.options.rowGap, 90)\n            : this.accessoryModel(this.models.palletStop, { x:clearWidth, y:163 * depthScale, z:90 }, false);',
+  '          if (this.options.rowType === "double" && this.accessoryRowIndex !== 0) return;\n          const doubleRowStop = this.options.rowType === "double";\n          const stop = doubleRowStop\n            ? this.doubleRowPalletStopModel(clearWidth)\n            : this.accessoryModel(this.models.palletStop, { x:clearWidth, y:163 * depthScale, z:90 }, false);',
   'Çift sıra palet dayama adedi ve modeli',
 );
 
 build = replaceRequired(
   build,
   '          stop.position.set(clearLeft - 4 * sectionScale, 42 * depthScale, -(supportTop + 40));',
-  '          const stopY = doubleRowStop ? frameDepth : 42 * depthScale;\n          stop.position.set(clearLeft - 4 * sectionScale, stopY, -(supportTop + 40));',
+  '          const stopY = doubleRowStop ? frameDepth + this.options.rowGap / 2 : 42 * depthScale;\n          stop.position.set(doubleRowStop ? clearLeft : clearLeft - 4 * sectionScale, stopY, -(doubleRowStop ? this.traverseTop(level) : supportTop + 40));',
   'Çift sıra palet dayama orta konumu',
 );
 

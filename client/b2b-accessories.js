@@ -281,9 +281,19 @@
     if (!viewer || viewer.__rafexAccessoryPlacementV2 || typeof viewer.addAccessories !== 'function') return viewer;
     viewer.__rafexAccessoryPlacementV2 = true;
 
+    const addNativeAccessories = viewer.addAccessories;
     viewer.addAccessories = function (section, sectionScale, depthScale) {
       const items = Array.isArray(this.options.accessories) ? this.options.accessories : [];
       if (!items.length) return;
+      const useNativeStops = typeof this.doubleRowPalletStopModel === 'function';
+      const stops = useNativeStops ? items.filter(item => item.type === 'palletStop') : [];
+      if (stops.length) {
+        const options = this.options;
+        try {
+          this.options = {...options, accessories:stops, collectionFloors:[]};
+          addNativeAccessories.call(this, section, sectionScale, depthScale);
+        } finally { this.options = options; }
+      }
       const clearLeft = 126.70318603515625 * sectionScale;
       const clearWidth = this.options.sectionWidth;
       const frontBeamY = TRAVERSE_FRONT_OFFSET * depthScale;
@@ -291,6 +301,7 @@
       const beamSeatSpan = Math.max(100, rearBeamY - frontBeamY);
 
       items.forEach((accessory) => {
+        if (useNativeStops && accessory.type === 'palletStop') return;
         const levels = Array.isArray(accessory.levels) ? accessory.levels : [];
         levels.forEach((humanLevel) => {
           const level = Math.max(0, Math.min(14, Math.round(Number(humanLevel) || 1) - 1));
