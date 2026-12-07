@@ -136,6 +136,8 @@ html=engineering(html);
 const mrDefaults = { mrDepth: 500, mrLevelGap: 500, mrFirstTraverse: 100 };
 html = html.replace(/(<input\b[^>]*\bid="(mrDepth|mrLevelGap|mrFirstTraverse)"[^>]*\bvalue=")[^"]*(")/g,
   (_, start, id, end) => `${start}${mrDefaults[id]}${end}`);
+html = html.replace(/Number\(\$\("(mrDepth|mrLevelGap|mrFirstTraverse)"\)\?\.value\)\|\|(?:800|1000|200)(?!\d)/g,
+  (_, id) => `(Number($(${JSON.stringify(id)})?.value || ${mrDefaults[id]}))`);
 execFileSync(process.execPath,['scripts/verify-b2b-live-input-v486.mjs'],{stdio:'inherit'});
 // Both the static entry and API fallback must serve the same optimized runtime.
 fs.writeFileSync(serverPath,source.replace(match[2],Buffer.from(html,'utf8').toString('base64')));

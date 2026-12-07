@@ -236,6 +236,7 @@ class MRViewer {
       this.disposeDimensions();
       this.root.clear();
       const { modules, levels, width, depth, firstTraverse, levelGap, uprightHeight, uprightWidth, traverseHeight } = this.config;
+      this.root.position.set(0, 0, 0);
       const levelYs = Array.from({ length: levels }, (_, index) => firstTraverse + index * levelGap);
       const framePitch = width + uprightWidth;
       const totalWidth = modules * width + (modules + 1) * uprightWidth;
@@ -284,7 +285,7 @@ class MRViewer {
       this.root.position.z -= this.center.z;
       this.root.position.y -= this.bounds.min.y;
       this.root.updateMatrixWorld(true);
-      this.bounds.setFromObject(this.root);
+      this.bounds.translate(this.root.position);
       this.bounds.getCenter(this.center);
       this.bounds.getSize(this.size);
       this.addDimensions(levelYs, totalWidth, depth, uprightHeight);

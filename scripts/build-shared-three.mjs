@@ -41,7 +41,10 @@ for(const [entry,file,constant] of [
   if(file==='konsol-viewer.js')fs.writeFileSync(entry,fs.readFileSync(entry,'utf8').replaceAll('globalThis.__rafexKonsolLoadType || next.loadType','next.loadType || globalThis.__rafexKonsolLoadType').replace('const visualUprightHeight = visualTopArmSupport + visualTopExtension;','const visualUprightHeight = Math.max(o.height, visualTopArmSupport);'));
   const selected591=file==='mr-viewer.js'?'dist/mr-viewer.patched.entry.js':entry;
   const input596=fs.readFileSync(selected591,'utf8');
-  const prepared=file==='b2b-viewer.js'?transformAccessoryFinishes(input596):file==='mr-viewer.js'?transformMrConnectors596(input596):input596;
+  const prepared=file==='b2b-viewer.js'?transformAccessoryFinishes(input596):file==='mr-viewer.js'?transformMrConnectors596(input596)
+    .replace('bounded(config.firstTraverse, 200, 0, 5000)', 'String(config.firstTraverse).trim() === "0" ? 0 : bounded(config.firstTraverse, 100, 0, 5000)')
+    .replace('bounded(config.levelGap, 1000, 100, 5000)', 'bounded(config.levelGap, 500, 100, 5000)')
+    .replace('bounded(config.depth, 800, 300, 2500)', 'bounded(config.depth, 500, 300, 2500)'):input596;
   const source593=transformViewerSource593(prepared,file.replace('-viewer.js',''));
   const input591={stdin:{contents:source593,resolveDir:root+(selected591.startsWith('dist/')&&file!=='mr-viewer.js'?'/dist':'/client'),sourcefile:file}};
   const result=await build({absWorkingDir:root,...input591,bundle:true,format:'iife',minify:true,target:'es2022',write:false,plugins:[plugin]});
