@@ -1,6 +1,7 @@
 export function translateAccessoryText591(source,language='tr'){
  if(typeof source!=='string'||!['en','fr'].includes(language))return source;
  const fr=language==='fr',rows=[
+ ['Toplama katı emniyet pimi','Picking level safety pin','Goupille de sécurité du niveau de picking'],
  ['Toplama katı ZS travers','Picking level ZS beam','Lisse ZS de niveau de picking'],
  ['Toplama katı kutu travers','Picking level box beam','Lisse caisson de niveau de picking'],
  ['Toplama katı tavası','Picking level shelf panel','Plateau de niveau de picking'],

@@ -10,6 +10,7 @@ for (const required of [
   "rafexB2BCollectionProductRowsV110",
   "Toplama Katı ZS Travers",
   "Toplama Katı Tava",
+  "add('Toplama Katı Emniyet Pimi','EPHR',traverseQty*2)",
   "2*rows*multiplier",
   "b2bTrayWidthCounts(clear,trayWidth)",
   "m2CorporateBomRows=bom",

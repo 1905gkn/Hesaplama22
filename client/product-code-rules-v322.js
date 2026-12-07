@@ -95,7 +95,7 @@
     if(name==='ayak pabucu'&&/kaynaklı/i.test(text))return weldedShoe(p?.width);
     if(name==='şim')return shim(p?.width);
     if(name==='kimyasal dübel')return 'KLDM12110';
-    if(name==='emniyet pimi')return 'EPHR';
+    if(name==='emniyet pimi'||name==='toplama katı emniyet pimi')return 'EPHR';
     if(name==='ayak takımı'){
       const h=text.match(/Yükseklik\s+([\d.]+)\s*mm/i),d=text.match(/Derinlik\s+([\d.]+)\s*mm/i);
       return h&&d?frame(text,Number(h[1].replaceAll('.','')),Number(d[1].replaceAll('.',''))):'';
@@ -152,6 +152,7 @@
     return '';
   }
   function split(spec){
+    if(String(spec||'').trim()==='EPHR')return {code:'EPHR',description:''};
     const text=String(spec||''),match=text.match(/^((?:HR\d+|CCT\d+|APKHR\d+|SIMK?\d+|KLDM12110|EPHR|YDS\d+|HRKT\d+|MRKT\d+|ZTmR\d+|ZTHR\d+|TCC\d+|TZS\d+|DP\d{1,2}D[EA]\d+|DR\d{2}[EA](?:200|250|300)|DPR[EA]?\d{2}|KR\d{2}D[EA]ST|UTTC90\d+200H|PDTDH\d+|TYKHR120|LPHR(?:090|100|120|127|140)|ACP3000|ACP2500040060200E|ACSKZ\d+(?:090|100|120|127|140)150|DAB90\d+))\s*·\s*([\s\S]*)$/);
     return match?{code:match[1],description:match[2]}:{code:'',description:text};
   }

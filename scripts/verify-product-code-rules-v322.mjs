@@ -22,6 +22,8 @@ assert.equal(rules.codeFor('Travers','950 mm · Kutu40.80.2,0 ST52'),'HRKT095008
 assert.equal(rules.codeFor('Travers','Kutu80x40x2,0 ST52 · 950 mm','mr'),'MRKT0950080040200');
 assert.equal(rules.codeFor('Travers','ST52 50×70×1,5 · 1.350 mm','drive'),'HRKT1350070050150');
 assert.equal(rules.codeFor('ZS Travers','ZS35 · 2 mm · H 55 mm · L 550 mm'),'ZTmR350550200');
+assert.equal(rules.codeFor('Toplama Katı Emniyet Pimi',''),'EPHR');
+assert.equal(rules.split('EPHR').code,'EPHR');
 assert.equal(rules.codeFor('Toplama Katı ZS Travers','ZS35 · 2 mm · L 550 mm'),'ZTHR350550200');
 assert.equal(rules.codeFor('Tava','250 × 600 mm · 1,50 mm'),'TCC2500600150');
 assert.equal(rules.codeFor('Tava','250 × 1.100 mm · 0,60 mm','mr'),'TZS2501100060');

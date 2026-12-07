@@ -351,7 +351,9 @@ const inventoryRuntime = `
         if(tunnel>0&&bottom<tunnel)return;
         var trayWidth=[200,250,300].includes(Number(floor&&floor.trayWidth))?Number(floor.trayWidth):300;
         var trayThickness=Number(floor&&floor.trayThickness)||.8;
-        out.push({name:'Toplama Katı ZS Travers',qty:2*rowCount,spec:traverseType+' · '+decimalText(traverseThickness)+' mm · L '+textNumber(clearWidth)+' mm',unit:'adet'});
+        var traverseQty=2*rowCount;
+        out.push({name:'Toplama Katı Emniyet Pimi',qty:traverseQty*2,spec:'',unit:'adet'});
+        out.push({name:'Toplama Katı ZS Travers',qty:traverseQty,spec:traverseType+' · '+decimalText(traverseThickness)+' mm · L '+textNumber(clearWidth)+' mm',unit:'adet'});
         b2bTrayWidthCounts(clearWidth,trayWidth).forEach(function([width,count]){
           out.push({name:'Toplama Katı Tava',qty:count*rowCount,spec:(Number(layout.frameDepth)>0?textNumber(width)+' × '+textNumber(layout.frameDepth):textNumber(width))+' mm · '+decimalText(trayThickness)+' mm',unit:'adet'});
         });

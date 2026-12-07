@@ -63,6 +63,7 @@ assert.match(context.rows('b2b').find(row=>row.name==='Ayak takımı').spec,/Yü
 b2b.b2b.collectionLevels={enabled:true,groundGap:430,floors:[{traverse:'ZS55|1.5',trayWidth:300,trayThickness:.8,height:500},{traverse:'ZS65|2',trayWidth:250,trayThickness:1,height:500}]};
 let collectionRows=context.rows('b2b').filter(row=>row.name.startsWith('Toplama Katı'));
 assert.deepEqual(JSON.parse(JSON.stringify(collectionRows)),[
+ {name:'Toplama Katı Emniyet Pimi',spec:'',unit:'adet',qty:8},
  {name:'Toplama Katı Tava',spec:'200 × 1.100 mm · 1 mm',unit:'adet',qty:1},
  {name:'Toplama Katı Tava',spec:'250 × 1.100 mm · 1 mm',unit:'adet',qty:10},
  {name:'Toplama Katı Tava',spec:'300 × 1.100 mm · 0,8 mm',unit:'adet',qty:9},
