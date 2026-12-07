@@ -11,7 +11,7 @@ for (const required of [
   "Toplama Katı ZS Travers",
   "Toplama Katı Tava",
   "2*rows*multiplier",
-  "trayCount(clear,trayWidth)*rows*multiplier",
+  "b2bTrayWidthCounts(clear,trayWidth)",
   "m2CorporateBomRows=bom",
   "m2DirectLayoutProductRows=direct",
 ]) {

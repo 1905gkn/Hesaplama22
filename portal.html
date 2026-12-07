@@ -2563,6 +2563,14 @@
         if(count===2)return[Math.round(height*.4),Math.round(height*.8)];
         return Array.from({length:count},(_,index)=>Math.round(height*(index+1)/(count+1)));
       }
+      function b2bTrayWidthCounts(clearWidth, requestedWidth) {
+        const clear = Math.max(0, Math.round(Number(clearWidth) || 0));
+        const width = [200,250,300].includes(Number(requestedWidth)) ? Number(requestedWidth) : 300;
+        const full = Math.floor(clear / width), remainder = clear - full * width;
+        const counts = full ? [[width, full]] : [];
+        if (remainder >= 50) counts.push([remainder, 1]);
+        return counts;
+      }
       function b2bPalletStopLevels(settings, levels) {
         const maximum = Math.max(0, Number(levels ?? settings?.levels) || 0);
         return [...new Set((settings?.accessories || []).filter(item => item?.type === "palletStop").flatMap(item => (item.levels || []).map(Number)).filter(level => Number.isInteger(level) && level >= 0 && level <= maximum))];

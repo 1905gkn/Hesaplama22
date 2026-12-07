@@ -55,7 +55,6 @@ const runtime = String.raw`<style data-rafex-user-request-v5="1">
   const unit=(labels)=>labels?.unitEach||'adet';
   const rank=(name)=>typeof window.rafexProductRank==='function'?window.rafexProductRank(name):50;
   const stableSort=(rows)=>(rows||[]).map((row,index)=>({row,index})).sort((a,b)=>rank(a.row?.item||a.row?.name)-rank(b.row?.item||b.row?.name)||a.index-b.index).map(x=>x.row);
-  const trayPieces=(clear,width)=>{clear=Math.max(0,Math.round(Number(clear)||0));width=[200,250,300].includes(Number(width))?Number(width):300;const full=Math.floor(clear/width),rem=clear-full*width;return full+(rem>=50?1:0);};
 
   function standardAccessoryRows(entry,labels){
     const d=entry?.drawing||entry||{};if(!(d.b2bLayout||d.b2b))return [];
@@ -67,8 +66,7 @@ const runtime = String.raw`<style data-rafex-user-request-v5="1">
       if(item.type==='hTraverse'){
         const qty=normal*rowCount*mult;if(qty)out.push({item:'H Travers',spec:'H TRAVERS',qty,unit:unit(labels)});
       }else if(item.type==='tray'){
-        const width=[200,250,300].includes(Number(item.width))?Number(item.width):300;
-        const qty=normal*Math.max(1,trayPieces(clear,width))*rowCount*mult;if(qty)out.push({item:'Tava',spec:width+' mm',qty,unit:unit(labels)});
+        b2bTrayWidthCounts(clear,item.width).forEach(([width,count])=>{const qty=normal*count*rowCount*mult;if(qty)out.push({item:'Tava',spec:width+' mm',qty,unit:unit(labels)});});
       }
     });
     return out;

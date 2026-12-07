@@ -17,7 +17,6 @@ const runtime = String.raw`<script data-rafex-b2b-collection-products="v110">(fu
   function fmtDecimal(value){return String(Number(value)||0).replace('.',',')}
   function rowCount(d){return Math.max(1,Number(d&&d.b2bLayout&&d.b2bLayout.rowCount)||(d&&d.b2b&&d.b2b.rowType==='double'?2:1))}
   function clearWidth(d){return Math.max(0,Math.round(Number(d&&d.b2bLayout&&d.b2bLayout.sectionWidth)||Number(d&&d.totalWidth)||0))}
-  function trayCount(clear,width){clear=Math.max(0,Math.round(Number(clear)||0));width=[200,250,300].includes(Number(width))?Number(width):300;var full=Math.floor(clear/width),rem=clear-full*width;return full+(rem>=50?1:0)}
   function collectionRows(entry,labels){
     var d=entry&&entry.drawing?entry.drawing:entry||{},collection=d&&d.b2b&&d.b2b.collectionLevels;
     if(!collection||collection.enabled!==true||!Array.isArray(collection.floors))return [];
@@ -27,7 +26,7 @@ const runtime = String.raw`<script data-rafex-b2b-collection-products="v110">(fu
       var traverse=String(floor&&floor.traverse||'').split('|'),traverseType=traverse[0]||'',traverseThickness=Number(traverse[1])||1.5;
       var trayWidth=[200,250,300].includes(Number(floor&&floor.trayWidth))?Number(floor.trayWidth):300,trayThickness=Number(floor&&floor.trayThickness)||.8;
       if(traverseType)add(traverseType.startsWith('Kutu')?'Toplama Katı Kutu Travers':'Toplama Katı ZS Travers',traverseType+' · '+fmtDecimal(traverseThickness)+' mm · L '+clear.toLocaleString('tr-TR')+' mm',2*rows*multiplier);
-      add('Toplama Katı Tava',trayWidth+' mm · '+fmtDecimal(trayThickness)+' mm',trayCount(clear,trayWidth)*rows*multiplier);
+      b2bTrayWidthCounts(clear,trayWidth).forEach(function([width,count]){add('Toplama Katı Tava',width+' mm · '+fmtDecimal(trayThickness)+' mm',count*rows*multiplier);});
     });
     return Array.from(map.values());
   }

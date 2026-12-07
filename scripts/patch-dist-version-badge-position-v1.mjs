@@ -319,12 +319,6 @@ const inventoryRuntime = `
     try{if(typeof structuredClone==='function')return structuredClone(value);}catch(e){}
     try{return JSON.parse(JSON.stringify(value));}catch(e){return value;}
   }
-  function trayPieceCount(clearWidth,trayWidth){
-    clearWidth=Math.max(0,n(clearWidth));
-    trayWidth=[200,250,300].includes(n(trayWidth))?n(trayWidth):300;
-    var full=Math.floor(clearWidth/trayWidth),remainder=clearWidth-full*trayWidth;
-    return full+(remainder>=50?1:0);
-  }
   function b2bAccessoryRows(rack){
     var out=[],state=rack&&rack.b2b||{},layout=rack&&rack.b2bLayout||{};
     var rowCount=Math.max(1,n(layout.rowCount)||(state.rowType==='double'?2:1));
@@ -335,9 +329,12 @@ const inventoryRuntime = `
       if(!levels)return;
       var qty=levels*rowCount,name='',spec='Aksesuar';
       if(item.type==='tray'){
-        qty*=Math.max(1,trayPieceCount(clearWidth,item.width));
-        name='Tava';spec=textNumber(n(item.width)||300)+' mm';
-        if(Number(layout.frameDepth)>0&&Number(item.thickness)>0)spec=textNumber(n(item.width)||300)+' × '+textNumber(layout.frameDepth)+' mm · '+decimalText(item.thickness)+' mm';
+        b2bTrayWidthCounts(clearWidth,item.width).forEach(function([width,count]){
+          var size=textNumber(width)+' mm';
+          if(Number(layout.frameDepth)>0&&Number(item.thickness)>0)size=textNumber(width)+' × '+textNumber(layout.frameDepth)+' mm · '+decimalText(item.thickness)+' mm';
+          out.push({name:'Tava',qty:qty*count,spec:size,unit:'adet'});
+        });
+        return;
       }else if(item.type==='hTraverse')name='H Travers';
       else if(item.type==='palletStop')return;
       if(name&&qty>0)out.push({name:name,qty:qty,spec:spec,unit:'adet'});
@@ -355,8 +352,9 @@ const inventoryRuntime = `
         var trayWidth=[200,250,300].includes(Number(floor&&floor.trayWidth))?Number(floor.trayWidth):300;
         var trayThickness=Number(floor&&floor.trayThickness)||.8;
         out.push({name:'Toplama Katı ZS Travers',qty:2*rowCount,spec:traverseType+' · '+decimalText(traverseThickness)+' mm · L '+textNumber(clearWidth)+' mm',unit:'adet'});
-        var trayQty=trayPieceCount(clearWidth,trayWidth)*rowCount;
-        if(trayQty)out.push({name:'Toplama Katı Tava',qty:trayQty,spec:(Number(layout.frameDepth)>0?textNumber(trayWidth)+' × '+textNumber(layout.frameDepth):textNumber(trayWidth))+' mm · '+decimalText(trayThickness)+' mm',unit:'adet'});
+        b2bTrayWidthCounts(clearWidth,trayWidth).forEach(function([width,count]){
+          out.push({name:'Toplama Katı Tava',qty:count*rowCount,spec:(Number(layout.frameDepth)>0?textNumber(width)+' × '+textNumber(layout.frameDepth):textNumber(width))+' mm · '+decimalText(trayThickness)+' mm',unit:'adet'});
+        });
       });
     }
     return out;

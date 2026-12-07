@@ -103,10 +103,6 @@ const runtime = String.raw`<style data-rafex-final-products-mekik="v4">
     }).map(function(x){return x.row;});
   }
 
-  function trayPieces(clear,width){
-    clear=Math.max(0,Math.round(Number(clear)||0));width=[200,250,300].includes(Number(width))?Number(width):300;
-    var full=Math.floor(clear/width),rem=clear-full*width;return full+(rem>=50?1:0);
-  }
   function b2bAccessories(entry,labels){
     var d=entry&&entry.drawing?entry.drawing:entry||{};
     if(!(d.b2bLayout||d.b2b))return [];
@@ -116,10 +112,13 @@ const runtime = String.raw`<style data-rafex-final-products-mekik="v4">
     items.forEach(function(item){
       var levels=new Set((item&&item.levels||[]).map(Number).filter(Number.isFinite)).size;if(!levels)return;
       var qty=levels*rowCount*multiplier,name='';
-      if(item.type==='tray'){qty*=Math.max(1,trayPieces(clear,item.width));name='Tava';}
+      if(item.type==='tray'){
+        b2bTrayWidthCounts(clear,item.width).forEach(function([width,count]){out.push({item:'Tava',spec:width+' mm',qty:qty*count,unit:(labels&&labels.unitEach)||'adet'});});
+        return;
+      }
       else if(item.type==='hTraverse')name='H Travers';
       else if(item.type==='palletStop')return;
-      if(name&&qty>0)out.push({item:name,spec:item.type==='tray'?String(Number(item.width)||300)+' mm':'Aksesuar',qty:Math.round(qty),unit:(labels&&labels.unitEach)||'adet'});
+      if(name&&qty>0)out.push({item:name,spec:'Aksesuar',qty:Math.round(qty),unit:(labels&&labels.unitEach)||'adet'});
     });
     if(items.some(item=>item?.type==="palletStop"))b2bPalletStopParts(d.b2b,d.levels,clear).forEach(function(row){out.push({item:row.name,spec:row.spec,qty:row.qty*multiplier,unit:(labels&&labels.unitEach)||'adet'});});
     var custom=Array.isArray(d.accessories)?d.accessories:[];
@@ -166,7 +165,7 @@ const runtime = String.raw`<style data-rafex-final-products-mekik="v4">
   function layoutAccessoryRows(){
     var rows=[];try{
       (m2LayoutState&&m2LayoutState.racks||[]).filter(function(r){return systemOfRack(r)==='b2b';}).forEach(function(rack){
-        b2bAccessories({drawing:rack,rackCount:1},{unitEach:'adet'}).forEach(function(r){var found=rows.find(function(x){return x.name===r.item&&x.spec===r.spec;});if(found)found.qty+=r.qty;else rows.push({name:r.item+(r.spec&&r.spec!=='Aksesuar'?' · '+r.spec:''),spec:r.spec,qty:r.qty});});
+        b2bAccessories({drawing:rack,rackCount:1},{unitEach:'adet'}).forEach(function(r){var name=r.item+(r.spec&&r.spec!=='Aksesuar'?' · '+r.spec:'');var found=rows.find(function(x){return x.name===name&&x.spec===r.spec;});if(found)found.qty+=r.qty;else rows.push({name:name,spec:r.spec,qty:r.qty});});
       });
     }catch(e){}return rows;
   }

@@ -31,7 +31,6 @@ const runtime = String.raw`<script data-rafex-user-request-v8="1">(function(){
   const freePage=()=>document.getElementById('page')?.classList.contains('rafex-free-drawing-page')===true;
   const systemOf=(entry)=>{const d=entry?.drawing||entry||{},x=String(entry?.rafexSystem||entry?.__rafexSystem||d.rafexSystem||'').toLowerCase();if(x==='b2b'||x==='mekik2')return x;return d.b2bLayout||d.b2b?'b2b':'mekik2';};
   const rowCountOf=(d)=>Math.max(1,Number(d?.b2bLayout?.rowCount)||(d?.b2b?.rowType==='double'?2:1));
-  const trayPieces=(clear,width)=>{clear=Math.max(0,Math.round(Number(clear)||0));width=[200,250,300].includes(Number(width))?Number(width):300;const full=Math.floor(clear/width),rem=clear-full*width;return full+(rem>=50?1:0);};
   const palletHeightAt=(b,level)=>Number(b?.palletHeights?.[level])||Number(b?.palletHeight)||1200;
   const clearanceAt=(b,level)=>Number.isFinite(Number(b?.levelClearances?.[level]))?Number(b.levelClearances[level]):Number(b?.palletTraverseGap)||200;
   const traverseHeight=(b)=>Number(b?.traverseHeight)||140;
@@ -71,7 +70,10 @@ const runtime = String.raw`<script data-rafex-user-request-v8="1">(function(){
       const placements=visibleAccessoryPlacements(d,item);if(!placements.length)return;let qty=placements.length*rows*mult,spec='';
       if(item.type==='palletStop')return;
       else if(item.type==='hTraverse')spec='H TRAVERS';
-      else if(item.type==='tray'){const w=[200,250,300].includes(Number(item.width))?Number(item.width):300;qty*=Math.max(1,trayPieces(clear,w));spec=w+' mm';}
+      else if(item.type==='tray'){
+        b2bTrayWidthCounts(clear,item.width).forEach(([width,count])=>out.push({item:'Tava',spec:width+' mm',qty:qty*count,unit:labels?.unitEach||'adet'}));
+        return;
+      }
       else return;
       const itemName=item.type==='hTraverse'?'H Travers':'Tava';
       out.push({item:itemName,spec,code:spec,qty:Math.round(qty),unit:labels?.unitEach||'adet'});

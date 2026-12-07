@@ -37,6 +37,10 @@ const singleRows=context.rows('b2b');
 assert(!singleRows.some(row=>row.name==='Düz arabağ'));
 assert.equal(singleRows.find(row=>row.name==='Palet Dayama Profili').qty,5);
 assert.equal(singleRows.find(row=>row.name==='Palet Dayama L Parçası').qty,10);
+state.racks=[{...stopRack,b2b:{rowType:'double',accessories:[{type:'tray',width:200,thickness:.6,levels:[1,2]}]},b2bLayout:{...stopRack.b2bLayout,frameDepth:1100}}];
+const trays=context.rows('b2b').filter(row=>row.name==='Tava');
+assert.equal(trays.find(row=>row.spec==='200 × 1.100 mm · 0,6 mm').qty,52);
+assert.equal(trays.find(row=>row.spec==='100 × 1.100 mm · 0,6 mm').qty,4);
 const channel={bays:2,levels:3,depth:4,palW:1200,plan:{feet:[1100,1100],braces:[500]},systemType:'fifo'};
 const all=[{id:1,rafexSystem:'b2b',levels:3,b2bLayout:{rowCount:1,sectionWidth:2700},b2b:{}},{...channel,id:2,rafexSystem:'mekik2'},{...channel,id:3,rafexSystem:'drive'},{id:4,rafexSystem:'mr',b2bLayout:{}},{id:5,rafexSystem:'konsol',konsol:{count:2,levels:4,side:'single',height:4000,arm:1000}},{id:6}];
 for(const system of ['b2b','mekik2','drive','mr','konsol','unknown']){
@@ -59,7 +63,8 @@ assert.match(context.rows('b2b').find(row=>row.name==='Ayak takımı').spec,/Yü
 b2b.b2b.collectionLevels={enabled:true,groundGap:430,floors:[{traverse:'ZS55|1.5',trayWidth:300,trayThickness:.8,height:500},{traverse:'ZS65|2',trayWidth:250,trayThickness:1,height:500}]};
 let collectionRows=context.rows('b2b').filter(row=>row.name.startsWith('Toplama Katı'));
 assert.deepEqual(JSON.parse(JSON.stringify(collectionRows)),[
- {name:'Toplama Katı Tava',spec:'250 × 1.100 mm · 1 mm',unit:'adet',qty:11},
+ {name:'Toplama Katı Tava',spec:'200 × 1.100 mm · 1 mm',unit:'adet',qty:1},
+ {name:'Toplama Katı Tava',spec:'250 × 1.100 mm · 1 mm',unit:'adet',qty:10},
  {name:'Toplama Katı Tava',spec:'300 × 1.100 mm · 0,8 mm',unit:'adet',qty:9},
  {name:'Toplama Katı ZS Travers',spec:'ZS55 · 1,5 mm · L 2.700 mm',unit:'adet',qty:2},
  {name:'Toplama Katı ZS Travers',spec:'ZS65 · 2 mm · L 2.700 mm',unit:'adet',qty:2}

@@ -12,7 +12,6 @@ const runtime=String.raw`<script data-rafex-user-request-v6="1">(function(){
   if(window.__rafexUserRequestV6)return;window.__rafexUserRequestV6=true;
   const low=(v)=>String(v||'').toLocaleLowerCase('tr-TR');
   const systemOf=(r)=>String(r?.rafexSystem||'').toLowerCase()==='b2b'||r?.b2bLayout||r?.b2b?'b2b':'mekik2';
-  const trayPieces=(clear,width)=>{clear=Math.max(0,Math.round(Number(clear)||0));width=[200,250,300].includes(Number(width))?Number(width):300;const full=Math.floor(clear/width),rem=clear-full*width;return full+(rem>=50?1:0)};
   function accessoryRows(){
     const map=new Map();
     try{(m2LayoutState?.racks||[]).filter(r=>systemOf(r)==='b2b').forEach(r=>{
@@ -21,7 +20,13 @@ const runtime=String.raw`<script data-rafex-user-request-v6="1">(function(){
       (Array.isArray(r?.b2b?.accessories)?r.b2b.accessories:[]).forEach(item=>{
         const levels=[...new Set((item?.levels||[]).map(Number).filter(Number.isFinite))],ground=levels.includes(0),normal=levels.filter(n=>n>=1).length;let name='',qty=0,spec='';
         if(item.type==='hTraverse'){name='H Travers';spec='H TRAVERS';qty=normal*rowCount;}
-        else if(item.type==='tray'){const w=[200,250,300].includes(Number(item.width))?Number(item.width):300;name='Tava';spec=w+' mm';qty=normal*Math.max(1,trayPieces(clear,w))*rowCount;}
+        else if(item.type==='tray'){
+          b2bTrayWidthCounts(clear,item.width).forEach(([width,count])=>{
+            const key='Tava|'+width,cur=map.get(key)||{name:'Tava · '+width+' mm',qty:0};
+            cur.qty+=normal*count*rowCount;map.set(key,cur);
+          });
+          return;
+        }
         if(!name||!qty)return;const key=name+'|'+spec,cur=map.get(key)||{name:name+(spec?' · '+spec:''),qty:0};cur.qty+=qty;map.set(key,cur);
       });
     });}catch{}
