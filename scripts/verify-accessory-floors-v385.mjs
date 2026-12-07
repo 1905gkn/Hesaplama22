@@ -1,12 +1,27 @@
 import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
 import {transformViewerSource} from './accessory-floors-v385.mjs';
 const source=fs.readFileSync(process.argv[2]||'dist/b2b-viewer.patched.entry.js','utf8');assert.equal(transformViewerSource(source),source);
-assert(source.includes("numericLevel === 0 && this.models.palletStop"),"K1 must reach the native ground mount");
+assert(source.includes("stop.name='Palet Dayama K1'"),"K1 must reach the native ground mount");
 assert(!/if\s*\(\s*Number\(humanLevel\)\s*===\s*0\s*\)\s*return/.test(source),"No early return before the K1 mount");
 const env={window:{dispatchEvent(){}},CustomEvent:class{},THREE:{Vector3:class{constructor(x,y,z){Object.assign(this,{x,y,z})}}},console};vm.createContext(env);
 vm.runInContext(source.replace(/^import .*;\s*$/gm,'')+'\nwindow.TestModel=B2BViewer;',env);
 const model=Object.create(env.window.TestModel.prototype);model.options=model.normalizeOptions({levels:4,firstPalletPosition:'ground',accessories:[{type:'palletStop',levels:[0,2]},{type:'tray',levels:[3]}]});
 assert.deepEqual(Array.from(model.options.accessories[0].levels),[0,2]);
+const groundParts=[];
+const stubStop=()=>({position:{set(){}},traverse(){}});
+const groundModel=Object.create(env.window.TestModel.prototype);
+groundModel.addCollectionShelves=()=>{};
+groundModel.palletStopMount=stubStop;
+groundModel.doubleRowPalletStopModel=stubStop;
+groundModel.models={palletStop:{}};
+for(const rowType of ['single','double']){
+ groundModel.options=groundModel.normalizeOptions({rowType,levels:4,firstPalletPosition:'ground',accessories:[{type:'palletStop',levels:[0]}]});
+ groundModel.accessoryRowIndex=0;
+ const section={add(stop){groundParts.push(stop.name);}};
+ groundModel.addAccessories(section,1,1);
+ if(rowType==='double'){groundModel.accessoryRowIndex=1;groundModel.addAccessories(section,1,1);}
+}
+assert.deepEqual(groundParts,['Palet Dayama K1','Palet Dayama K1'],'K1 renders once in either row type');
 model.traverseBottom=i=>1000+i*1300;model.traverseTop=i=>1125+i*1300;
 const labels=[];model.addLine=()=>{};model.addPoint=()=>{};model.addDimensionLabel=(_l,_x,_y,height,text)=>labels.push({height,text});model.accessoryLabelledV385=new Set();
 model.addVerticalDimension({},0,0,0,1000,'Z+TRAVERS · 1.000 mm',0);
