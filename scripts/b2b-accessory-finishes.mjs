@@ -40,8 +40,10 @@ export function transformAccessoryFinishes(source){
 
 export function finishPalletStop(root,color,THREE){
  const material=new THREE.MeshLambertMaterial({color,emissive:color,emissiveIntensity:.22,side:THREE.DoubleSide});
+ const tieMaterial=root.children.some(mesh=>mesh.userData.palletStopSupportTie)?new THREE.MeshStandardMaterial({color:0xaeb8bd,metalness:.42,roughness:.44}):null;
  root.traverse(mesh=>{
   if(!mesh.isMesh)return;
+  if(mesh.userData.palletStopSupportTie){mesh.material=tieMaterial;return;}
   mesh.material=Array.isArray(mesh.material)?mesh.material.map(()=>material):material;
   mesh.userData.palletStopColor=color;
  });

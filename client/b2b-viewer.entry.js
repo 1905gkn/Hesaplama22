@@ -414,9 +414,9 @@ class B2BViewer {
       const stopLevels=new Set((spec.accessories||[]).filter(item=>item.type==="palletStop").flatMap(item=>item.levels));
       const supports=[...stopLevels].flatMap(level=>{
         if(level===0)return spec.tunnelHeight>0?[]:[200];
-        if(level>spec.levels)return [];
-        const height=this.traverseTop(level-1);
-        return height>spec.tunnelHeight?[height]:[];
+        const lastLevel=spec.levels-(spec.firstPalletPosition==="traverse"?0:1);
+        if(level>lastLevel||this.traverseBottom(level-1)<spec.tunnelHeight)return [];
+        return [this.traverseTop(level-1)];
       });
       const standard=Array.from({length:spec.straightTieCount},(_,index)=>spec.straightTiePositions[index]||moduleHeight*(index+1)/(spec.straightTieCount+1));
       for(const height of supports){
@@ -425,7 +425,7 @@ class B2BViewer {
         for(let index=1;index<standard.length;index++)if(Math.abs(standard[index]-height)<Math.abs(standard[nearest]-height))nearest=index;
         standard.splice(nearest,1);
       }
-      const positions=[...supports,...standard].sort((a,b)=>a-b);
+      const positions=standard.sort((a,b)=>a-b);
       for(const [index,height] of positions.entries()){
         [leftX,rightX].forEach((x,side)=>{
           const worldX=moduleX+x,key=`${Math.round(worldX)}:${Math.round(height)}`;if(seen.has(key))return;seen.add(key);
@@ -980,7 +980,7 @@ window.RafexB2BViewer = {
     if(seating?.frameDepth>0&&typeof model.centerAccessoryBetweenTraverses==='function'){const nativeCenter=model.centerAccessoryBetweenTraverses;model.centerAccessoryBetweenTraverses=function(object,section,level,depth){return nativeCenter.call(this,object,section,level,/^Tava /.test(object.name)?Math.max(1,seating.frameDepth-(seating.beamDepth||63)):depth);};}
     const result=[];
     try{model.update(model.options,true);content.updateMatrixWorld(true);const frame=new THREE.Box3();content.traverse(m=>{if(m.isMesh&&/AYAK|HRTD|UPRIGHT/i.test(m.name)){const b=new THREE.Box3().setFromObject(m);if(b.max.y-b.min.y>model.options.footHeight*.5)frame.union(b);}});if(frame.isEmpty())frame.setFromObject(content);const center=frame.getCenter(new THREE.Vector3());
-      content.traverse(m=>{if(!m.isMesh)return;let accessory=false,wire=null,tray=null,stop=false;for(let at=m;at&&at!==content;at=at.parent)if(/Palet Dayama|H Travers|^Tava |Toplama|Kat Teli|^Düz Arabağ /i.test(at.name)){accessory=true;if(/Palet Dayama/i.test(at.name))stop=true;if(/Kat Teli/i.test(at.name))wire=at;if(/(?:^Tava |Toplama Tava)/i.test(at.name))tray=at;}if(!accessory)return;const g=m.geometry.clone().applyMatrix4(m.matrixWorld);if(m.matrixWorld.determinant()<0){if(!g.index)g.setIndex(Array.from({length:g.attributes.position.count},(_,i)=>i));const ix=g.index.array;for(let i=0;i<ix.length;i+=3)[ix[i+1],ix[i+2]]=[ix[i+2],ix[i+1]];}g.translate(-center.x,0,-center.z);if((wire||tray)&&seating?.frameDepth>0){const b=new THREE.Box3().setFromObject(wire||tray),z=(b.min.z+b.max.z)/2-center.z,depth=b.max.z-b.min.z,target=(seating.rowCenters||[z]).reduce((a,v)=>Math.abs(v-z)<Math.abs(a-z)?v:a,(seating.rowCenters||[z])[0]);if(depth>0){g.translate(0,0,-z);g.scale(1,1,(tray?Math.max(1,seating.frameDepth-(seating.beamDepth||63)+20):seating.frameDepth)/depth);g.translate(0,0,target);}}g.scale(.001,.001,.001);g.computeBoundingBox();g.computeBoundingSphere();const mat=Array.isArray(m.material)?m.material[0]:m.material;result.push({geometry:g,color:stop?(m.userData.palletStopColor??COLORS[model.options.traverseColor]??COLORS.ral1007):tray?0xaeb8bd:(mat?.color?.getHex?.()??0xaeb8bd),palletStop:stop,name:m.name,sourceKey:m.geometry.uuid+JSON.stringify([0,1,2,4,5,6,8,9,10].map(i=>m.matrixWorld.elements[i]))+JSON.stringify([!!tray,!!wire,seating?.frameDepth,seating?.beamDepth])});});return result;
+      content.traverse(m=>{if(!m.isMesh)return;let accessory=false,wire=null,tray=null,stop=false;for(let at=m;at&&at!==content;at=at.parent)if(/Palet Dayama|H Travers|^Tava |Toplama|Kat Teli|^Düz Arabağ /i.test(at.name)){accessory=true;if(/Palet Dayama/i.test(at.name))stop=true;if(/Kat Teli/i.test(at.name))wire=at;if(/(?:^Tava |Toplama Tava)/i.test(at.name))tray=at;}if(!accessory)return;const g=m.geometry.clone().applyMatrix4(m.matrixWorld);if(m.matrixWorld.determinant()<0){if(!g.index)g.setIndex(Array.from({length:g.attributes.position.count},(_,i)=>i));const ix=g.index.array;for(let i=0;i<ix.length;i+=3)[ix[i+1],ix[i+2]]=[ix[i+2],ix[i+1]];}g.translate(-center.x,0,-center.z);if((wire||tray)&&seating?.frameDepth>0){const b=new THREE.Box3().setFromObject(wire||tray),z=(b.min.z+b.max.z)/2-center.z,depth=b.max.z-b.min.z,target=(seating.rowCenters||[z]).reduce((a,v)=>Math.abs(v-z)<Math.abs(a-z)?v:a,(seating.rowCenters||[z])[0]);if(depth>0){g.translate(0,0,-z);g.scale(1,1,(tray?Math.max(1,seating.frameDepth-(seating.beamDepth||63)+20):seating.frameDepth)/depth);g.translate(0,0,target);}}g.scale(.001,.001,.001);g.computeBoundingBox();g.computeBoundingSphere();const mat=Array.isArray(m.material)?m.material[0]:m.material;result.push({geometry:g,color:m.userData.palletStopSupportTie?0xaeb8bd:stop?(m.userData.palletStopColor??COLORS[model.options.traverseColor]??COLORS.ral1007):tray?0xaeb8bd:(mat?.color?.getHex?.()??0xaeb8bd),palletStop:stop&&!m.userData.palletStopSupportTie,name:m.name,sourceKey:m.geometry.uuid+JSON.stringify([0,1,2,4,5,6,8,9,10].map(i=>m.matrixWorld.elements[i]))+JSON.stringify([!!tray,!!wire,seating?.frameDepth,seating?.beamDepth])});});return result;
     }finally{const gs=new Set(),ms=new Set();content.traverse(m=>{if(m.isMesh){if(!sharedGeometry.has(m.geometry))gs.add(m.geometry);for(const mat of Array.isArray(m.material)?m.material:[m.material])if(!sharedMaterials.has(mat))ms.add(mat);}});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());content.clear();}
   },
 
