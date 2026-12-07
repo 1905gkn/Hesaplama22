@@ -7,8 +7,9 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 const SOURCE_CLEAR_LEFT = 126.70318603515625;
 const SOURCE_SECTION_WIDTH = 2700;
 const SOURCE_LEVEL_STEP = 1200;
-const SOURCE_DEPTH = 1200;
-const SOURCE_FRAME_DEPTH = 1242.1502685546875;
+const SOURCE_PALLET_DEPTH_MAX = 1241.6959228515625;
+const SOURCE_FRAME_DEPTH_MIN = 116.41129302978516;
+const SOURCE_FRAME_DEPTH_MAX = 1167.1944580078125;
 const SOURCE_PALLET_DEPTH_MIN = 41.540748596191406;
 const SOURCE_TRAVERSE_BEAM_BOTTOM = 69.90718;
 const SOURCE_TRAVERSE_BEAM_HEIGHT = 119.97255;
@@ -251,10 +252,10 @@ class B2BViewer {
       moduleSpecs.forEach((spec,moduleIndex)=>{
         this.options=spec;
         const sectionScale=spec.sectionWidth/SOURCE_SECTION_WIDTH;
-        const frameDepth=Math.max(100,spec.palletDepth-spec.frontPalletGap-spec.rearPalletGap),depthScale=frameDepth/SOURCE_FRAME_DEPTH;
+        const frameDepth=Math.max(100,spec.palletDepth-spec.frontPalletGap-spec.rearPalletGap),depthScale=frameDepth/(SOURCE_FRAME_DEPTH_MAX-SOURCE_FRAME_DEPTH_MIN);
         const targetHeight=Math.max(500,this.uprightHeight()),verticalScale=targetHeight/5006.16;
         const section=new THREE.Group();section.name=`B2B Değişken Bölüm ${moduleIndex+1}`;
-        const frame=this.models.module.clone(true);this.stripFrameSupports(frame);frame.scale.set(sectionScale,depthScale,verticalScale);this.preserveUprightThickness(frame,sectionScale);this.applyRackMaterials(frame);section.add(frame);
+        const frame=this.models.module.clone(true);this.stripFrameSupports(frame);frame.scale.set(sectionScale,depthScale,verticalScale);frame.position.y=-SOURCE_FRAME_DEPTH_MIN*depthScale;this.preserveUprightThickness(frame,sectionScale);this.applyRackMaterials(frame);section.add(frame);
         const explicit=spec.frameHeights?.[rowIndex],special=Math.max(targetHeight,Number(spec.endFrameHeight)||targetHeight);
         const left=Math.max(targetHeight,Number(explicit?.left)||(moduleIndex===0?special:targetHeight)),right=Math.max(targetHeight,Number(explicit?.right)||(moduleIndex===moduleSpecs.length-1?special:targetHeight));
         this.resizeEndFrames(frame,targetHeight,left,right);
@@ -451,7 +452,7 @@ class B2BViewer {
         traverse.scale.set(sectionScale, depthScale, verticalScale);
         traverse.position.set(
           SOURCE_TRAVERSE_X_OFFSET * sectionScale,
-          depthOffset * depthScale,
+          (depthOffset - SOURCE_FRAME_DEPTH_MIN) * depthScale,
           SOURCE_TRAVERSE_BEAM_BOTTOM * verticalScale - this.traverseBottom(level),
         );
         if (side === 0) {
@@ -510,7 +511,7 @@ class B2BViewer {
         const x = SOURCE_CLEAR_LEFT * sectionScale + gap + position * (palletWidth + gap);
         const levelPalletHeight = this.palletHeightAt(level);
         const loadHeightScale = levelPalletHeight / 966.1927337646484;
-        const loadDepthScale = palletDepth / SOURCE_DEPTH;
+        const loadDepthScale = palletDepth / (SOURCE_PALLET_DEPTH_MAX - SOURCE_PALLET_DEPTH_MIN);
         const load = this.models.pallet.clone(true);
         load.name = `B2B Paletli Yük K${level + 1}-${position + 1}`;
         load.position.set(x - 30.177644729614258, -this.options.frontPalletGap - SOURCE_PALLET_DEPTH_MIN * loadDepthScale, SOURCE_LOAD_BOTTOM * loadHeightScale - loadBottom);
