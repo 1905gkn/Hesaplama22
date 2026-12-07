@@ -95,7 +95,16 @@
     if(name==='ayak pabucu'&&/kaynaklı/i.test(text))return weldedShoe(p?.width);
     if(name==='şim')return shim(p?.width);
     if(name==='kimyasal dübel')return 'KLDM12110';
+    if(name==='klipsli dübel'&&/^8\s*[×x]\s*75\s*mm$/i.test(text.trim()))return 'KLDM08075';
+    if(name==='mr emniyet pimi')return 'EPMR';
     if(name==='emniyet pimi'||name==='toplama katı emniyet pimi')return 'EPHR';
+    if(name==='mr ayak toplama'||name==='mr ayak'){
+      const match=text.match(/^MR\s*60\s*·\s*(\d+(?:[,.]\d+)?)\s*mm.*·\s*H\s+([\d.]+)\s*[×x]\s*D\s+([\d.]+)\s*mm$/i);
+      if(!match)return '';
+      const height=localizedInteger(match[2]),depth=localizedInteger(match[3]),gauge=thickness(match[1]);
+      return height>=1500&&height<=5000&&depth>=300&&depth<=900&&['150','200'].includes(gauge)
+        ? 'MR060'+fixed(height,4)+fixed(depth,4)+gauge : '';
+    }
     if(name==='ayak takımı'){
       const h=text.match(/Yükseklik\s+([\d.]+)\s*mm/i),d=text.match(/Derinlik\s+([\d.]+)\s*mm/i);
       return h&&d?frame(text,Number(h[1].replaceAll('.','')),Number(d[1].replaceAll('.',''))):'';
@@ -153,7 +162,7 @@
   }
   function split(spec){
     if(String(spec||'').trim()==='EPHR')return {code:'EPHR',description:''};
-    const text=String(spec||''),match=text.match(/^((?:HR\d+|CCT\d+|APKHR\d+|SIMK?\d+|KLDM12110|EPHR|YDS\d+|HRKT\d+|MRKT\d+|ZTmR\d+|ZTHR\d+|TCC\d+|TZS\d+|DP\d{1,2}D[EA]\d+|DR\d{2}[EA](?:200|250|300)|DPR[EA]?\d{2}|KR\d{2}D[EA]ST|UTTC90\d+200H|PDTDH\d+|TYKHR120|LPHR(?:090|100|120|127|140)|ACP3000|ACP2500040060200E|ACSKZ\d+(?:090|100|120|127|140)150|DAB90\d+))\s*·\s*([\s\S]*)$/);
+    const text=String(spec||''),match=text.match(/^((?:MR060\d{11}|HR\d+|CCT\d+|APKHR\d+|SIMK?\d+|KLDM(?:12110|08075)|EPHR|EPMR|YDS\d+|HRKT\d+|MRKT\d+|ZTmR\d+|ZTHR\d+|TCC\d+|TZS\d+|DP\d{1,2}D[EA]\d+|DR\d{2}[EA](?:200|250|300)|DPR[EA]?\d{2}|KR\d{2}D[EA]ST|UTTC90\d+200H|PDTDH\d+|TYKHR120|LPHR(?:090|100|120|127|140)|ACP3000|ACP2500040060200E|ACSKZ\d+(?:090|100|120|127|140)150|DAB90\d+))\s*·\s*([\s\S]*)$/);
     return match?{code:match[1],description:match[2]}:{code:'',description:text};
   }
   root.rafexProductCodeRulesV322=Object.freeze({dimension,thickness,shim,weldedShoe,profileData,frame,ccBeam,boxBeam,zsBeam,tray,yds,driveRail,driveDepthProfile,driveGuideRail,codeFor,split,anchor:'KLDM12110',safetyPin:'EPHR'});

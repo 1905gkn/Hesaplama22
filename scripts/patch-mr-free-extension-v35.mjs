@@ -1267,14 +1267,24 @@ ${fitFunctionV49}`;
       var uprightQty=(modules+(rack.sharedFootWith?0:1))*rowCount;uprights.set(uprightKey,(uprights.get(uprightKey)||0)+uprightQty);traverses.set(traverseKey,(traverses.get(traverseKey)||0)+modules*levels*2*rowCount);
       (settings.accessories||[]).filter(function(item){return item&&item.type==='tray';}).forEach(function(item){var selectedLevels=new Set((item.levels||[]).map(Number).filter(function(level){return level>=1&&level<=levels;}));if(!selectedLevels.size)return;mrTrayPieces(width,item.width).forEach(function(piece){var key=mrNumber(piece)+' × '+mrNumber(depth)+' mm'+(Number(item.thickness)>0?' · '+String(Number(item.thickness)).replace('.',',')+' mm':'');trays.set(key,(trays.get(key)||0)+modules*selectedLevels.size*rowCount);});});
     });
-    var rows=[];uprights.forEach(function(qty,spec){rows.push({item:'MR Ayak Toplama',spec:spec,qty:qty});});traverses.forEach(function(qty,spec){var code=window.rafexProductCodeRulesV322?.codeFor('ZS Travers',spec,'mr');rows.push({item:'ZS Travers',spec:code?code+' · '+spec:spec,qty:qty});});trays.forEach(function(qty,spec){var code=window.rafexProductCodeRulesV322?.codeFor('Tava',spec,'mr');rows.push({item:'Tava',spec:code?code+' · '+spec:spec,qty:qty});});return rows;
+    var rows=[],anchorQty=0,pinQty=0;
+    function add(item,spec,qty){
+      var code=window.rafexProductCodeRulesV322?.codeFor(item,spec,'mr');
+      rows.push({item:item,spec:code?code+' · '+spec:spec,qty:qty});
+    }
+    uprights.forEach(function(qty,spec){add('MR Ayak Toplama',spec,qty);anchorQty+=2*qty;});
+    if(anchorQty)add('Klipsli dübel','8 × 75 mm',anchorQty);
+    traverses.forEach(function(qty,spec){add('ZS Travers',spec,qty);pinQty+=2*qty;});
+    if(pinQty)add('MR emniyet pimi','ZS Travers',pinQty);
+    trays.forEach(function(qty,spec){add('Tava',spec,qty);});
+    return rows;
   }
   window.rafexMrQuantitySummaryV42=mrQuantitySummary;
   var originalLayoutProductsV42=typeof m2LayoutProductRows==='function'?m2LayoutProductRows:window.m2LayoutProductRows,originalCorporateBomV42=typeof m2CorporateBomRows==='function'?m2CorporateBomRows:window.m2CorporateBomRows;
   var exactLayoutProductsV42=function(){
     var withoutColumns=function(rows){return(rows||[]).filter(function(row){return !/^Kolon(?:\b|\s*·)/i.test(String(row?.name||''));});};
     if(typeof m2ActiveModule==='undefined'||m2ActiveModule!=='mr')return withoutColumns(originalLayoutProductsV42?.apply(this,arguments)||[]);
-    var exact=mrQuantitySummary(m2LayoutState.racks).map(function(row){return{name:row.item+' · '+row.spec,qty:row.qty};}),other=withoutColumns(originalLayoutProductsV42?.apply(this,arguments)||[]).filter(function(row){var name=String(row?.name||'');return !name.startsWith('MR Ayak Toplama')&&!name.startsWith('ZS Travers')&&!name.startsWith('Tava');});return exact.concat(other);
+    var exact=mrQuantitySummary(m2LayoutState.racks).map(function(row){return{name:row.item+' · '+row.spec,qty:row.qty};}),other=withoutColumns(originalLayoutProductsV42?.apply(this,arguments)||[]).filter(function(row){var name=String(row?.name||'');return !name.startsWith('MR Ayak Toplama')&&!name.startsWith('ZS Travers')&&!name.startsWith('Tava')&&!name.startsWith('MR emniyet pimi')&&!name.includes('KLDM08075');});return exact.concat(other);
   };
   var exactCorporateBomV42=function(entry,labels){
     var drawing=entry?.drawing||entry;if(!isMr(drawing))return originalCorporateBomV42?.apply(this,arguments)||[];

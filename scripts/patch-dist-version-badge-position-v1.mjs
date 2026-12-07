@@ -471,7 +471,14 @@ const inventoryRuntime = `
     });
     if(!targetSystem||targetSystem==='common')accessories().forEach(function(row){add(row.name||row.item,row.qty,row.spec,row.unit);});
     var order=['Ayak takımı','Ayak Profili','Ayak profili','Ayak pabucu','Şim','Kimyasal dübel','Travers','Emniyet pimi','Düz arabağ','Tava','H Travers','Palet Dayama','Ray','Palet yastığı','Arka stoper','Forklift stoperi','Giriş konsolu','Yatay çapraz seti','Hafif deprem çaprazı','Ağır deprem çaprazı','UAKS ayak koruma','UAKZ ayak koruma','Bariyer koruma','Klipsli dübel'];
-    return Array.from(map.values()).sort(function(a,b){var ai=order.indexOf(a.name),bi=order.indexOf(b.name);if(ai<0)ai=999;if(bi<0)bi=999;return ai-bi||a.name.localeCompare(b.name,'tr')||a.spec.localeCompare(b.spec,'tr');});
+    function productOrder(row){
+      if(row.name==='MR Ayak Toplama')return -4;
+      if(row.name==='Klipsli dübel'&&row.spec.startsWith('KLDM08075 · '))return -3;
+      if(row.name==='ZS Travers')return -2;
+      if(row.name==='MR emniyet pimi')return -1;
+      var index=order.indexOf(row.name);return index<0?999:index;
+    }
+    return Array.from(map.values()).sort(function(a,b){return productOrder(a)-productOrder(b)||a.name.localeCompare(b.name,'tr')||a.spec.localeCompare(b.spec,'tr');});
   }
   function inventoryPdfPages(types,labels){
     var pages=[],systems=[['b2b','B2B ÜRÜNLERİ'],['mekik2','MEKİK ÜRÜNLERİ'],['drive','DRIVE-IN ÜRÜNLERİ'],['mr','MR ÜRÜNLERİ'],['konsol','KONSOL KOLLU ÜRÜNLERİ'],['unknown','SİSTEM BİLGİSİ EKSİK'],['common','SERBEST ALAN AKSESUARLARI']];
