@@ -339,9 +339,10 @@ const inventoryRuntime = `
         name='Tava';spec=textNumber(n(item.width)||300)+' mm';
         if(Number(layout.frameDepth)>0&&Number(item.thickness)>0)spec=textNumber(n(item.width)||300)+' × '+textNumber(layout.frameDepth)+' mm · '+decimalText(item.thickness)+' mm';
       }else if(item.type==='hTraverse')name='H Travers';
-      else if(item.type==='palletStop')name='Palet Dayama';
+      else if(item.type==='palletStop')return;
       if(name&&qty>0)out.push({name:name,qty:qty,spec:spec,unit:'adet'});
     });
+    b2bPalletStopParts(state,rack?.levels,rowCount,clearWidth).forEach(function(row){out.push({...row,unit:'adet'});});
     var collection=state.collectionLevels;
     if(collection&&collection.enabled===true&&Array.isArray(collection.floors)){
       var cursor=Math.max(0,n(collection.groundGap)),tunnel=Math.max(0,n(state.tunnelHeight));

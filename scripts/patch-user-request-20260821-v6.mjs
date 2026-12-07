@@ -20,8 +20,7 @@ const runtime=String.raw`<script data-rafex-user-request-v6="1">(function(){
       const clear=Math.max(0,Number(r?.b2bLayout?.sectionWidth)||Number(r?.totalWidth)||0);
       (Array.isArray(r?.b2b?.accessories)?r.b2b.accessories:[]).forEach(item=>{
         const levels=[...new Set((item?.levels||[]).map(Number).filter(Number.isFinite))],ground=levels.includes(0),normal=levels.filter(n=>n>=1).length;let name='',qty=0,spec='';
-        if(item.type==='palletStop'){name='Palet Dayama';spec='PALET DAYAMA';qty=(normal+(ground?2:0))*rowCount;}
-        else if(item.type==='hTraverse'){name='H Travers';spec='H TRAVERS';qty=normal*rowCount;}
+        if(item.type==='hTraverse'){name='H Travers';spec='H TRAVERS';qty=normal*rowCount;}
         else if(item.type==='tray'){const w=[200,250,300].includes(Number(item.width))?Number(item.width):300;name='Tava';spec=w+' mm';qty=normal*Math.max(1,trayPieces(clear,w))*rowCount;}
         if(!name||!qty)return;const key=name+'|'+spec,cur=map.get(key)||{name:name+(spec?' · '+spec:''),qty:0};cur.qty+=qty;map.set(key,cur);
       });

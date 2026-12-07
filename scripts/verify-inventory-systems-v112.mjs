@@ -20,9 +20,22 @@ assert.equal(second.split('<script data-rafex-layout-inventory="v44">').length-1
 new vm.Script(runtime);
 const state={racks:[]};
 const host={dataset:{},classList:{remove(){}},innerHTML:''};
-const context=vm.createContext({m2LayoutState:state,m2LayoutSymbols:[],window:{rafexMrQuantitySummaryV42:()=>[{item:'MR ayak',qty:4,spec:'MR',unit:'adet'}]},document:{getElementById:()=>host,querySelectorAll:()=>[]}});
+const context=vm.createContext({fmt:String,m2LayoutState:state,m2LayoutSymbols:[],window:{rafexMrQuantitySummaryV42:()=>[{item:'MR ayak',qty:4,spec:'MR',unit:'adet'}]},document:{getElementById:()=>host,querySelectorAll:()=>[]}});
 const start=runtime.indexOf('  function esc('),end=runtime.indexOf('  function schedule(',start);
+vm.runInContext(baseline.slice(baseline.indexOf('      function b2bStraightTieCount'),baseline.indexOf('      function m2LevelDetail')),context);
 vm.runInContext(runtime.slice(start,end),context);
+const stops={levels:5,rowType:'double',accessories:[{type:'palletStop',levels:[1,2,3,4,5]}]};
+const stopRack={rafexSystem:'b2b',levels:5,sideUprightHeight:6500,b2b:stops,b2bLayout:{rowCount:2,sectionWidth:2700}};
+state.racks=[stopRack];
+const doubleRows=context.rows('b2b');
+assert.equal(doubleRows.find(row=>row.name==='Düz arabağ').qty,10);
+assert.equal(doubleRows.find(row=>row.name==='Palet Dayama Profili').qty,10);
+assert.equal(doubleRows.find(row=>row.name==='Palet Dayama L Parçası').qty,20);
+state.racks=[{...stopRack,b2b:{...stops,rowType:'single'},b2bLayout:{...stopRack.b2bLayout,rowCount:1}}];
+const singleRows=context.rows('b2b');
+assert(!singleRows.some(row=>row.name==='Düz arabağ'));
+assert.equal(singleRows.find(row=>row.name==='Palet Dayama Profili').qty,5);
+assert.equal(singleRows.find(row=>row.name==='Palet Dayama L Parçası').qty,10);
 const channel={bays:2,levels:3,depth:4,palW:1200,plan:{feet:[1100,1100],braces:[500]},systemType:'fifo'};
 const all=[{id:1,rafexSystem:'b2b',levels:3,b2bLayout:{rowCount:1,sectionWidth:2700},b2b:{}},{...channel,id:2,rafexSystem:'mekik2'},{...channel,id:3,rafexSystem:'drive'},{id:4,rafexSystem:'mr',b2bLayout:{}},{id:5,rafexSystem:'konsol',konsol:{count:2,levels:4,side:'single',height:4000,arm:1000}},{id:6}];
 for(const system of ['b2b','mekik2','drive','mr','konsol','unknown']){

@@ -69,13 +69,14 @@ const runtime = String.raw`<script data-rafex-user-request-v8="1">(function(){
     const mult=Math.max(1,Number(entry?.rackCount)||1),rows=rowCountOf(d),clear=Math.max(0,Number(d?.b2bLayout?.sectionWidth)||Number(d?.totalWidth)||0),out=[];
     (Array.isArray(d?.b2b?.accessories)?d.b2b.accessories:[]).forEach((item)=>{
       const placements=visibleAccessoryPlacements(d,item);if(!placements.length)return;let qty=placements.length*rows*mult,spec='';
-      if(item.type==='palletStop')spec='PALET DAYAMA';
+      if(item.type==='palletStop')return;
       else if(item.type==='hTraverse')spec='H TRAVERS';
       else if(item.type==='tray'){const w=[200,250,300].includes(Number(item.width))?Number(item.width):300;qty*=Math.max(1,trayPieces(clear,w));spec=w+' mm';}
       else return;
-      const itemName=item.type==='palletStop'?'Palet Dayama':item.type==='hTraverse'?'H Travers':'Tava';
+      const itemName=item.type==='hTraverse'?'H Travers':'Tava';
       out.push({item:itemName,spec,code:spec,qty:Math.round(qty),unit:labels?.unitEach||'adet'});
     });
+    b2bPalletStopParts(d.b2b,d.levels,rows,clear).forEach(row=>out.push({item:row.name,spec:row.spec,qty:row.qty*mult,unit:labels?.unitEach||'adet'}));
     return out;
   }
   function merge(rows,row){const key=low(row.item)+'|'+low(row.spec);const f=rows.find(x=>low(x?.item)+'|'+low(x?.spec)===key);if(f)f.qty=(Number(f.qty)||0)+(Number(row.qty)||0);else rows.push({...row});}
@@ -84,7 +85,7 @@ const runtime = String.raw`<script data-rafex-user-request-v8="1">(function(){
   function normalizeB2BBom(base,entry,labels){
     let rows=Array.isArray(base)?base.map(r=>({...r})):[];const d=entry?.drawing||entry||{};if(!(d.b2bLayout||d.b2b))return rows;
     const hasTeam=rows.some(r=>/ayak takımı|upright frame|cadre de montant/.test(low(r?.item||r?.name)));
-    rows=rows.filter(r=>{const n=low(r?.item||r?.name);if(hasTeam&&/ayak profili|upright profile|profil de montant/.test(n))return false;if(n==='palet dayama'||n==='h travers'||n==='tava'||n.startsWith('tava ·'))return false;if(/klipsli.*dübel|klipsli.*dubel|clip.*anchor/.test(n))return false;return true;});
+    rows=rows.filter(r=>{const n=low(r?.item||r?.name);if(hasTeam&&/ayak profili|upright profile|profil de montant/.test(n))return false;if(n==='palet dayama'||n.startsWith('palet dayama profil')||n.startsWith('palet dayama l parça')||n==='h travers'||n==='tava'||n.startsWith('tava ·'))return false;if(/klipsli.*dübel|klipsli.*dubel|clip.*anchor/.test(n))return false;return true;});
     currentAccessoryRows(entry,labels).forEach(r=>merge(rows,r));
     clipAnchorRows(rows,labels).forEach(r=>merge(rows,r));
     rows.forEach(r=>{if(!r.code)r.code=codeOf(r.item||r.name,r.spec||'');});

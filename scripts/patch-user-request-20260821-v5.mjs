@@ -64,9 +64,7 @@ const runtime = String.raw`<style data-rafex-user-request-v5="1">
     (Array.isArray(d.b2b?.accessories)?d.b2b.accessories:[]).forEach((item)=>{
       const levels=[...new Set((item?.levels||[]).map(Number).filter(Number.isFinite))];if(!levels.length)return;
       const ground=levels.includes(0),normal=levels.filter(n=>n>=1).length;
-      if(item.type==='palletStop'){
-        const qty=(normal+(ground?2:0))*rowCount*mult;if(qty)out.push({item:'Palet Dayama',spec:'PALET DAYAMA',qty,unit:unit(labels)});
-      }else if(item.type==='hTraverse'){
+      if(item.type==='hTraverse'){
         const qty=normal*rowCount*mult;if(qty)out.push({item:'H Travers',spec:'H TRAVERS',qty,unit:unit(labels)});
       }else if(item.type==='tray'){
         const width=[200,250,300].includes(Number(item.width))?Number(item.width):300;

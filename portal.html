@@ -2563,9 +2563,20 @@
         if(count===2)return[Math.round(height*.4),Math.round(height*.8)];
         return Array.from({length:count},(_,index)=>Math.round(height*(index+1)/(count+1)));
       }
+      function b2bPalletStopLevels(settings, levels) {
+        const maximum = Math.max(0, Number(levels ?? settings?.levels) || 0);
+        return [...new Set((settings?.accessories || []).filter(item => item?.type === "palletStop").flatMap(item => (item.levels || []).map(Number)).filter(level => Number.isInteger(level) && level >= 0 && level <= maximum))];
+      }
+      function b2bPalletStopParts(settings, levels, rowCount, sectionWidth) {
+        const qty = b2bPalletStopLevels(settings, levels).length * rowCount;
+        return qty ? [
+          {name:"Palet Dayama Profili",spec:sectionWidth > 0 ? `L ${fmt(sectionWidth)} mm` : "",qty},
+          {name:"Palet Dayama L Parçası",spec:"",qty:qty * 2}
+        ] : [];
+      }
       function b2bStraightTiePlan(drawing = m2LastDrawing) {
-        const settings = drawing?.b2b || b2bReadInputState?.() || {}, savedRows = Number(drawing?.b2bLayout?.rowCount), rowCount = savedRows > 0 ? Math.round(savedRows) : settings.rowType === "double" ? 2 : 1, rowType = rowCount === 2 ? "double" : "single", height = Math.max(0, Number(drawing?.sideUprightHeight) || Number(drawing?.totalRackHeight) || Number(drawing?.footLy) || Number(settings.footHeight) || 0), count = rowType === "double" ? b2bStraightTieCount(height) : 0, length = Math.max(0, Number(drawing?.b2bLayout?.rowGap ?? settings.rowGap) || 200);
-        return { count, length, width:200, positions:rowType === "double" ? b2bStraightTiePositions(height) : [] };
+        const settings = drawing?.b2b || b2bReadInputState?.() || {}, savedRows = Number(drawing?.b2bLayout?.rowCount), rowCount = savedRows > 0 ? Math.round(savedRows) : settings.rowType === "double" ? 2 : 1, rowType = rowCount === 2 ? "double" : "single", height = Math.max(0, Number(drawing?.sideUprightHeight) || Number(drawing?.totalRackHeight) || Number(drawing?.footLy) || Number(settings.footHeight) || 0), count = rowType === "double" ? Math.max(b2bStraightTieCount(height), b2bPalletStopLevels(settings, drawing?.levels).length) : 0, length = Math.max(0, Number(drawing?.b2bLayout?.rowGap ?? settings.rowGap) || 200);
+        return { count, length, width:200, positions:count === b2bStraightTieCount(height) ? b2bStraightTiePositions(height) : Array.from({length:count}, (_, index) => Math.round(height * (index + 1) / (count + 1))) };
       }
       function m2LevelDetail(drawing) {
         const levels = Math.max(1, Number(drawing?.levels) || 1), position = drawing?.b2b?.firstPalletPosition;
@@ -5798,7 +5809,7 @@
         if ($("m2SaveRackButton")) $("m2SaveRackButton").disabled = m2ActiveModule === "b2b" ? !m2LastDrawing?.b2b : (!plan || !selectedFoot);
         if ($("m2ManualPlanButton")) $("m2ManualPlanButton").textContent = plan?.manual ? "Elle Düzenlendi" : "Elle Düzenle";
         if (plan && selectedFoot) {
-          const braceCount = plan.braces.length, b2bTieCount=b2bFootCalculation&&$("b2bRowType")?.value==="double"?(sideUprightHeight<=2000?1:sideUprightHeight<=5000?2:sideUprightHeight<=7000?3:sideUprightHeight<=10000?4:5):0, b2bTieLength=Math.max(0,Number($("b2bRowGap")?.value)||0), b2bTieRows=b2bTieCount?m2PartRows("Düz arabağ",Array(b2bTieCount*2).fill(b2bTieLength)):"";
+          const braceCount = plan.braces.length, b2bTieCount=b2bFootCalculation?b2bStraightTiePlan(m2LastDrawing).count:0, b2bTieLength=Math.max(0,Number($("b2bRowGap")?.value)||0), b2bTieRows=b2bTieCount?m2PartRows("Düz arabağ",Array(b2bTieCount*2).fill(b2bTieLength)):"";
           $("m2PlanStatus").className = "m2-status";
           $("m2PlanStatus").textContent = "UYGUN";
           $("m2Parts").innerHTML = m2PartRows("Ayak", plan.feet) + straightProfileRows + (b2bFootCalculation ? b2bTieRows : m2PartRows("Düz arabağ", plan.braces));
@@ -5808,7 +5819,7 @@
                 ? `Zemin paletleri yükten çıkarıldı; ${fmt(depth)} palet × ${fmt(loadedLevels)} üst kat = ${fmt(b2bFootCalculation.loadedPallets)} palet ve ${fmt(totalPalletLoad)} kg tek modül yükü. Ayak seçim yüksekliği K1 = ${fmt(footCalculationHeight)} mm. `
                 : `İlk kat dahil bütün paletler yüke alındı; ${fmt(depth)} palet × ${fmt(loadedLevels)} kat = ${fmt(b2bFootCalculation.loadedPallets)} palet ve ${fmt(totalPalletLoad)} kg tek modül yükü. Ayak seçim yüksekliği ilk travers üstü = ${fmt(footCalculationHeight)} mm. `)
             : `${fmt(palletWeight)} kg × ${fmt(depth)} palet × ${fmt(loadedLevels)} yüklü kat = ${fmt(totalPalletLoad)} kg bölüm ağırlığı. ${footLoadStart === "first" ? `1. Kat seçildiği için toplam kat sayısından 1 kat eksiltildi ve zeminden alttan 2. traversin üst kotuna kadar ${fmt(footCalculationHeight)} mm hesap yüksekliği kullanıldı. ` : `Zemin Kat seçildiği için tüm katlar yüke dahil edildi ve 1. travers üst kotu ${fmt(footCalculationHeight)} mm hesap yüksekliği kullanıldı. `}`;
-          $("m2Rule").textContent = `${b2bLoadRule}${b2bFootCalculation ? `Ayak seçimi için kapasite tablosuna giren tek modül yükü: ${fmt(totalPalletLoad)} kg. ${b2bTieCount ? `Çift sırada ${fmt(sideUprightHeight)} mm ayak boyuna göre her bağlantı noktasında ${fmt(b2bTieCount)} adet, toplam ${fmt(b2bTieCount*2)} adet ${fmt(b2bTieLength)} mm düz arabağ eşit aralıklarla yerleştirildi. ` : "Tek sırada B2B düz arabağ kullanılmadı. "}` : `Ayak başı yük hesabı: ${fmt(totalPalletLoad)} kg ÷ ${fmt(railLengthMeters)} m ray × ((${fmt(deepestFoot)} mm en derin ayak + ${fmt(deepestBrace)} mm en derin arabağ) ÷ 2) × 2 ÷ 1.000 = ${fmt(footLoad)} kg/ayak (aşağı yuvarlandı). `}${fmt(footCalculationHeight)} mm için ${selectedFoot.profile} · Ly ${fmt(selectedFoot.ly)} önerildi. ${gapRule}. ${fmt(depth)} × ${fmt(palD)} mm palet + ${palletLayout.gaps.map((gap) => `${fmt(gap)} mm`).join(" + ") || "ara boşluk yok"} = ${fmt(railLength)} mm ray.${b2bFootCalculation ? "" : ` ${footCount} ayak / ${braceCount} düz arabağ — ${hasExtra ? `ekstra profil olduğu için adetler eşit; ayrıca ${fmt(straightProfileLength)} mm uzunluğunda ${fmt(straightProfileCount)} adet düz profil hesaplandı` : "ekstra profil olmadığı için arabağ adedi ayaktan 1 eksik"}.${plan.fineTarget === "brace" ? " Tam çözüm için ince ayar yalnız düz arabağlarda kullanıldı." : plan.fineTarget === "both" ? " Arabağ ince ayarı yetmediği için son çare olarak ayakta da ince ayar kullanıldı." : " Tüm ayak ve arabağ ölçüleri 50 mm aralığındadır."}`}`;
+          $("m2Rule").textContent = `${b2bLoadRule}${b2bFootCalculation ? `Ayak seçimi için kapasite tablosuna giren tek modül yükü: ${fmt(totalPalletLoad)} kg. ${b2bTieCount ? `Çift sırada ${fmt(sideUprightHeight)} mm ayak boyuna göre her bağlantı noktasında ${fmt(b2bTieCount)} adet, toplam ${fmt(b2bTieCount*2)} adet ${fmt(b2bTieLength)} mm düz arabağ kullanıldı. ` : "Tek sırada B2B düz arabağ kullanılmadı. "}` : `Ayak başı yük hesabı: ${fmt(totalPalletLoad)} kg ÷ ${fmt(railLengthMeters)} m ray × ((${fmt(deepestFoot)} mm en derin ayak + ${fmt(deepestBrace)} mm en derin arabağ) ÷ 2) × 2 ÷ 1.000 = ${fmt(footLoad)} kg/ayak (aşağı yuvarlandı). `}${fmt(footCalculationHeight)} mm için ${selectedFoot.profile} · Ly ${fmt(selectedFoot.ly)} önerildi. ${gapRule}. ${fmt(depth)} × ${fmt(palD)} mm palet + ${palletLayout.gaps.map((gap) => `${fmt(gap)} mm`).join(" + ") || "ara boşluk yok"} = ${fmt(railLength)} mm ray.${b2bFootCalculation ? "" : ` ${footCount} ayak / ${braceCount} düz arabağ — ${hasExtra ? `ekstra profil olduğu için adetler eşit; ayrıca ${fmt(straightProfileLength)} mm uzunluğunda ${fmt(straightProfileCount)} adet düz profil hesaplandı` : "ekstra profil olmadığı için arabağ adedi ayaktan 1 eksik"}.${plan.fineTarget === "brace" ? " Tam çözüm için ince ayar yalnız düz arabağlarda kullanıldı." : plan.fineTarget === "both" ? " Arabağ ince ayarı yetmediği için son çare olarak ayakta da ince ayar kullanıldı." : " Tüm ayak ve arabağ ölçüleri 50 mm aralığındadır."}`}`;
         } else if (plan) {
           $("m2PlanStatus").className = "m2-status fail";
           $("m2PlanStatus").textContent = "UYGUN AYAK YOK";

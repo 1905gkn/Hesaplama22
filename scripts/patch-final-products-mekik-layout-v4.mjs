@@ -118,9 +118,10 @@ const runtime = String.raw`<style data-rafex-final-products-mekik="v4">
       var qty=levels*rowCount*multiplier,name='';
       if(item.type==='tray'){qty*=Math.max(1,trayPieces(clear,item.width));name='Tava';}
       else if(item.type==='hTraverse')name='H Travers';
-      else if(item.type==='palletStop')name='Palet Dayama';
+      else if(item.type==='palletStop')return;
       if(name&&qty>0)out.push({item:name,spec:item.type==='tray'?String(Number(item.width)||300)+' mm':'Aksesuar',qty:Math.round(qty),unit:(labels&&labels.unitEach)||'adet'});
     });
+    b2bPalletStopParts(d.b2b,d.levels,rowCount,clear).forEach(function(row){out.push({item:row.name,spec:row.spec,qty:row.qty*multiplier,unit:(labels&&labels.unitEach)||'adet'});});
     var custom=Array.isArray(d.accessories)?d.accessories:[];
     custom.forEach(function(item){var qty=Math.max(0,Math.round(Number(item&&item.qty)||0))*multiplier;if(qty)out.push({item:String(item.name||'Aksesuar'),spec:String(item.code||'Aksesuar'),qty:qty,unit:(labels&&labels.unitEach)||'adet'});});
     return out;
@@ -174,7 +175,7 @@ const runtime = String.raw`<style data-rafex-final-products-mekik="v4">
     if(typeof originalLayoutRows==='function'&&!originalLayoutRows.__rafexProductsV4){
       var wrappedLayoutRows=function(){
         var rows=originalLayoutRows.apply(this,arguments)||[],extra=layoutAccessoryRows();
-        extra.forEach(function(row){var found=rows.find(function(x){return low(x&&x.name)===low(row.name);});if(found)found.qty+=row.qty;else rows.push(row);});
+        extra.forEach(function(row){var found=rows.find(function(x){return low(x&&x.name)===low(row.name);});if(found){if(!/^palet dayama (profili|l parçası)/i.test(row.name))found.qty+=row.qty;}else rows.push(row);});
         rows=augmentProtectionRows(rows);return stableSort(rows);
       };wrappedLayoutRows.__rafexProductsV4=true;try{m2LayoutProductRows=wrappedLayoutRows;}catch{}window.m2LayoutProductRows=wrappedLayoutRows;
     }
