@@ -529,7 +529,10 @@ node scripts/drive-frame-capacity.mjs
 node scripts/verify-drive-frame-capacity.mjs dist/index.html
 node scripts/manual-straight-ties.mjs
 node scripts/large-layout-render.mjs
+node scripts/plan-foot-contour.mjs
 node scripts/verify-group-placement-worker.mjs
 node scripts/verify-narrow-layout-viewport.mjs
 node scripts/other-project-menu.mjs
+node scripts/foreign-project-copy.mjs
+node scripts/verify-foreign-project-copy.mjs dist/index.html
 node scripts/split-login-entry.mjs
