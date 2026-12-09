@@ -7,10 +7,15 @@ const html=fs.readFileSync(process.argv[2]||'dist/index.html','utf8'),source=fs.
 assert.equal(transform(html),html);assert.equal(transformViewerSource(source),source);
 const rulesMarker=html.indexOf('root.rafexProductCodeRulesV322=Object.freeze'),rulesStart=html.lastIndexOf('(function(root){',rulesMarker),rulesEnd=html.indexOf('})(typeof window===',rulesMarker),rulesEnv={};vm.createContext(rulesEnv);vm.runInContext(html.slice(rulesStart,rulesEnd)+'})(globalThis);',rulesEnv);
 const rules=rulesEnv.rafexProductCodeRulesV322;
-for(const [spec,code] of [['890 × 1.100 mm','KT1100089030D'],['1.100 × 1.100 mm','KT1100110030D'],['1.133 × 1.100 mm · Özel ölçü','KT1100113330D'],['890 × 900 mm','KT0900089030D']]){assert.equal(rules.codeFor('Kat Teli',spec),code);assert.equal(rules.split(code+' · '+spec).code,code);assert.equal(rules.split(code+' · '+spec).description,spec);}
-for(const [span,width,count,gap] of [[2700,890,3,30],[2200,1100,2,0],[1800,890,2,20],[3600,890,4,40],[2720,890,3,50]]){const p=katWirePlan(span);assert(p.valid);assert.equal(p.width,width);assert.equal(p.count,count);assert.equal(p.gap,gap);}
+for(const width of [890,1090])for(let depth=800;depth<=1200;depth+=50){
+ const spec=`${width.toLocaleString('tr-TR')} × ${depth.toLocaleString('tr-TR')} mm`,code=`KT${String(depth).padStart(4,'0')}${String(width).padStart(4,'0')}3D`;
+ assert.equal(rules.codeFor('Kat Teli',spec),code);assert.equal(rules.split(code+' · '+spec).code,code);assert.equal(rules.split(code+' · '+spec).description,spec);
+}
+assert.equal(rules.split('KT1100089030D · 890 × 1.100 mm').code,'KT1100089030D');
+assert.equal(rules.codeFor('Kat Teli','1.133 × 1.100 mm · Özel ölçü'),'KT110011333D');
+for(const [span,width,count,gap] of [[2700,890,3,30],[2200,1090,2,20],[1800,890,2,20],[3600,890,4,40],[2720,890,3,50]]){const p=katWirePlan(span);assert(p.valid);assert.equal(p.width,width);assert.equal(p.count,count);assert.equal(p.gap,gap);}
 for(const span of [3400,2000,2721,500])assert(!katWirePlan(span).valid);
-assert.equal(katWirePlan(3400).covered,3300);assert.equal(katWirePlan(3400).gap,100);
+assert.equal(katWirePlan(3400).covered,3270);assert.equal(katWirePlan(3400).gap,130);
 assert(katWirePlan(3400,1133).valid);assert.equal(katWirePlan(3400,1133).count,3);assert.equal(katWirePlan(3400,1133).gap,1);
 for(const width of [1201,0,-1,NaN,1100,1200])assert(!katWirePlan(3400,width).valid);
 assert.equal(katWirePlan(2700,1000).width,890,'Standards take priority when they fit');assert.equal(katWirePlan(97900).width,890);
@@ -47,7 +52,7 @@ assert.equal(api.inventory({...rack,b2bLayout:{...rack.b2bLayout,sectionWidth:34
 assert.equal(api.inventory({...rack,b2bLayout:{...rack.b2bLayout,sectionWidth:3400}},{type:'katWire',levels:[1],customWidth:1133})[0].qty,6);
 const inventoryMarker=html.indexOf('window.rafexLayoutInventoryRowsV44=rows;'),inventoryStart=html.lastIndexOf('<script',inventoryMarker),inventoryEnd=html.indexOf('</script>',inventoryMarker);let inventory=html.slice(html.indexOf('>',inventoryStart)+1,inventoryEnd);inventory=inventory.slice(0,inventory.indexOf('  function inventoryPdfPages'))+'window.rafexLayoutInventoryRowsV44=rows;})();';
 const inventoryRack={...rack,id:1,b2b:{...rack.b2b,accessories:[{type:'katWire',levels:[1,2]}]}},inv={window:{rafexKatWireV392:api,rafexProductCodeRulesV322:{codeFor:()=>null},rafexSharedFramesV255:{stations:()=>new Map([[1,[{product:{profile:'HR90',height:5000,depth:1100}},{product:{profile:'HR90',height:5000,depth:1100}}]]])}},m2LayoutState:{racks:[inventoryRack]},m2LayoutSymbols:[],sharedRows:()=>0,m2B2BVisibleTraverseLevels:()=>4,console};vm.createContext(inv);vm.runInContext(inventory,inv);const product=inv.window.rafexLayoutInventoryRowsV44().find(row=>row.name==='Kat Teli');assert(product);assert.equal(product.qty,12);assert.equal(product.unit,'adet');assert(product.spec.includes('1.100'));
-console.log('v392: 890/1100 uniform planning, 50 mm bounds, no mixed/filler widths, custom ≤1200, native saved serializers, real GLB depth/width, legacy live placement and tunnel-aware single/double inventory; '+scripts+' inline scripts parse');
+console.log('v392: 890/1090 uniform planning, 18 standard codes, 50 mm bounds, no mixed/filler widths, custom ≤1200, native saved serializers, real GLB depth/width, legacy live placement and tunnel-aware single/double inventory; '+scripts+' inline scripts parse');
 // Tunnel coverings are separate from ordinary accessories and replace cleanly.
 const ordinary=[{type:'palletStop',levels:[2,3]},{type:'tray',levels:[3]}];
 let covered=tunnelCoverItems(ordinary,null,2);assert(covered.some(a=>a.tunnelCover&&a.type==='tray'&&a.levels[0]===2));

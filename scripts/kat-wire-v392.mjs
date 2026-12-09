@@ -3,14 +3,14 @@ export function katWirePlan(length,customWidth){
  const span=Number(length),custom=Number(customWidth),tolerance=50;
  const fit=width=>{const count=Math.floor((span+1e-7)/width),covered=count*width,gap=span-covered;return {width,count,covered,gap,valid:count>0&&gap>=-1e-6&&gap<=tolerance+1e-6};};
  if(!(span>0&&Number.isFinite(span)))return {valid:false,count:0,width:0,covered:0,gap:0,standardFit:false,reason:'Travers boyu bulunamadı.'};
- const standards=[fit(890),fit(1100)],standard=standards.find(p=>p.valid);
+ const standards=[fit(890),fit(1090)],standard=standards.find(p=>p.valid);
  if(standard)return {...standard,standardFit:true,custom:false};
  const closest=standards.filter(p=>p.count>0).sort((a,b)=>a.gap-b.gap||a.width-b.width)[0]||standards[0];
  if(customWidth!==null&&customWidth!==undefined&&String(customWidth).trim()!==''){
   if(!(custom>0&&custom<=1200&&Number.isFinite(custom)))return {...closest,valid:false,standardFit:false,custom:true,reason:'Özel genişlik 0 mm’den büyük ve en fazla 1200 mm olmalı.'};
   const p=fit(custom);return {...p,standardFit:false,custom:true,reason:p.valid?'':p.count<1?'Özel genişlik travers boyunu aşıyor.':'Özel ölçüde de kalan boşluk en fazla 50 mm olmalı.'};
  }
- return {...closest,valid:false,standardFit:false,custom:false,reason:'890 ve 1100 mm standartları 50 mm toleransa uymuyor.'};
+ return {...closest,valid:false,standardFit:false,custom:false,reason:'890 ve 1090 mm standartları 50 mm toleransa uymuyor.'};
 }
 
 export function tunnelCoverItems(items,cover,first){
@@ -124,10 +124,10 @@ export function transform(html){
       const mm=value=>Number(value.replaceAll('.','').replace(',','.'));
       if(!size)return '';
       const width=mm(size[1]),depth=mm(size[2]);
-      return width>0&&depth>0?'KT'+String(depth).padStart(4,'0')+String(width).padStart(4,'0')+'30D':'';
+      return width>0&&depth>0?'KT'+String(depth).padStart(4,'0')+String(width).padStart(4,'0')+'3D':'';
     }
     const p=profileData(text);`);
- replace('|DAB90\\d+))','|DAB90\\d+|KT\\d{8}30D))');
+ replace('|DAB90\\d+))','|DAB90\\d+|KT\\d{8}30?D))');
  replace("const TYPES={palletStop:'Palet Dayama',hTraverse:'H Travers',tray:'Tava'};","const TYPES={palletStop:'Palet Dayama',hTraverse:'H Travers',tray:'Tava',katWire:'Kat Teli'};");
  replace("    tray: { label: 'Tava' },","    tray: { label: 'Tava' },\n    katWire: { label: 'Kat Teli' },");
  replace("    levels: [...new Set((item.levels || []).map(Number).filter(Number.isFinite))].sort((a,b) => a-b),","    levels: [...new Set((item.levels || []).map(Number).filter(Number.isFinite))].sort((a,b) => a-b),\n    ...(item.type==='katWire'?{customWidth:item.customWidth??null}:{}),");
