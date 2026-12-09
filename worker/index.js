@@ -875,7 +875,7 @@ let dashboardCache = null;
 let dashboardPending = null;
 let lastDashboardWeather = null;
 let dashboardRefreshAfter = 0;
-export async function dashboardData() {
+async function dashboardData() {
   if (dashboardCache && Date.now() < dashboardRefreshAfter) return dashboardCache;
   if (dashboardPending) return dashboardPending;
   dashboardPending = refreshDashboardData().then(result => {
@@ -1376,6 +1376,7 @@ async function api(request, env, path) {
 }
 
 export default {
+  weatherDashboard: dashboardData,
   async fetch(request, env) {
     const url = new URL(request.url),
       path = url.pathname;
