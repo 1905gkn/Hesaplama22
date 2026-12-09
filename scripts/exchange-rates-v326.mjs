@@ -12,11 +12,24 @@ export function createRateService(fetcher=fetch,clock=Date.now){
  let cached=null,checked=0,retryAt=0,pending=null;
  async function load(){
   const sources=[['https://www.tcmb.gov.tr/kurlar/today.xml',tcmb],['https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml',ecb],['https://api.frankfurter.dev/v1/latest?base=EUR&symbols=TRY,USD',text=>{const d=JSON.parse(text);return {eurTry:d.rates?.TRY,eurUsd:d.rates?.USD,usdTry:d.rates?.TRY/d.rates?.USD,date:d.date,source:'Frankfurter / ECB',basis:'Referans kuru'};}]];
-  for(const [url,parse] of sources){try{const res=await fetcher(url,{signal:AbortSignal.timeout(3500),headers:{accept:'application/xml, application/json, text/xml'}});if(!res.ok)throw Error('Provider HTTP '+res.status);const rates=validate(parse(await res.text()),clock());if(!cached||rates.date>=cached.date)cached={...rates,checkedAt:new Date(clock()).toISOString()};checked=clock();retryAt=0;return {...cached,cached:false};}catch{}}
+  let newest=null;
+  for(const [url,parse] of sources){
+   try{
+    const res=await fetcher(url,{signal:AbortSignal.timeout(3500),headers:{accept:'application/xml, application/json, text/xml'}});
+    if(!res.ok)throw Error('Provider HTTP '+res.status);
+    const rates=validate(parse(await res.text()),clock());
+    if(!newest||rates.date>newest.date)newest=rates;
+    if(newest.date===day(clock()))break;
+   }catch{}
+  }
+  if(newest&&(!cached||newest.date>=cached.date)){
+   cached={...newest,checkedAt:new Date(clock()).toISOString()};checked=clock();retryAt=0;
+   return {...cached,cached:false};
+  }
   retryAt=clock()+60000;if(cached)return {...cached,cached:true};throw Error('Kur kaynaklarına ulaşılamıyor.');
  }
  return async()=>{if(cached&&clock()-checked<300000)return {...cached,cached:false};if(cached&&clock()<retryAt)return {...cached,cached:true};if(!pending)pending=load().finally(()=>pending=null);return pending;};
 }
 const getRates=createRateService();
-export async function exchangeRatesResponse(){try{const rates=await getRates();return Response.json({rates},{headers:{'cache-control':rates.cached?'public, max-age=0, s-maxage=30':'public, max-age=60, s-maxage=300, stale-while-revalidate=3600, stale-if-error=604800'}});}catch{return Response.json({rates:null,error:'Kur kaynaklarına ulaşılamıyor; son doğrulanmış kur varsa korunur.'},{status:503,headers:{'cache-control':'no-store'}});}}
+export async function exchangeRatesResponse(){try{const rates=await getRates();return Response.json({rates},{headers:{'cache-control':rates.cached||rates.date!==day()?'public, max-age=0, s-maxage=30':'public, max-age=60, s-maxage=300'}});}catch{return Response.json({rates:null,error:'Kur kaynaklarına ulaşılamıyor; son doğrulanmış kur varsa korunur.'},{status:503,headers:{'cache-control':'no-store'}});}}
 

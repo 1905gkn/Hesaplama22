@@ -3,7 +3,7 @@ import {customerBootstrap592} from '../scripts/customer-bootstrap-v592.mjs';
 import {customerViewPage} from '../scripts/customer-view-page.mjs';
 import {decodeRequest,encodeResponse} from '../scripts/wire-gzip-v244.mjs';
 import {exchangeRatesResponse} from '../scripts/exchange-rates-v326.mjs';
-import worker from "../dist/server/index.js";
+import worker, {dashboardData} from "../dist/server/index.js";
 import {validateCatalogWrite} from '../scripts/catalog-validation-v185.mjs';
 import {crmLookup} from '../scripts/crm-api-v368.mjs';
 import {crmWork} from '../scripts/crm-work-api.mjs';
@@ -153,6 +153,11 @@ const application = {
     if(request.method==='POST'&&/^\/api\/customer-view\/[A-Za-z0-9_-]+\/bootstrap$/.test(path))return customerBootstrap592(request,{proxyApi});
     if(path==='/api/customer-shares'||/^\/api\/customer-shares\/[a-f0-9]{48}\/images\/0$/.test(path))return customerShareStorage(request,{proxyApi});
     if(path==='/api/exchange-rates' && request.method==='GET') return exchangeRatesResponse();
+    if(path==='/api/weather' && request.method==='GET') {
+      const {weather}=await dashboardData();
+      const fresh=weather&&!weather.cached;
+      return Response.json({weather},{status:weather?200:503,headers:{'cache-control':fresh?'public, max-age=0, s-maxage=300':'no-store'}});
+    }
     if(/^\/api\/crm\/[^/]+$/.test(path))return crmLookup(request,{proxyApi});
     if(path==='/api/crm-work-state')return Response.json({error:'Yetkisiz.'},{status:403});
     if(path==='/api/crm-work')return crmWork(request,{proxyApi});

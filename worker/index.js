@@ -875,7 +875,7 @@ let dashboardCache = null;
 let dashboardPending = null;
 let lastDashboardWeather = null;
 let dashboardRefreshAfter = 0;
-async function dashboardData() {
+export async function dashboardData() {
   if (dashboardCache && Date.now() < dashboardRefreshAfter) return dashboardCache;
   if (dashboardPending) return dashboardPending;
   dashboardPending = refreshDashboardData().then(result => {

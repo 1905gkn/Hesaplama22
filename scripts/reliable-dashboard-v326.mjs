@@ -14,7 +14,7 @@ export function transform(html){
         homeDashboardData={rates:saved?{...saved,cached:true}:null,weather};
         if(saved||weather)renderHomeDashboard(homeDashboardData);
         // Rates are independent of the legacy weather/dashboard service.
-        req('/api/dashboard').then(d=>{
+        fetch('/api/weather',{signal:AbortSignal.timeout(10000)}).then(response=>response.ok?response.json():null).then(d=>{
           if(!validWeather(d?.weather))return;
           if(validWeather(homeDashboardData?.weather)&&homeDashboardData.weather.fetchedAt>d.weather.fetchedAt)return;
           try{localStorage.setItem(weatherKey,JSON.stringify(d.weather));}catch{}
