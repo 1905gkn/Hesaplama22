@@ -39,7 +39,8 @@ export function transform(html){
  if(html.includes('data-drive-frame-capacity'))return html;
  const replace=(pattern,value)=>{if(!(typeof pattern==='string'?html.includes(pattern):pattern.test(html)))throw Error('Drive frame calculation anchor missing: '+pattern);html=html.replace(pattern,value);};
  replace(/^(          sideUprightHeight = )(.+),$/m,
-  '$1m2ActiveModule==="drive"?(deep598?.automatic??Math.ceil((firstRailHeight+(levels-1)*levelH+palletHeight+220)/50)*50):($2),');
+  '$1m2ActiveModule==="drive"?(window.rafexDriveEditorHeight||Number)(deep598?.automatic??Math.ceil((firstRailHeight+(levels-1)*levelH+palletHeight+220)/50)*50):($2),');
+ replace('async function m2SaveRackType() {','async function m2SaveRackType() { if(window.rafexDriveEditorHeightValid?.()===false)return false;');
  replace(/^(          footLoad = )(.+),$/m,'$1m2ActiveModule==="drive"?(footCount>0?totalPalletLoad/footCount:NaN):($2),');
  replace(/^(          footCalculationHeight = )(.+),$/m,'$1m2ActiveModule==="drive"?sideUprightHeight:($2),');
  replace('footSelection = m2ResolveFootProfiles(footCalculationHeight, footLoad),','footSelection = m2ActiveModule==="drive"?rafexResolveDriveFrames(footCalculationHeight,totalPalletLoad,footCount):m2ResolveFootProfiles(footCalculationHeight, footLoad),');
