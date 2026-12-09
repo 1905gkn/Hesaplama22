@@ -872,7 +872,20 @@ function rateDate(data) {
   return Number.isFinite(date.getTime()) ? istanbulDate(date) : null;
 }
 let dashboardCache = null;
+let dashboardPending = null;
+let lastDashboardWeather = null;
+let dashboardRefreshAfter = 0;
 async function dashboardData() {
+  if (dashboardCache && Date.now() < dashboardRefreshAfter) return dashboardCache;
+  if (dashboardPending) return dashboardPending;
+  dashboardPending = refreshDashboardData().then(result => {
+    dashboardCache = result;
+    dashboardRefreshAfter = Date.now() + (result.weather && !result.weather.cached ? 300000 : 60000);
+    return result;
+  }).finally(() => { dashboardPending = null; });
+  return dashboardPending;
+}
+async function refreshDashboardData() {
   const openMeteo =
     "https://api.open-meteo.com/v1/forecast?latitude=40.8025&longitude=29.4398&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&timezone=Europe%2FIstanbul";
   const metNorway =
@@ -882,7 +895,10 @@ async function dashboardData() {
   const exchangeRate = "https://open.er-api.com/v6/latest/EUR";
   const weatherPromise = firstValid(
     [() => fetchJson(openMeteo), () => fetchJson(metNorway)],
-    (data) => Boolean(data?.current || data?.properties?.timeseries?.[0]),
+    (data) => data?.current
+      ? [data.current.temperature_2m, data.current.weather_code, data.current.wind_speed_10m].every(Number.isFinite)
+      : Number.isFinite(data?.properties?.timeseries?.[0]?.data?.instant?.details?.air_temperature)
+        && Number.isFinite(data?.properties?.timeseries?.[0]?.data?.instant?.details?.wind_speed),
   );
   const ratesPromise = firstValid(
     [() => fetchJson(frankfurter), () => fetchJson(exchangeRate)],
@@ -900,7 +916,7 @@ async function dashboardData() {
       result.weather = {
         location: "Gebze, Kocaeli",
         temperature: current.temperature_2m,
-        apparentTemperature: current.apparent_temperature,
+        apparentTemperature: Number.isFinite(current.apparent_temperature) ? current.apparent_temperature : current.temperature_2m,
         weatherCode: current.weather_code,
         windSpeed: current.wind_speed_10m,
         time: current.time,
@@ -917,7 +933,7 @@ async function dashboardData() {
         temperature: details.air_temperature,
         apparentTemperature: details.air_temperature,
         weatherCode: metWeatherCode(symbol),
-        windSpeed: details.wind_speed,
+        windSpeed: Math.round(details.wind_speed * 36) / 10,
         time: point.time,
       };
     }
@@ -934,11 +950,13 @@ async function dashboardData() {
       source: data.date ? "Frankfurter" : "ExchangeRate-API",
     };
   }
-  if (result.weather || result.rates) {
-    dashboardCache = { ...result };
-    return result;
+  if (result.weather) {
+    result.weather.fetchedAt = Date.now();
+    lastDashboardWeather = result.weather;
+  } else if (lastDashboardWeather && Date.now() - lastDashboardWeather.fetchedAt <= 21600000) {
+    result.weather = { ...lastDashboardWeather, cached: true };
   }
-  return dashboardCache ? { ...dashboardCache, rates: null, stale: true } : result;
+  return result;
 }
 
 async function api(request, env, path) {
