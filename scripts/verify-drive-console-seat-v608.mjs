@@ -6,13 +6,19 @@ const loader=new GLTFLoader().setDRACOLoader(await nodeDraco(createRequire(impor
 for(const [name,key]of [['driveConsole','drive-in-v3-konsol'],['driveRail','drive-in-v3-ray'],['drivePost','drive-in-v3-ayak-top']]){const dir='assets/drive-in-src',b=zlib.gunzipSync(Buffer.from(fs.readdirSync(dir).filter(n=>n.startsWith(key+'.')).sort().map(n=>fs.readFileSync(dir+'/'+n,'utf8')).join(''),'base64'));const gl=await loader.parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'');templates[name]=prepareCad(gl.scene,name);}
 for(let bays=1;bays<=50;bays++){
  const plan=driveRearBracePlan(bays);
- assert.equal(plan.braceBays.length,bays<4?0:Math.round(bays/4));
- const coverage=[...plan.openBays,...plan.braceBays.flat()].sort((a,b)=>a-b);
+ const coverage=[...plan.openBays,...plan.braceBays.flat(),...plan.unassignedBays].sort((a,b)=>a-b);
  assert.deepEqual(coverage,Array.from({length:bays},(_,i)=>i+1));
+ assert.equal(Boolean(plan.unassignedBays.length),[1,3,5].includes(bays));
+ if(bays>=2)assert.deepEqual(plan.braceBays[0],[1,2]);
+ if(bays>=4)assert.deepEqual(plan.braceBays.at(-1),[bays-1,bays]);
  const open=new Set(plan.openBays);
- for(const bay of open)assert(![1,2,3].every(offset=>open.has(bay+offset)));
+ for(const bay of open){
+  assert(open.has(bay-1)||open.has(bay+1));
+  assert(![1,2,3].every(offset=>open.has(bay+offset)));
+ }
 }
-assert.deepEqual(driveRearBracePlan(12),{braceBays:[[2,3],[6,7],[10,11]],openBays:[1,4,5,8,9,12]});
+assert.deepEqual(driveRearBracePlan(12),{braceBays:[[1,2],[6,7],[11,12]],openBays:[3,4,5,8,9,10],unassignedBays:[]});
+assert.deepEqual(driveRearBracePlan(11),{braceBays:[[1,2],[6,7],[10,11]],openBays:[3,4,5,8,9],unassignedBays:[]});
 const terminal=driveTerminalPost(templates.drivePost);
 assert.equal(terminal.geometries.length,1,'Drive-In terminal is one upright CAD body');
 assert.equal(terminal.geometries[0].boundingBox.min.y,0);
@@ -36,12 +42,12 @@ for(const [fixture,parts] of [[rack,p],[{...rack,hasExtra:true},placements]]){
  assert.equal(parts.filter(part=>part.name==='deepStraightTie').length,expectedTies);
  assert.equal(rows.find(row=>row.name==='Derinliğine profil').qty,fixture.bays+1);
  assert.deepEqual(rows.find(row=>row.name==='Kılavuz rayı'),{name:'Kılavuz rayı',qty:fixture.bays+1,spec:model.depth+' derinlik',unit:'adet'});
- assert.equal(rows.find(row=>row.name==='Deprem çaprazı')?.qty??0,0);
- for(const [bays,groups,openBays] of [[3,0,3],[4,1,2],[5,1,3],[6,2,2],[7,2,3],[8,2,4],[10,3,4],[11,3,5],[12,3,6],[14,4,6],[18,5,8]]){
+ assert.equal(rows.find(row=>row.name==='Deprem çaprazı')?.qty??0,1);
+ for(const [bays,groups,openBays] of [[3,1,0],[4,2,0],[5,2,0],[6,2,2],[7,2,3],[8,3,2],[10,3,4],[11,3,5],[12,3,6],[14,4,6],[18,5,8]]){
   const rackModel=driveStepped({...fixture,bays});
   assert.equal(rackModel.rows.find(row=>row.name==='Deprem çaprazı')?.qty??0,groups);
   const layers=rackModel.levels+Number(Boolean(rackModel.groundPallet?.positions.length));
-  assert.equal(rackModel.rows.find(row=>row.name==='ARKA ÇAPRAZ PROFİL L=3000').qty,openBays*layers);
+  assert.equal(rackModel.rows.find(row=>row.name==='ARKA ÇAPRAZ PROFİL L=3000')?.qty??0,openBays*layers);
  }
  assert.equal(rows.find(row=>row.name==='Derinliğine profil').spec,model.depth+' derinlik');
  assert.equal(rows.find(row=>row.name==='Palet dayama traversi').qty,(model.levels+Number(Boolean(model.groundPallet?.positions.length)))*fixture.bays);

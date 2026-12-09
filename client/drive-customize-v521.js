@@ -23,7 +23,8 @@
  api.render=d=>{
   if(!current||!modal.classList.contains('drive-step521'))return false;const s=window.rafexDriveSteppedV521(d);if(!s)return false;
   el('driveRearSets521').textContent='Deprem çaprazı gözleri · '+(s.rearBracing.braceBays.map(pair=>pair.join('–')).join(', ')||'—');
-  el('driveRearProfiles521').textContent='ACP3000 gözleri · '+(s.rearBracing.openBays.join(', ')||'—');
+  const unassigned=s.rearBracing.unassignedBays;
+  el('driveRearProfiles521').textContent='ACP3000 gözleri · '+(s.rearBracing.openBays.join(', ')||'—')+(unassigned.length?' · Çapraz yerleşimi belirlenmesi gereken göz: '+unassigned.join(', '):'');
   const depths=el('driveDepths521');if(depths.childElementCount!==s.levels)depths.innerHTML=s.floors.map(f=>'<label>K'+(f.index+1)+' · palet derinliği<input type="number" min="1" max="'+s.depth+'" value="'+f.count+'"></label>').join('');
   [...depths.querySelectorAll('input')].forEach((input,i)=>{input.max=Math.min(13,i?s.floors[i-1].count:s.depth);input.value=s.floors[i].count;});
   const frames=el('driveFrames521');if(frames.childElementCount!==s.frames.length)frames.innerHTML=s.frames.map(f=>'<section><b>'+(f.index+1)+'. ayak</b><label>En fazla kat<input data-frame-level type="number" min="1" max="'+s.levels+'" placeholder="Tümü" value="'+(d.driveCustomizationV521.frameLevels?.[f.index]||'')+'"></label><label>Ayak boyu · mm<input data-frame-height type="number" step="50" min="'+f.minimum+'" placeholder="Otomatik: '+f.height+'" value="'+(d.driveCustomizationV521.frameHeights?.[f.index]||'')+'"></label></section>').join('');
