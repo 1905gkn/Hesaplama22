@@ -76,9 +76,13 @@ const runtime = String.raw`<script data-rafex-user-request-v8="1">(function(){
       }
       else return;
       const itemName=item.type==='hTraverse'?'H Travers':'Tava';
-      out.push({item:itemName,spec,code:spec,qty:Math.round(qty),unit:labels?.unitEach||'adet'});
+      const code=window.rafexProductCodeRulesV322?.codeFor(itemName,spec,'b2b',d);
+      out.push({item:itemName,spec:code?code+' · '+spec:spec,code:code||spec,qty:Math.round(qty),unit:labels?.unitEach||'adet'});
     });
-    if(d.b2b?.accessories?.some(item=>item?.type==="palletStop"))b2bPalletStopParts(d.b2b,d.levels,clear).forEach(row=>out.push({item:row.name,spec:row.spec,qty:row.qty*mult,unit:labels?.unitEach||'adet'}));
+    if(d.b2b?.accessories?.some(item=>item?.type==="palletStop"))b2bPalletStopParts(d.b2b,d.levels,clear).forEach(row=>{
+      const code=window.rafexProductCodeRulesV322?.codeFor(row.name,row.spec,'b2b',d);
+      out.push({item:row.name,spec:code?code+' · '+row.spec:row.spec,code,qty:row.qty*mult,unit:labels?.unitEach||'adet'});
+    });
     return out;
   }
   function merge(rows,row){const key=low(row.item)+'|'+low(row.spec);const f=rows.find(x=>low(x?.item)+'|'+low(x?.spec)===key);if(f)f.qty=(Number(f.qty)||0)+(Number(row.qty)||0);else rows.push({...row});}
@@ -134,7 +138,7 @@ const runtime = String.raw`<script data-rafex-user-request-v8="1">(function(){
   function refreshNativeParts(){
     const host=document.getElementById('m2Parts');if(!host)return;host.querySelectorAll('[data-rafex-b2b-extra-v4],[data-rafex-b2b-extra-v8]').forEach(n=>n.remove());
     let state=null;try{state=typeof b2bReadInputState==='function'?b2bReadInputState():null}catch{}if(!state)return;
-    const drawing={b2b:state,b2bLayout:{rowCount:state.rowType==='double'?2:1,sectionWidth:(typeof b2bPalletGeometry==='function'?Number(b2bPalletGeometry()?.sectionWidth)||0:0)}};
+    const drawing=b2bLayoutDrawing({...m2LastDrawing,b2b:state});
     currentAccessoryRows({drawing,rackCount:1},{unitEach:'adet'}).forEach(row=>{const div=document.createElement('div');div.className='m2-part';div.dataset.rafexB2BExtraV8='1';div.innerHTML='<span>'+String(row.item)+' · '+String(row.code||row.spec||'')+'</span><b>'+Math.round(Number(row.qty)||0).toLocaleString('tr-TR')+' adet</b>';host.appendChild(div);});
   }
   ['rafexAccessoryAdd','rafexAccessoryRemove','rafexAccessoryToggleLevel','rafexAccessoryAllLevels','rafexAccessorySetTrayWidth'].forEach(n=>wrapFn(n,()=>{[0,30,120].forEach(ms=>setTimeout(()=>{refreshNativeParts();scheduleProducts();},ms));}));

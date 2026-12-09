@@ -29,6 +29,16 @@ assert.equal(rules.codeFor('Tava','250 × 600 mm · 1,50 mm'),'TCC2500600150');
 assert.equal(rules.codeFor('Tava','250 × 1.100 mm · 0,60 mm','mr'),'TZS2501100060');
 assert.equal(rules.codeFor('Toplama katı tavası','250 × 1.100 mm · 0,60 mm'),'TZS2501100060');
 assert.equal(rules.split('TZS2501100060 · Tava').code,'TZS2501100060');
+const accessoryRack={footProfile:'HR100.80.2,0',b2bLayout:{sectionWidth:2700,frameDepth:1100}};
+assert.equal(rules.codeFor('H Travers','Aksesuar','b2b',accessoryRack),'HTCC502700110080402');
+assert.equal(rules.split('HTCC502700110080402 · H Travers').code,'HTCC502700110080402');
+for(const [footType,family] of [[90,'090'],[100,'100'],[120,'120'],[127,'120'],[140,'120']]){
+  const rack={footType,b2bLayout:{sectionWidth:1825,frameDepth:800}};
+  assert.equal(rules.codeFor('H Travers','','b2b',rack),'HTCC501825080080402');
+  assert.equal(rules.codeFor('Palet Dayama Profili','L 1.825 mm','b2b',rack),'PDP1825HR'+family);
+  assert.equal(rules.codeFor('Palet Dayama L Parçası','','b2b',rack),'LPHR'+family);
+}
+assert.equal(rules.split('PDP1825HR120 · L 1.825 mm').code,'PDP1825HR120');
 const euro={palW:1200,palD:800},american={palW:1200,palD:1000};
 assert.equal(rules.codeFor('Ray','2,5 mm kalınlık · H 150 mm · L 9.600 mm · 9 derinlik','drive',american),'DR09A250');
 assert.equal(rules.codeFor('Ray','2 mm kalınlık · L 2.710 mm · 3 derinlik','drive',euro),'DR03E200');

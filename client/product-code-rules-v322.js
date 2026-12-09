@@ -91,6 +91,18 @@
   }
   function codeFor(item,spec,system,rack){
     const text=String(spec||''),name=String(item||'').toLocaleLowerCase('tr-TR');
+    const layout=rack?.b2bLayout;
+    if(name==='h travers'){
+      const length=fixed(layout?.sectionWidth||rack?.widthMm,4),depth=fixed(layout?.frameDepth||rack?.b2b?.footDepth,4);
+      return length&&depth?'HTCC50'+length+depth+'80402':'';
+    }
+    if(name==='palet dayama profili'||name==='palet dayama l parçası'){
+      const width=profileData(rack?.footProfile)?.width??profileData(rack?.footProfileKey)?.width??profileData(rack?.b2b?.footProfile)?.width??Number(rack?.footType);
+      const family='HR'+([90,100,120].includes(width)?fixed(width,3):'120');
+      if(name==='palet dayama l parçası')return 'LP'+family;
+      const length=fixed(localizedInteger(text.match(/^L\s+([\d.]+)\s*mm$/i)?.[1])||layout?.sectionWidth||rack?.widthMm,4);
+      return length?'PDP'+length+family:'';
+    }
     const p=profileData(text);
     if(name==='ayak pabucu'&&/kaynaklı/i.test(text))return weldedShoe(p?.width);
     if(name==='şim')return shim(p?.width);
@@ -162,7 +174,7 @@
   }
   function split(spec){
     if(String(spec||'').trim()==='EPHR')return {code:'EPHR',description:''};
-    const text=String(spec||''),match=text.match(/^((?:MR060\d{11}|HR\d+|CCT\d+|APKHR\d+|SIMK?\d+|KLDM(?:12110|08075)|EPHR|EPMR|YDS\d+|HRKT\d+|MRKT\d+|ZTmR\d+|ZTHR\d+|TCC\d+|TZS\d+|DP\d{1,2}D[EA]\d+|DR\d{2}[EA](?:200|250|300)|DPR[EA]?\d{2}|KR\d{2}D[EA]ST|UTTC90\d+200H|PDTDH\d+|TYKHR120|LPHR(?:090|100|120|127|140)|ACP3000|ACP2500040060200E|ACSKZ\d+(?:090|100|120|127|140)150|DAB90\d+))\s*·\s*([\s\S]*)$/);
+    const text=String(spec||''),match=text.match(/^((?:MR060\d{11}|HR\d+|HTCC50\d{8}80402|PDP\d{4}HR(?:090|100|120)|CCT\d+|APKHR\d+|SIMK?\d+|KLDM(?:12110|08075)|EPHR|EPMR|YDS\d+|HRKT\d+|MRKT\d+|ZTmR\d+|ZTHR\d+|TCC\d+|TZS\d+|DP\d{1,2}D[EA]\d+|DR\d{2}[EA](?:200|250|300)|DPR[EA]?\d{2}|KR\d{2}D[EA]ST|UTTC90\d+200H|PDTDH\d+|TYKHR120|LPHR(?:090|100|120|127|140)|ACP3000|ACP2500040060200E|ACSKZ\d+(?:090|100|120|127|140)150|DAB90\d+))\s*·\s*([\s\S]*)$/);
     return match?{code:match[1],description:match[2]}:{code:'',description:text};
   }
   root.rafexProductCodeRulesV322=Object.freeze({dimension,thickness,shim,weldedShoe,profileData,frame,ccBeam,boxBeam,zsBeam,tray,yds,driveRail,driveDepthProfile,driveGuideRail,codeFor,split,anchor:'KLDM12110',safetyPin:'EPHR'});

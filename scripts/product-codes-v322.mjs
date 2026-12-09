@@ -11,7 +11,7 @@ export function transform(html){
   replace("      name=String(name);spec=String(spec||'');unit=String(unit||'adet');",`      name=String(name);spec=String(spec||'');unit=String(unit||'adet');
       var productCodeV322=window.rafexProductCodeRulesV322.codeFor(name,spec,productRackV322?rackSystem(productRackV322):undefined,productRackV322);
       if(productCodeV322){
-        if(productCodeV322.startsWith('LPHR'))name='L PARÇASI HR'+productCodeV322.slice(4);
+        if(productCodeV322.startsWith('LPHR')&&rackSystem(productRackV322)==='drive')name='L PARÇASI HR'+productCodeV322.slice(4);
         spec=productCodeV322+' · '+spec;
       }`);
   replace("add('Ayak pabucu',profileQty,'Kaynaklı');","add('Ayak pabucu',profileQty,'Kaynaklı · '+profile);");
