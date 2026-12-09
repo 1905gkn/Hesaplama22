@@ -22,19 +22,24 @@
   if(pallet)pallet.style.setProperty('display','grid','important');
   if(!row){
    row=document.createElement('div');row.id='driveEditorHeightRow';row.style.cssText='grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px';
-   row.innerHTML='<label class="input-field">Ayak boyu modu<select id="driveEditorHeightMode"><option value="auto">Otomatik</option><option value="manual">Manuel</option></select></label><label class="input-field">Ayak boyu (mm)<input id="driveEditorUprightHeight" type="number" step="any" aria-describedby="driveEditorAutomaticHeight"></label><small id="driveEditorAutomaticHeight" style="grid-column:1/-1" aria-live="polite"></small>';
+   row.innerHTML='<div class="input-field">Ayak boyu modu<div role="group" aria-label="Ayak boyu modu" style="display:flex;gap:4px;flex-wrap:wrap"><button type="button" id="driveEditorAutoMode">Otomatik</button><button type="button" id="driveEditorManualMode">Manuel</button></div></div><label class="input-field">Ayak boyu (mm)<input id="driveEditorUprightHeight" type="number" step="any" aria-describedby="driveEditorAutomaticHeight"></label><small id="driveEditorAutomaticHeight" style="grid-column:1/-1" aria-live="polite"></small>';
    (pallet||anchor).after(row);
-   const mode=el('driveEditorHeightMode'),input=el('driveEditorUprightHeight');
-   mode.onchange=()=>{
-    configs.drive.heightMode=mode.value;
-    if(mode.value==='manual'&&!Number.isFinite(configs.drive.uprightHeight))configs.drive.uprightHeight=driveAutomaticHeight;
+   const input=el('driveEditorUprightHeight');
+   const switchMode=mode=>{
+    configs.drive.heightMode=mode;
+    if(mode==='manual'&&!Number.isFinite(configs.drive.uprightHeight))configs.drive.uprightHeight=driveAutomaticHeight;
     drawMekik2();
+    if(mode==='manual')input.focus();
    };
+   el('driveEditorAutoMode').onclick=()=>switchMode('auto');
+   el('driveEditorManualMode').onclick=()=>switchMode('manual');
    input.oninput=()=>{configs.drive.uprightHeight=input.valueAsNumber;drawMekik2();};
   }
-  const mode=el('driveEditorHeightMode'),input=el('driveEditorUprightHeight'),hint=el('driveEditorAutomaticHeight');
+  const input=el('driveEditorUprightHeight'),hint=el('driveEditorAutomaticHeight');
   const manual=configs.drive.heightMode==='manual';
-  mode.value=manual?'manual':'auto';input.disabled=!manual;input.min=String(driveAutomaticHeight||1);
+  el('driveEditorAutoMode').setAttribute('aria-pressed',String(!manual));
+  el('driveEditorManualMode').setAttribute('aria-pressed',String(manual));
+  input.disabled=!manual;input.min=String(driveAutomaticHeight||1);
   if(!manual||document.activeElement!==input)input.value=String(manual?(configs.drive.uprightHeight??''):(driveAutomaticHeight||''));
   const invalid=manual&&!(Number(configs.drive.uprightHeight)>=driveAutomaticHeight);
   input.setCustomValidity(invalid?'Ayak boyu en az '+driveAutomaticHeight+' mm olmalı.':'');
