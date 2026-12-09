@@ -11,15 +11,20 @@ export function deepLevelModel598(r,specs,catalog=deepTraverseCatalog598){
  const floors=[];
  for(let i=0;i<levels;i++){const s=specs[i]||{},weight=n(s.palletWeight,n(r.palletWeight,1000)),palletHeight=n(s.palletHeight,n(r.palletHeight,1200));
 
-  const load=weight*Math.max(1,n(r.depth,1))/divisor,choices=catalog.filter(t=>t.capacity>=load).sort((a,b)=>a.capacity-b.capacity),mode=s.selectionMode==='manual'?'manual':'auto',selected=mode==='manual'?catalog.find(t=>t.grade+'|'+t.profile===s.traverseType):choices.find(t=>t.grade==='ST37')||choices[0],traverseType=selected?selected.grade+'|'+selected.profile:'',traverseHeight=selected?Number(selected.profile.split('×')[1]):50;
+  const load=weight*Math.max(1,n(r.depth,1))/divisor,choices=drive?[]:catalog.filter(t=>t.capacity>=load).sort((a,b)=>a.capacity-b.capacity),mode=s.selectionMode==='manual'?'manual':'auto',selected=drive?null:mode==='manual'?catalog.find(t=>t.grade+'|'+t.profile===s.traverseType):choices.find(t=>t.grade==='ST37')||choices[0],traverseType=selected?selected.grade+'|'+selected.profile:'',traverseHeight=selected?Number(selected.profile.split('×')[1]):50;
   const assembly=drive?(n(r.railHeight,170)===170?280:260):210+traverseHeight;
   const lower=i?floors[i-1]:null;
-  if(lower)y=lower.y+lower.palletHeight+assembly+150;
+  if(lower){
+   const minimumGap=lower.palletHeight+assembly;
+   const spacing=drive?n(r.levelH,minimumGap+150):minimumGap+150;
+   y=lower.y+Math.max(minimumGap,spacing);
+  }
   const explicit=n(s.height,null);if(explicit!==null)y=explicit;
   if(drive&&i===0)y=Math.max(y,driveGroundClearance(r.driveCustomizationV521,r.palletHeight,r.railHeight));
   if(lower&&y<lower.y+lower.palletHeight+assembly)errors.push('K'+(i+1)+': alt palet ile travers/ray bölümü çakışıyor.');
-  if(weight<0||palletHeight<300||palletHeight>3000||y<0)errors.push('K'+(i+1)+': geçersiz yük veya yükseklik.');if(!selected)errors.push('K'+(i+1)+': bu yük için katalogda travers önerisi yok.');else if(selected.capacity<load)errors.push('K'+(i+1)+': seçilen travers kapasitesi kat yükünü karşılamıyor.');
-  const floor={index:i,y,palletWeight:weight,palletHeight,traverseType,traverseHeight,selectionMode:mode,load,divisor,capacity:selected?.capacity||0,choices:choices.map(t=>t.grade+'|'+t.profile)};floors.push(floor);
+  if(weight<0||palletHeight<300||palletHeight>3000||y<0)errors.push('K'+(i+1)+': geçersiz yük veya yükseklik.');
+  if(!drive){if(!selected)errors.push('K'+(i+1)+': bu yük için katalogda travers önerisi yok.');else if(selected.capacity<load)errors.push('K'+(i+1)+': seçilen travers kapasitesi kat yükünü karşılamıyor.');}
+  const floor={index:i,y,palletWeight:weight,palletHeight,load,divisor,...(drive?{}:{traverseType,traverseHeight,selectionMode:mode,capacity:selected?.capacity||0,choices:choices.map(t=>t.grade+'|'+t.profile)})};floors.push(floor);
  }
  const totalPalletLoad=floors.reduce((s,f,i)=>s+(r.footLoadStart==='first'&&i===0?0:f.palletWeight*Math.max(1,n(r.depth,1))),0),top=floors.at(-1),automatic=Math.ceil((drive?Math.max(...floors.map(f=>f.y+f.palletHeight))+220:Math.max(...floors.map(f=>f.y+f.palletHeight/2)))/50)*50;
  return {floors,errors,totalPalletLoad,automatic,topLoad:Math.max(...floors.map(f=>f.y+f.palletHeight)),minimum:drive?automatic:top.y};

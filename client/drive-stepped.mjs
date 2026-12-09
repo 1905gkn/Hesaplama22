@@ -16,7 +16,7 @@ export function driveStepped(r){
  const clearance=driveGroundClearance(c,r.palletHeight,r.railHeight);
  const firstRailHeight=Math.max(n(r.firstRailHeight,430),clearance);
  const specs=c.levelSpecs?.map((spec,i)=>i===0&&clearance&&spec.height!=null?{...spec,height:Math.max(clearance,n(spec.height,clearance))}:spec);
- const base=mekikStepped({...r,firstPalletGap:r.firstPalletGap??50,firstRailHeight,mekikCustomizationV514:{...c,levelSpecs:specs,heightMode:'auto',frameHeights:[]}});
+ const base=mekikStepped({...r,rafexSystem:'drive',firstPalletGap:r.firstPalletGap??50,firstRailHeight,mekikCustomizationV514:{...c,levelSpecs:specs,heightMode:'auto',frameHeights:[]}});
  const manual598=deepLevelModel598({...r,firstRailHeight,rafexSystem:'drive'},specs),ph=n(r.palletHeight,1200),cols=Math.max(1,n(r.bays,1))+1,bays=cols-1;
  const minimum=manual598?.automatic??ceil(base.floors.at(-1).y+ph+220),height=c.heightMode==='manual'?ceil(n(c.uprightHeight)):minimum;
  const errors=base.errors.filter(e=>!e.startsWith('Ayak boyu'));
