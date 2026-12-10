@@ -8,7 +8,7 @@ export function transform(html){
   replace('  function rows(targetSystem){','  function rows(targetSystem){\n    var productRackV322=null;');
   replace('      var system=rackSystem(rack);','      productRackV322=rack;\n      var system=rackSystem(rack);');
   replace("    if(!targetSystem||targetSystem==='common')accessories()","    productRackV322=null;\n    if(!targetSystem||targetSystem==='common')accessories()");
-  replace("      name=String(name);spec=String(spec||'');unit=String(unit||'adet');",`      name=String(name);spec=String(spec||'');unit=String(unit||'adet');
+  replace("      name=String(name);spec=String(spec||'');unit=String(unit||'adet');",String.raw`      name=String(name);spec=String(spec||'');unit=String(unit||'adet');
       var productSystemV322=productRackV322?rackSystem(productRackV322):undefined;
       if(productSystemV322==='mekik2'){
         var supportsV322=name==='Ayak takımı'?2*qty:/^ayak profili$/i.test(name)?qty:0;
@@ -18,7 +18,14 @@ export function transform(html){
           add('Kimyasal dübel',2*supportsV322,'');
           add('Şim',2*supportsV322,profileV322);
         }
-        if(name==='Travers')add('Emniyet pimi',2*qty,'');
+        if(name==='Travers'){
+          add('Emniyet pimi',2*qty,'');
+          // Older and automatic shuttle drawings can provide only the beam length.
+          if(/^(?:·\s*)?[\d.]+\s*mm$/i.test(spec.trim())){
+            var recommendedV322=window.RafexDeep598?.deepLevelModel598({...productRackV322,levels:1,rafexSystem:'mekik2'},[{}])?.floors[0]?.traverseType;
+            if(recommendedV322)spec=recommendedV322.replace('|',' ')+' · '+spec.trim().replace(/^·\s*/,'');
+          }
+        }
       }
       var productCodeV322=window.rafexProductCodeRulesV322.codeFor(name,spec,productSystemV322,productRackV322);
       if(productCodeV322){
