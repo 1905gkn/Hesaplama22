@@ -21,6 +21,11 @@ assert.equal(rules.codeFor('Ayak Profili','HR127.105.2,5 · L 10.050 mm'),'YDS10
 assert.equal(rules.codeFor('Travers','950 mm · Kutu40.80.2,0 ST52'),'HRKT0950080040200');
 assert.equal(rules.codeFor('Travers','Kutu80x40x2,0 ST52 · 950 mm','mr'),'MRKT0950080040200');
 assert.equal(rules.codeFor('Travers','ST52 50×70×1,5 · 1.350 mm','drive'),'HRKT1350070050150');
+assert.equal(rules.codeFor('Travers','80×40×1,5 ST52 · 1.350 mm','mekik2'),'MT1350080040150');
+assert.equal(rules.codeFor('Travers','ST37 50×60×1,5 · 1.350 mm','mekik2'),'MT1350060050150');
+assert.equal(rules.codeFor('Düz arabağ','1.100 mm','mekik2'),'MDAB1100K');
+assert.equal(rules.split('MT1350080040150 · Travers').code,'MT1350080040150');
+assert.equal(rules.split('MDAB1100K · 1.100 mm').code,'MDAB1100K');
 assert.equal(rules.codeFor('ZS Travers','ZS35 · 2 mm · H 55 mm · L 550 mm'),'ZTmR350550200');
 assert.equal(rules.codeFor('Toplama Katı Emniyet Pimi',''),'EPHR');
 assert.equal(rules.split('EPHR').code,'EPHR');

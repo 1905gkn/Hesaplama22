@@ -50,12 +50,13 @@
     return type&&l&&['150','200','250','300'].includes(t)?'YDS'+l+type+t:'';
   }
   function boxBeam(profile,length,system){
-    const source=String(profile||'').replace(/^ST(?:37|52)[\s|]+(?=\d+\s*[x×]\s*\d+\s*[x×])/i,'Kutu');
+    let source=String(profile||'').replace(/^ST(?:37|52)[\s|]+(?=\d+\s*[x×]\s*\d+\s*[x×])/i,'Kutu');
+    if(system==='mekik2'&&/^\d+\s*[x×]\s*\d+\s*[x×]/i.test(source))source='Kutu'+source;
     const m=source.match(/^Kutu\s*(\d+)(?:\s*[x×.]\s*(\d+)\s*[x×.]\s*|\s*[|·]\s*)(\d+(?:[,.]\d+)?)/i);
     const l=fixed(length,4);
     if(!m||!l)return '';
     const a=Number(m[1]),b=Number(m[2]||50),t=thickness(m[3]);
-    return ['150','200','250'].includes(t)?(system==='mr'?'MRKT':'HRKT')+l+fixed(Math.max(a,b),3)+fixed(Math.min(a,b),3)+t:'';
+    return ['150','200','250'].includes(t)?(system==='mekik2'?'MT':system==='mr'?'MRKT':'HRKT')+l+fixed(Math.max(a,b),3)+fixed(Math.min(a,b),3)+t:'';
   }
   function zsBeam(type,length,gauge,system){
     const m=String(type).match(/^ZS(35|55|65)$/i),l=fixed(length,4),t=thickness(gauge);
@@ -104,8 +105,9 @@
       return length?'PDP'+length+family:'';
     }
     const p=profileData(text);
-    if(name==='ayak pabucu'&&/kaynaklı/i.test(text))return weldedShoe(p?.width);
-    if(name==='şim')return shim(p?.width);
+    const supportWidth=p?.width??(system==='mekik2'?Number(driveFootWidth(rack)):undefined);
+    if(name==='ayak pabucu'&&/kaynaklı/i.test(text))return weldedShoe(supportWidth);
+    if(name==='şim')return shim(supportWidth);
     if(name==='kimyasal dübel')return 'KLDM12110';
     if(name==='klipsli dübel'&&/^8\s*[×x]\s*75\s*mm$/i.test(text.trim()))return 'KLDM08075';
     if(name==='mr emniyet pimi')return 'EPMR';
@@ -168,13 +170,14 @@
     }
     if(name==='düz arabağ'){
       const l=text.match(/^([\d.]+)\s*(?:×|mm)/);
-      return l?'DAB90'+fixed(localizedInteger(l[1]),4):'';
+      const length=fixed(localizedInteger(l?.[1]),4);
+      return length?(system==='mekik2'?'MDAB'+length+'K':'DAB90'+length):'';
     }
     return '';
   }
   function split(spec){
     if(String(spec||'').trim()==='EPHR')return {code:'EPHR',description:''};
-    const text=String(spec||''),match=text.match(/^((?:MR060\d{11}|HR\d+|HTCC50\d{8}80402|PDP\d{4}HR(?:090|100|120)|CCT\d+|APKHR\d+|SIMK?\d+|KLDM(?:12110|08075)|EPHR|EPMR|YDS\d+|HRKT\d+|MRKT\d+|ZTmR\d+|ZTHR\d+|TCC\d+|TZS\d+|DP\d{1,2}D[EA]\d+|DR\d{2}[EA](?:200|250|300)|DPR[EA]?\d{2}|KR\d{2}D[EA]ST|UTTC90\d+200H|PDTDH\d+|TYKHR120|LPHR(?:090|100|120|127|140)|ACP3000|ACP2500040060200E|ACSKZ\d+(?:090|100|120|127|140)150|DAB90\d+))\s*·\s*([\s\S]*)$/);
+    const text=String(spec||''),match=text.match(/^((?:MR060\d{11}|HR\d+|HTCC50\d{8}80402|PDP\d{4}HR(?:090|100|120)|CCT\d+|APKHR\d+|SIMK?\d+|KLDM(?:12110|08075)|EPHR|EPMR|YDS\d+|HRKT\d+|MRKT\d+|MT\d{13}|MDAB\d+K|ZTmR\d+|ZTHR\d+|TCC\d+|TZS\d+|DP\d{1,2}D[EA]\d+|DR\d{2}[EA](?:200|250|300)|DPR[EA]?\d{2}|KR\d{2}D[EA]ST|UTTC90\d+200H|PDTDH\d+|TYKHR120|LPHR(?:090|100|120|127|140)|ACP3000|ACP2500040060200E|ACSKZ\d+(?:090|100|120|127|140)150|DAB90\d+))\s*·\s*([\s\S]*)$/);
     return match?{code:match[1],description:match[2]}:{code:'',description:text};
   }
   root.rafexProductCodeRulesV322=Object.freeze({dimension,thickness,shim,weldedShoe,profileData,frame,ccBeam,boxBeam,zsBeam,tray,yds,driveRail,driveDepthProfile,driveGuideRail,codeFor,split,anchor:'KLDM12110',safetyPin:'EPHR'});
