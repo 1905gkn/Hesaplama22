@@ -2,6 +2,7 @@ import {driveStepped} from './drive-stepped.mjs';
 import {depthSharedSupport} from './depth-shared-support.mjs';
 import {mekikStepped} from './mekik-stepped.mjs';
 import {driveInUprightHeight} from './drive-in-height.mjs';
+import {depthFootStations} from './mekik-legacy-stations.mjs';
 import {physicalLevels} from '../scripts/b2b-level-plan-v121.mjs';
 const num=(v,f=0)=>Number.isFinite(Number(v))?Number(v):f;
 const pos=(v,f)=>num(v)>0?Number(v):f;
@@ -44,7 +45,7 @@ export function layoutSnapshot(state,optionsFor=()=>({})){
   const deep598=system==='drive'?driveStepped(r):system==='mekik2'?mekikStepped(r):null;
   if(deep598&&(system==="drive"||deep598.floors.some(f=>f.palletHeight!=null))){for(let i=0;i<Math.min(levels,deep598.floors.length);i++){const floor=deep598.floors[i];floors[i]=floor.y/1000;beamYs[i]=floors[i]-(floor.traverseHeight||beam*1000)/1000;if(floor.palletHeight!=null)heights[i]=floor.palletHeight/1000;}}
   const positions=(r.palletPositions||[]).map(v=>num(v)/1000).filter(v=>v>=0&&v<depth),palletDepth=pos(o.palletDepth,pos(l.palletDepth,pos(r.palD,1200)))/1000;
-  const footZ=[],footFrames=[];let cursor=0;for(let i=0;i<(r.plan?.feet||[]).length;i++){const f=num(r.plan.feet[i])/1000;if(f>0){footZ.push(cursor,cursor+f);footFrames.push([cursor,cursor+f]);cursor+=f}cursor+=num(r.plan.braces?.[i])/1000;}
+  const {footZ,footFrames}=depthFootStations(r.plan);
   return {depthSharedSupport:depthSharedSupportData,driveStepped:system==='drive'?deep598:null,mekikStepped:system==='mekik2'?deep598:null,blockedPallets:structuredClone(r.columnPassageV504?.slots||[]),backMeshSides:[...new Set((r.backMeshSides||[]).filter(s=>["front","back","middle","left","right"].includes(s)))],backMeshWidth:pos(l.sectionWidth,width*1000-foot*2000)/1000,showPallets:(system==='b2b'?(o.showPallets??b.showPallets??r.showPallets):r.showPallets)!==false,systemType:r.systemType||'fifo',hasExtra:!!r.hasExtra,system,id:r.id,name:String(r.typeName||r.blockName||'Raf'),typeColor:String(r.typeColor||'#247fba'),x:(num(r.x)+num(r.w)/2)*unit,z:(num(r.y)+num(r.h)/2)*unit,angle:-num(r.angle)*Math.PI/180,width,depth,height:deep598?deep598.height/1000:height,levels,foot,beam,floors,beamYs,palletWeights:Array.from({length:levels},(_,i)=>deep598?.floors?.[i]?.palletWeight??o.palletWeights?.[i]??r.palletWeight??o.palletWeight??null),palletHeights:heights,palletHeight,palletDepth,railHeight:pos(r.railHeight,170)/1000,palletWidth:pos(o.palletWidth,pos(l.palletWidth,pos(r.palW,800)))/1000,
    footColor:String(system==='konsol'?'pgv':b.uprightFinish||b.footColor||r.mekikFootColor||o.footColor||'ral5010'),beamColor:String(k.armColor||b.traverseFinish||b.traverseColor||r.mekikTraverseColor||o.traverseColor||'ral1007'),
    rows:count((o.rowType?o.rowType==='double'?2:1:l.rowCount)||(b.rowType==='double'?2:1),1,2),rowGap:num(o.rowGap??l.rowGap??b.rowGap,200)/1000,frameDepth:((b.palletOverhang??l.palletOverhang)!=null?Math.max(100,palletDepth*1000-2*num(b.palletOverhang??l.palletOverhang,50)):pos(l.frameDepth,Math.max(100,palletDepth*1000-2*num(o.frontPalletGap,50))))/1000,frameHeights:structuredClone(o.frameHeights||[]),

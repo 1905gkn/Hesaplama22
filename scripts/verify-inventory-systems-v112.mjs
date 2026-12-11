@@ -5,6 +5,8 @@ import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {inventorySystem,konsolInventory} from './inventory-system-quantities-v112.mjs';
+import {layoutSnapshot} from '../client/layout-3d-data.mjs';
+import {rackParts} from '../client/layout-3d-geometry.mjs';
 const fixture=fs.mkdtempSync(path.join(os.tmpdir(),'rafex-inventory-'));
 fs.mkdirSync(path.join(fixture,'dist/server'),{recursive:true});
 const file=path.join(fixture,'dist/server/index.js');
@@ -24,6 +26,13 @@ const context=vm.createContext({fmt:String,m2B2BEffectiveFootHeight:rack=>rack.s
 const start=runtime.indexOf('  function esc('),end=runtime.indexOf('  function schedule(',start);
 vm.runInContext(baseline.slice(baseline.indexOf('      function b2bStraightTieCount'),baseline.indexOf('      function m2LevelDetail')),context);
 vm.runInContext(runtime.slice(start,end),context);
+for(const [systemType,hasExtra,braces,expected] of [['fifo',false,[500],24],['filo',true,[500],30],['fifo',false,[0],18]]){
+ const rack={id:81,rafexSystem:'mekik2',systemType,hasExtra,bays:2,levels:3,depth:3,palW:1200,palD:800,railLength:3000,widthMm:2800,w:2800,h:3000,x:0,y:0,angle:0,plan:{feet:[1000,1000],braces}};
+ state.racks=[rack];
+ const model=layoutSnapshot({racks:[rack],scale:1}).racks[0];
+ assert.equal(rackParts(model).filter(part=>part.kind==='beam').length,expected);
+ assert.equal(context.rows('mekik2').find(row=>row.name==='Travers').qty,expected);
+}
 const stops={levels:5,rowType:'double',accessories:[{type:'palletStop',levels:[1,2,3,4,5]}]};
 const stopRack={rafexSystem:'b2b',levels:5,sideUprightHeight:6500,b2b:stops,b2bLayout:{rowCount:2,sectionWidth:2700}};
 state.racks=[stopRack];

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import {inventorySystem,konsolInventory} from './inventory-system-quantities-v112.mjs';
 import {driveRearBracePlan} from '../client/drive-rear-brace-plan.mjs';
+import {depthFootStations,mekikLegacyStations} from '../client/mekik-legacy-stations.mjs';
 
 const target = 'dist/server/index.js';
 let source = fs.readFileSync(target, 'utf8');
@@ -364,6 +365,8 @@ const inventoryRuntime = `
   function rows(targetSystem){
     var map=new Map();
     ${driveRearBracePlan.toString()}
+    ${depthFootStations.toString()}
+    ${mekikLegacyStations.toString()}
     function add(name,qty,spec,unit){
       qty=n(qty);if(!qty||!name)return;
       name=String(name);spec=String(spec||'');unit=String(unit||'adet');
@@ -427,7 +430,6 @@ const inventoryRuntime = `
       grouped(feet).forEach(function(count,length){add('Ayak takımı',count*columnCount,(rack.footProfile?String(rack.footProfile)+' · ':'')+'Derinlik '+textNumber(length)+' mm · Yükseklik '+textNumber(rack.sideUprightHeight||rack.totalRackHeight)+' mm');});
       if(rack&&rack.hasExtra)add('Ayak Profili',columnCount,'L '+textNumber(rack.straightProfileLength||rack.sideUprightHeight)+' mm');
       var systemType=String(rack&&rack.systemType||'fifo').toLocaleLowerCase('tr-TR');
-      var channelTraverseCount=Math.max(0,feet.length*2+(rack&&rack.hasExtra?1:0)-(systemType==='fifo'?2:1));
       var traverseType=recommendationText(rack&&(rack.traverseRecommendation||rack.traverseType));
       var traverseWidth=mekikColumnSpacing(rack);
       var traverseSpec=(traverseType?traverseType+(traverseWidth?' · ':''):'')+(traverseWidth?textNumber(traverseWidth)+' mm':'');
@@ -453,7 +455,12 @@ const inventoryRuntime = `
         var rearBraceProfiles=rearBracing.openBays.length*totalPalletLevels;
         add('ARKA ÇAPRAZ PROFİL L=3000',rearBraceProfiles,'');
       }
-      else add('Travers',channelTraverseCount*bays*levels,traverseSpec);
+      else {
+        var depthMm=Number(rack.depthMm),railLengthMm=Number(rack.railLength);
+        var traverseDepth=(depthMm>0?depthMm:railLengthMm>0?railLengthMm:Number(rack.h)/(Number(m2LayoutState.scale)||.04))/1000;
+        var stations=mekikLegacyStations(depthFootStations(rack.plan).footZ,traverseDepth,rack.hasExtra);
+        add('Travers',stations.length*Math.max(1,Math.min(100,bays||1))*Math.max(1,Math.min(30,levels||4)),traverseSpec);
+      }
       var railQty=bays*2*levels;
       var railThickness=recommendedRailThickness(rack),railHeight=n(rack&&rack.railHeight)||150,railLength=n(rack&&(rack.railLength||rack.depthMm)),depthCount=n(rack&&rack.depth);
       var railParts=[];

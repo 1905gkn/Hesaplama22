@@ -1,4 +1,5 @@
 import {isSharedDepthMember} from './depth-shared-support.mjs';
+import {mekikLegacyStations} from './mekik-legacy-stations.mjs';
 import {upgradeMekikStepped} from './mekik-stepped.mjs';
 import {b2bFrameLayout} from './layout-3d-b2b-placement.mjs';
 // System-specific local geometry in metres. The viewer applies world placement.
@@ -70,7 +71,7 @@ export function rackParts(r,{cad=false,driveConsole=false,driveRail=false,driveE
    }
   }
  }else if(r.system==='drive'||r.system==='mekik2'){
-  const pitch=(r.width-r.foot)/r.bays,stations=[...new Set([...(r.footZ.length?r.footZ:[0,r.depth]),...(r.system==='mekik2'&&r.hasExtra?[r.depth]:[])])];
+  const pitch=(r.width-r.foot)/r.bays,stations=mekikLegacyStations(r.footZ,r.depth,r.system==='mekik2'&&r.hasExtra);
   if(!simple&&!(cad&&r.system==='drive'))for(let lane=0;lane<=r.bays;lane++)for(const [start,end] of (r.footFrames?.length?r.footFrames:[[0,r.depth]])){
    const x=-r.width/2+r.foot/2+lane*pitch,z1=Math.max(r.foot/2,start)-r.depth/2,z2=Math.min(r.depth-r.foot/2,end)-r.depth/2;
    panelBracing(x,z1,z2,r.height,false);
