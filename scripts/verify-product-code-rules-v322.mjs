@@ -45,6 +45,13 @@ for(const [footType,family] of [[90,'090'],[100,'100'],[120,'120'],[127,'120'],[
 }
 assert.equal(rules.split('PDP1825HR120 · L 1.825 mm').code,'PDP1825HR120');
 const euro={palW:1200,palD:800},american={palW:1200,palD:1000};
+for(const [pallet,type] of [[euro,'E'],[american,'A']])for(const systemType of ['fifo','filo'])for(const height of [150,170])for(const gauge of [2,2.5,3])for(let depth=5;depth<=30;depth++){
+ const spec=gauge+' mm kalınlık · H '+height+' mm · L 4.350 mm · '+depth+' derinlik';
+ const code='MER'+depth+'D'+type+height+systemType.toUpperCase()+gauge*100;
+ assert.equal(rules.codeFor('Ray',spec,'mekik2',{...pallet,systemType}),code);
+ assert.equal(rules.split(code+' · '+spec).code,code);
+}
+assert.equal(rules.codeFor('Ray','2 mm kalınlık · H 150 mm · 4 derinlik','mekik2',euro),'');
 assert.equal(rules.codeFor('Ray','2,5 mm kalınlık · H 150 mm · L 9.600 mm · 9 derinlik','drive',american),'DR09A250');
 assert.equal(rules.codeFor('Ray','2 mm kalınlık · L 2.710 mm · 3 derinlik','drive',euro),'DR03E200');
 assert.equal(rules.codeFor('Ray','L 2.710 mm · 3 derinlik','mekik2',euro),'');
