@@ -99,7 +99,7 @@ async function makeViewer(host,data,templates,accessoryGeometries=new Map(),opti
    const offset=connector&&connectorOffset?new THREE.Matrix4().makeTranslation(0,connectorOffset,0):null;
    for(const matrix of matrices)batch.matrices.push(offset?matrix.clone().multiply(offset):matrix);
   }
-  await yieldPreparation();
+  const pending=budget.checkpoint();if(pending)await pending;
  }
  const shaderUprights=[...prepared605.values()].reduce((sum,batch)=>sum+(batch.geometry.userData.postHoleShader?batch.matrices.length:0),0);renderer.domElement.dataset.shaderUprights=String(shaderUprights);
  for(const {geometry,tint,finish,matrices,protectedLod} of prepared605.values()){const surface=new Surface({color:tint,roughness:.42,metalness:finish==='galvanized'?.6:.4});materials.push(surface);const pattern=geometry.userData.postHoleShader,source=pattern&&uprightShaderSources.get(pattern);
