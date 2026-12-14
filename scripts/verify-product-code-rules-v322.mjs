@@ -10,8 +10,15 @@ assert.equal(rules.mekikStandardRailLength(16,'E','FIFO'),13850);
 assert.equal(rules.mekikStandardRailLength(13,'A','FILO'),13750);
 const [extension]=rules.mekikRailExtensionRows(shuttleExtension);
 assert.equal(extension.qty,20);
-assert.equal(rules.codeFor(extension.name,extension.spec,'mekik2'),'MRUP4');
-assert.equal(rules.split('MRUP4 · '+extension.spec).code,'MRUP4');
+assert.equal(rules.codeFor(extension.name,extension.spec,'mekik2'),'MRUP04150');
+assert.equal(rules.split('MRUP4 · 4 kat · 50 mm').code,'MRUP4');
+for(const railHeight of [150,170])for(let levels=1;levels<=15;levels++){
+  const [row]=rules.mekikRailExtensionRows({...shuttleExtension,levels,railHeight});
+  const code='MRUP'+String(levels).padStart(2,'0')+railHeight;
+  assert.equal(row.qty,20);
+  assert.equal(rules.codeFor(row.name,row.spec,'mekik2'),code);
+  assert.equal(rules.split(code+' · '+row.spec).code,code);
+}
 assert.equal(rules.mekikRailExtensionRows({...shuttleExtension,railLength:13850}).length,0);
 assert.equal(rules.mekikRailExtensionRows({...shuttleExtension,railLength:13851})[0].qty,5);
 assert.equal(rules.mekikRailExtensionRows({...shuttleExtension,levels:16}).length,0);
