@@ -94,9 +94,9 @@ export function mekikStepped(r) {
  if(terminalTie)for(const floor of floors)if(floor.runs.some(run=>run.lastFrame===lastFoot))add('Düz arabağ',bays+1-Number(shared.braces.includes(lastFoot)),'1.200 mm');
  const railQty=floors.reduce((a,l)=>a+l.runs.length*bays*2,0),fifo=r.systemType==='fifo';
  const entryCount=floors.reduce((count,floor)=>{
-  const reaches=at=>floor.runs.some(run=>run.supports.some(support=>Math.abs(profilePosition(support)-at)<1));
+  const reaches=at=>floor.runs.some(run=>run.supports.some(support=>Math.abs(profilePosition(support)-at)<1000));
   const front=reaches(entry);
-  const rear=fifo&&exit>entry&&(reaches(exit)||r.hasExtra&&floor.runs.some(run=>run.end>=exit));
+  const rear=fifo&&exit>entry&&(reaches(exit)||r.hasExtra&&floor.runs.some(run=>run.end*1000>=exit));
   return count+Number(front)+Number(rear);
  },0);
  add('Palet yastığı',railQty*(fifo?2:1));add('Forklift stoperi',fifo?railQty*2:bays+1);if(!drive)add('Giriş konsolu',entryCount*bays*2);if(!fifo)add('Arka stoper',railQty);add('Yatay çapraz seti',bays*Math.floor(levels/2));if(r.hasExtra)add('Ayak Profili',bays+1-Number(shared.extra),(r.footProfile?r.footProfile+' · ':'')+'L '+fmt(height)+' mm');
