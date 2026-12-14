@@ -5,6 +5,20 @@ import {transform} from './product-codes-v322.mjs';
 const context={};vm.createContext(context);
 vm.runInContext(fs.readFileSync(new URL('../client/product-code-rules-v322.js',import.meta.url),'utf8'),context);
 const rules=context.rafexProductCodeRulesV322;
+for(const [name,code] of [['Palet yastığı','PYL1200'],['Forklift stoperi','FS0600'],['Giriş konsolu','GKTHR']]){
+  assert.equal(rules.codeFor(name,'','mekik2'),code);
+  assert.equal(rules.codeFor(name,'','drive'),'');
+  assert.equal(rules.split(code+' · ').code,code);
+}
+for(const [width,length,depth,mode,code] of [
+  [1200,800,17,'fifo','YCS17DEFIFO'],
+  [1000,1200,7,'FİLO','YCS7DAFILO'],
+  [1200,1000,60,'filo','YCS60DAFILO'],
+  [1200,900,17,'fifo','']
+]){
+  assert.equal(rules.codeFor('Yatay çapraz seti','','mekik2',{palW:width,palD:length,depth,systemType:mode}),code);
+  if(code)assert.equal(rules.split(code+' · ').code,code);
+}
 for(const [input,result] of [[1.5,'150'],[2,'200'],['2,5','250'],[3,'300']])assert.equal(rules.thickness(input),result);
 for(const [input,threshold,result] of [[4200,10000,'04200'],[10000,10000,'10000'],[600,1000,'0600'],[1000,1000,'1000']])assert.equal(rules.dimension(input,threshold),result);
 assert.equal(rules.shim(90),'SIMK100090100');assert.equal(rules.shim(100),'SIMK100090100');
