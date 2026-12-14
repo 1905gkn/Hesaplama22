@@ -11,6 +11,7 @@ export function faceMekikCadToPlan(placements,r,templates){
  const at=z=>Math.max(r.foot/2,Math.min(r.depth-r.foot/2,z))-r.depth/2;
  const backs=new Set(frames.map(([,end])=>at(end).toFixed(6)));
  for(const [start] of frames)backs.delete(at(start).toFixed(6));
+ if(r.hasExtra&&String(r.systemType||'fifo').toLowerCase()!=='filo')backs.add(at(r.depth).toFixed(6));
  for(const p of placements){
   if(p.name==='mekikPost'){
    if(backs.has(p.z.toFixed(6)))continue;
