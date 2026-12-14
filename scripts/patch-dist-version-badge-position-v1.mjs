@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import {inventorySystem,konsolInventory} from './inventory-system-quantities-v112.mjs';
 import {driveRearBracePlan} from '../client/drive-rear-brace-plan.mjs';
-import {depthFootStations,mekikLegacyStations} from '../client/mekik-legacy-stations.mjs';
+import {depthFootStations,mekikLegacyStations,mekikLegacyTraverseStations} from '../client/mekik-legacy-stations.mjs';
 
 const target = 'dist/server/index.js';
 let source = fs.readFileSync(target, 'utf8');
@@ -367,6 +367,7 @@ const inventoryRuntime = `
     ${driveRearBracePlan.toString()}
     ${depthFootStations.toString()}
     ${mekikLegacyStations.toString()}
+    ${mekikLegacyTraverseStations.toString()}
     function add(name,qty,spec,unit){
       qty=n(qty);if(!qty||!name)return;
       name=String(name);spec=String(spec||'');unit=String(unit||'adet');
@@ -459,7 +460,8 @@ const inventoryRuntime = `
         var depthMm=Number(rack.depthMm),railLengthMm=Number(rack.railLength);
         var traverseDepth=(depthMm>0?depthMm:railLengthMm>0?railLengthMm:Number(rack.h)/(Number(m2LayoutState.scale)||.04))/1000;
         var stations=mekikLegacyStations(depthFootStations(rack.plan).footZ,traverseDepth,rack.hasExtra);
-        add('Travers',stations.length*Math.max(1,Math.min(100,bays||1))*Math.max(1,Math.min(30,levels||4)),traverseSpec);
+        var beamStations=mekikLegacyTraverseStations(stations,traverseDepth,(Number(rack.footType)||100)/1000,systemType);
+        add('Travers',beamStations.length*Math.max(1,Math.min(100,bays||1))*Math.max(1,Math.min(30,levels||4)),traverseSpec);
       }
       var railQty=bays*2*levels;
       var railThickness=recommendedRailThickness(rack),railHeight=n(rack&&rack.railHeight)||150,railLength=n(rack&&(rack.railLength||rack.depthMm)),depthCount=n(rack&&rack.depth);

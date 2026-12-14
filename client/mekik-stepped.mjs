@@ -2,6 +2,8 @@ import {deepLevelModel598} from './deep-levels-v598.mjs';
 // Millimetres. A single source for stepped shuttle geometry, capacity and BOM.
 export function mekikStepped(r) {
  const c=r?.mekikCustomizationV514;if(!c)return null;
+ const systemType=String(r.systemType||'fifo').toLowerCase();
+ if(r.systemType!==systemType)r={...r,systemType};
  const n=(v,f)=>v!==null&&v!==''&&Number.isFinite(Number(v))?Number(v):f;
  const levels=Math.max(1,Math.min(30,Math.round(n(r.levels,1)))),depth=Math.max(1,Math.round(n(r.depth,1))),pd=n(r.palD,800),ph=n(r.palletHeight,1200),first=n(r.firstRailHeight,430),gap=n(r.levelH,ph+380),length=n(r.railLength||r.depthMm,depth*(pd+50)-50),bays=Math.max(1,n(r.bays,1));
  if(c.lanes?.some(v=>v&&Object.keys(v).length)){
@@ -26,7 +28,11 @@ export function mekikStepped(r) {
  const frames=[];let cursor=0;for(let i=0;i<(r.plan?.feet||[]).length;i++){const d=n(r.plan.feet[i],0);frames.push({index:i,start:cursor,end:cursor+d,depth:d,limit:Math.max(1,Math.min(levels,Math.round(n(c.frameLevels?.[i],levels))))});cursor+=d+n(r.plan.braces?.[i],0);}
  if(!frames.length)throw Error('Mekik ayak yerleşimi eksik.');
  const manual598=deepLevelModel598(r,c.levelSpecs),floors=[];let previous=depth;
+ const drive=r.rafexSystem==='drive'||r.systemType==='drive',halfFoot=n(r.footType,100)/2;
+ const profilePosition=at=>Math.round(Math.max(halfFoot,Math.min(length-halfFoot,at))*1000);
+ const entry=profilePosition(frames[0].start),exit=profilePosition(r.hasExtra?length:frames.at(-1).end);
  for(let i=0;i<levels;i++){
+  const usedStations=new Set();
   const count=Math.max(1,Math.min(previous,Math.round(n(c.depths?.[i],depth))));previous=count;
   const requested=positions.slice(depth-count),start=requested[0],end=length;
   // Extend to the nearest support in front of the first retained pallet.
@@ -59,6 +65,15 @@ export function mekikStepped(r) {
    run.stations=run.supports.filter(p=>run.terminalSupports?.includes(p)||(!(r.systemType==='fifo'&&p===frames[0].start)&&p!==frames.at(-1).end));
    if(r.hasExtra&&run.lastFrame===frames.length-1){const extra=length-n(r.footType,100)/2;if(!run.stations.some(at=>Math.abs(at-extra)<.1))run.stations.push(extra);}
    if(!run.stations.length)run.stations=[run.supports[0]];
+   if(!drive){
+    const profiles=[...run.supports];
+    if(r.hasExtra&&run.lastFrame===frames.length-1&&!cutEnd)profiles.push(length-halfFoot);
+    run.stations=profiles.filter(at=>{
+     const position=profilePosition(at);
+     if(position===entry||r.systemType!=='filo'&&position===exit||usedStations.has(position))return false;
+     usedStations.add(position);return true;
+    });
+   }
   }
   floors.push({index:i,y:first+i*gap,count,positions:usable,runs,...manual598?.floors[i]});
  }
@@ -82,7 +97,7 @@ export function upgradeMekikStepped(r){
  // Some v517 shared snapshots trimmed the rail before their terminal profile.
  // Repair that derived snapshot once; retain immutable source and idempotence.
  const terminal=r.depth*1000-r.foot*500;
- if(s.version>=517&&(!r.hasExtra||s.floors?.every(f=>f.runs.every(run=>run.lastFrame!==s.frames.length-1||run.stations.some(at=>Math.abs(at-terminal)<.1)))))return r;
+ if(s.version>=517&&(!r.hasExtra||s.floors?.every(f=>f.runs.every(run=>run.lastFrame!==s.frames.length-1||run.end>=terminal))))return r;
  const frames=s.frames,floors=s.floors;if(!frames?.length||!floors?.length)return r;
  const raw={levels:s.levels,depth:s.depth,bays:r.bays,palD:r.palletDepth*1000,palW:r.palletWidth*1000,palletHeight:r.palletHeight*1000,railLength:r.depth*1000,totalWidth:r.width*1000,footType:r.foot*1000,firstRailHeight:floors[0].y,levelH:floors.length>1?floors[1].y-floors[0].y:1580,systemType:r.systemType||'fifo',hasExtra:r.hasExtra,palletPositions:s.positions,plan:{feet:frames.map(f=>f.depth),braces:frames.slice(0,-1).map((f,i)=>frames[i+1].start-f.end)},mekikCustomizationV514:{depths:floors.map(f=>f.count),heightMode:'manual',uprightHeight:s.height,frameLevels:frames.map(f=>f.limit),frameHeights:frames.map(f=>f.height)}};
  return {...r,mekikStepped:mekikStepped(raw)};

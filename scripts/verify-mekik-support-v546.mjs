@@ -26,9 +26,9 @@ for(const custom of [false,true]){
  assert(!ties.some(p=>p.z+p.d/2>1.35+1e-8),'No invented braced frame connects to the terminal profile');
  for(const tie of ties)assert(Math.abs(tie.y-.15)<1e-8||Math.abs(tie.y-(snap.height-.15))<1e-8);
  const terminalBeams=cad.filter(p=>p.name==='mekikBeam'&&p.z>terminal);
- assert.equal(terminalBeams.length,7*4,'Terminal profile carries traverses at all supported levels');
+ assert.equal(terminalBeams.length,0,'FIFO exit profile stays open at every level');
  const shared={...snap,depthSharedSupport:{side:'left',feet:[],braces:[],extra:true,intervals:[]}};
  assert.equal(cadPlacements(shared,templates).filter(p=>p.name==='mekikPost'&&Math.abs(p.z-terminal)<1e-8).length,7,'Only a physically shared terminal profile is suppressed');
- if(custom){const model=mekikStepped(drawing);assert.equal(model.frames.length,2);assert.equal(model.rows.find(p=>p.name==='Ayak Profili').qty,8);const saved=structuredClone(snap);for(const floor of saved.mekikStepped.floors)for(const run of floor.runs){run.end=2650;run.stations=run.stations.filter(at=>at<3000);}const before=JSON.stringify(saved),fixed=upgradeMekikStepped(saved);assert.equal(JSON.stringify(saved),before);assert(fixed.mekikStepped.floors.every(f=>f.runs.at(-1).stations.includes(3050)));assert.equal(upgradeMekikStepped(fixed),fixed);}
+ if(custom){const model=mekikStepped(drawing);assert.equal(model.frames.length,2);assert.equal(model.rows.find(p=>p.name==='Ayak Profili').qty,8);const saved=structuredClone(snap);for(const floor of saved.mekikStepped.floors)for(const run of floor.runs){run.end=2650;run.stations=run.stations.filter(at=>at<3000);}const before=JSON.stringify(saved),fixed=upgradeMekikStepped(saved);assert.equal(JSON.stringify(saved),before);assert(fixed.mekikStepped.floors.every(f=>f.runs.at(-1).end===3100&&!f.runs.at(-1).stations.includes(3050)));assert.equal(upgradeMekikStepped(fixed),fixed);}
 }
 console.log('PASS v546: joined shuttle ends with one profile, native/fallback 3D and CAD traverses agree, shared owner deduplicated, full frames alone receive top/bottom ties, Drive-In and 100mm rules preserved.');

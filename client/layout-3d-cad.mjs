@@ -1,5 +1,5 @@
 import {deepStraightTiePlacements} from './deep-straight-tie.mjs';
-import {mekikLegacyStations} from './mekik-legacy-stations.mjs';
+import {mekikLegacyStations,mekikLegacyTraverseStations} from './mekik-legacy-stations.mjs';
 import {consoleBearing608} from './drive-console-seat-v608.mjs';
 import {faceMekikCadToPlan} from './mekik-entry-facing.mjs';
 import {classifyDepthPosts605} from './inner-post-v605.mjs';
@@ -123,7 +123,7 @@ export function cadPlacements(r,templates){
  }else if(r.system==='mekik2'||r.system==='drive'){
   const postName=r.system==='drive'?'drivePost':'mekikPost',t=templates[postName],pitch=(r.width-r.foot)/r.bays,stations=mekikLegacyStations(r.footZ,r.depth,r.system==='mekik2'&&r.hasExtra);
   if(r.system==='drive'){for(let lane=0;lane<=r.bays;lane++)for(const [start,end] of (r.footFrames.length?r.footFrames:[[0,r.depth]]))add(postName,-r.width/2+r.foot/2+lane*pitch,0,(start+end)/2-r.depth/2,r.foot/t.width,r.height/t.height,(end-start)/t.depth);}else for(let lane=0;lane<=r.bays;lane++)for(const zz of [...new Set(stations)])add(postName,-r.width/2+r.foot/2+lane*pitch,0,Math.max(r.foot/2,Math.min(r.depth-r.foot/2,zz))-r.depth/2,r.foot/.1,r.height/t.height,1);
-   const postMounts=r.system==='drive'?(r.footFrames.length?r.footFrames:[[0,r.depth]]).flatMap(([start,end])=>(t.postHoleFaces?.length?t.postHoleFaces:[{at:-t.depth/2,sign:-1},{at:t.depth/2,sign:1}]).map(face=>({z:(start+end)/2-r.depth/2+face.at*(end-start)/t.depth,side:face.sign}))):stations.map(zz=>({z:Math.max(r.foot/2,Math.min(r.depth-r.foot/2,zz))-r.depth/2+(t.postCenters?.[0]??.02),side:-1}));
+   const postMounts=r.system==='drive'?(r.footFrames.length?r.footFrames:[[0,r.depth]]).flatMap(([start,end])=>(t.postHoleFaces?.length?t.postHoleFaces:[{at:-t.depth/2,sign:-1},{at:t.depth/2,sign:1}]).map(face=>({z:(start+end)/2-r.depth/2+face.at*(end-start)/t.depth,side:face.sign}))):mekikLegacyTraverseStations(stations,r.depth,r.foot,r.systemType).map(zz=>({z:Math.max(r.foot/2,Math.min(r.depth-r.foot/2,zz))-r.depth/2+(t.postCenters?.[0]??.02),side:-1}));
   const beamName=r.system==='drive'?'b2bBeam':'mekikBeam',beam=templates[beamName],sy=r.system==='drive'?.14/(beam.referenceHeight||.12):1,bearingY=beam.railBearings?.[0]?.y??-.146,ys=r.system==='drive'?[r.height-(beam.topY??.18)*sy]:r.floors.map(y=>y-(r.railHeight||.17)-bearingY);
   for(let lane=0;lane<r.bays;lane++)for(const y of ys)for(const mount of postMounts){add(beamName,-r.width/2+r.foot/2+(lane+.5)*pitch,y,r.system==='drive'?mount.z-mount.side*(beam.connectorContactZ??beam.connectorMinZ??-(beam.depth||.063)/2)+mount.side*.0002:mount.z-(t.postCenters?.[0]??.02)+(t.frontHoleFace??t.postHoleFaces?.[0]?.at??.06)-(beam.connectorContactZ??.0275)+.0002,deepBeamScale(r,t,beam),sy,1);out.at(-1).ry=r.system==='drive'?(mount.side<0?Math.PI:0):0;if(r.system==='mekik2')out.at(-1).connectorDy=connectorPhase597(t,beam,r.height/t.height,out.at(-1).y);}
 
