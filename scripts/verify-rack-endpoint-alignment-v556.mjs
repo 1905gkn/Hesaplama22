@@ -14,4 +14,18 @@ sandbox.m2ApplyLiveRackDrag(svg,state.drag,154,95);assert.equal(source.x,100);as
 sandbox.m2ApplyLiveRackDrag(svg,state.drag,180,125);assert.equal(source.x,130);assert.equal(source.y,115);
 window.rafexAlignmentEnabledV256=false;sandbox.m2ApplyLiveRackDrag(svg,state.drag,148,91);assert.equal(source.x,98);assert.equal(source.y,81);
 window.rafexAlignmentEnabledV256=true;allowed=false;source.x=source.y=0;state.drag={id:1,originX:0,originY:0,dx:50,dy:10};sandbox.m2ApplyLiveRackDrag(svg,state.drag,148,91);assert.equal(source.x,98);assert.equal(source.y,81);
+// Retained drag maps screen coordinates with its cached rectangle. The SVG
+// matrix can disagree when the viewport is stretched or letterboxed.
+allowed=true;source.x=source.y=0;
+sandbox.m2SvgPoint=({clientX,clientY})=>({x:(clientX-120)/2,y:(clientY-80)/3});
+state.drag={id:1,originX:0,originY:0,dx:50,dy:10};
+const measured=[];
+const resized=vm.createContext({...sandbox,m2ApplyLiveRackDrag(_svg,drag,clientX,clientY){
+ const p=sandbox.m2SvgPoint({clientX,clientY});source.x=p.x-drag.dx;source.y=p.y-drag.dy;measured.push([clientX,clientY]);
+}});
+vm.runInContext(code,resized);
+resized.m2ApplyLiveRackDrag(svg,state.drag,416,353);
+assert.equal(measured.length,1);
+assert(Math.hypot(measured[0][0]-420,measured[0][1]-350)<1e-8);
+assert(Math.hypot(source.x-100,source.y-80)<1e-8);
 console.log('PASS v556: actual drag endpoint alignment, middle grab, unequal systems, four rotations, whole joined row ends, stable release, OFF bypass and collision rejection.');
