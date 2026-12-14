@@ -165,12 +165,13 @@ class DriveInFrontViewer {
     const palletDepth = clamp(Number(next.palletDepth) || 800, 300, 3000);
     const depthPallets = clamp(Math.round(Number(next.depthPallets) || 5), 1, 60);
     const systemType = String(next.systemType || "fifo").toLowerCase() === "filo" ? "filo" : "fifo";
-    const inputFirstGap=Number(next.firstPalletGap??50);
-    const firstPalletGap=clamp(Number.isFinite(inputFirstGap)?inputFirstGap:50,0,2000);
+    const inputFirstGap=Number(next.firstPalletGap??150);
+    const entryClearance=clamp(Number(next.entryClearance??50)||0,0,2000);
+    const firstPalletGap=clamp(Number.isFinite(inputFirstGap)?inputFirstGap:150,0,2000);
     const palletGap = clamp(Number(next.palletGap) || 50, 0, 2000);
     const gapCount = Math.max(0, depthPallets - 1);
     const specialGapCount = systemType === "filo" ? Math.min(1, gapCount) : Math.min(2, gapCount);
-    const railLength = depthPallets * palletDepth + specialGapCount * firstPalletGap + (gapCount - specialGapCount) * palletGap;
+    const railLength = depthPallets * palletDepth + specialGapCount * firstPalletGap + (gapCount - specialGapCount) * palletGap + entryClearance*(systemType==="fifo"?2:1);
     return {
       palletWeight:next.palletWeight??null,deepLevels:next.deepLevels||null,driveStepped:next.driveStepped||null,showPallets:next.showPallets!==false,
       bays: clamp(Math.round(Number(next.bays) || 1), 1, 50),
@@ -181,6 +182,7 @@ class DriveInFrontViewer {
       palletHeight,
       depthPallets,
       systemType,
+      entryClearance,
       firstPalletGap,
       palletGap,
       railLength,
@@ -192,7 +194,7 @@ class DriveInFrontViewer {
   }
 
   configKey(value = this.config) {
-    return [value.bays, value.levels, value.depthPallets, value.palletWidth, value.palletDepth, value.palletHeight, value.firstLevelHeight, value.levelSpacing, value.systemType, value.firstPalletGap, value.palletGap, value.totalWidth,value.footColor,value.traverseColor,value.showPallets,JSON.stringify([value.driveStepped,value.deepLevels,value.palletWeight])].join("|");
+    return [value.bays, value.levels, value.depthPallets, value.palletWidth, value.palletDepth, value.palletHeight, value.firstLevelHeight, value.levelSpacing, value.systemType, value.entryClearance, value.firstPalletGap, value.palletGap, value.totalWidth,value.footColor,value.traverseColor,value.showPallets,JSON.stringify([value.driveStepped,value.deepLevels,value.palletWeight])].join("|");
   }
 
   emit(name, detail = {}) { this.canvas.dispatchEvent(new CustomEvent(name, { detail })); }
@@ -330,7 +332,7 @@ class DriveInFrontViewer {
     }
     const baseTieSpans=new Map();
     for (let level = 0; level < c.levels; level += 1) {
-      const supportZ = c.driveStepped?.floors?.[level]?.y ?? c.deepLevels?.[level]?.y ?? c.firstLevelHeight + level * c.levelSpacing;const levelPalletHeight598=c.driveStepped?.floors?.[level]?.palletHeight??c.deepLevels?.[level]?.palletHeight??c.palletHeight;const floor=stepped?.floors[level],firstPallet=floor?.positions[0]||0,runs=floor?.runs||[{start:0,end:depth,supports:[0]}];
+      const supportZ = c.driveStepped?.floors?.[level]?.y ?? c.deepLevels?.[level]?.y ?? c.firstLevelHeight + level * c.levelSpacing;const levelPalletHeight598=c.driveStepped?.floors?.[level]?.palletHeight??c.deepLevels?.[level]?.palletHeight??c.palletHeight;const floor=stepped?.floors[level],firstPallet=floor?.positions[0]??c.entryClearance,runs=floor?.runs||[{start:0,end:depth,supports:[0]}];
       // Formdaki ilk kat ve kat aralığı değerleri taşıma üst kotunu belirtir.
       const supportTopZ = supportZ;
       for (let bay = 0; bay < FRONT_DISPLAY_BAYS; bay += 1) {
@@ -339,7 +341,7 @@ class DriveInFrontViewer {
         const centerX = (left + right) / 2;
         for(const run of runs){const rayPositionY=frontY-(run.start+run.end)/2,scale=new THREE.Vector3(1,(run.end-run.start)/raySize.y,150/raySize.z);this.addPart(this.models.ray,scale,new THREE.Vector3(centerX+konsolModel.userData.bearing608.seats[0].x+railOffset608,rayPositionY,supportTopZ-railTop608*150/raySize.z),technicalMaterials.ray,{rotateY:false,rotationZ:Math.PI});this.addPart(this.models.ray,scale,new THREE.Vector3(centerX+konsolModel.userData.bearing608.seats[1].x-railOffset608,rayPositionY,supportTopZ-railTop608*150/raySize.z),technicalMaterials.ray,{rotateY:false});for(const at of run.supports)this.addPart(konsolModel,konsolScale,new THREE.Vector3(centerX,frontY-at-konsolSize.y/2,supportTopZ-railDrop608-konsolModel.userData.bearing608.at),technicalMaterials.konsol,{rotateY:false});}
         const palletSeatZ = supportTopZ;
-        const palletPart=this.addPart(this.models.palet, paletScale, new THREE.Vector3(centerX, frontY - firstPallet - c.palletDepth / 2 - 40, palletSeatZ + palletThickness / 2), technicalMaterials.palet, { rotateY: false, rotationZ: -Math.PI / 2 });
+        const palletPart=this.addPart(this.models.palet, paletScale, new THREE.Vector3(centerX, frontY - firstPallet - c.palletDepth / 2, palletSeatZ + palletThickness / 2), technicalMaterials.palet, { rotateY: false, rotationZ: -Math.PI / 2 });
         palletPart.visible=c.showPallets;
         palletPart.updateMatrixWorld(true);
         const palletBounds = new THREE.Box3().setFromObject(palletPart);
@@ -348,7 +350,7 @@ class DriveInFrontViewer {
         this.visualPalletBottomZ[level] = this.palletBounds[level].min.z;
         this.addLoadBox(
           new THREE.Vector3(c.palletWidth * 0.94, c.palletDepth * 0.94, levelPalletHeight598 - palletThickness),
-          new THREE.Vector3(centerX, frontY - firstPallet - c.palletDepth / 2 - 40, palletSeatZ + palletThickness + (levelPalletHeight598 - palletThickness) / 2),
+          new THREE.Vector3(centerX, frontY - firstPallet - c.palletDepth / 2, palletSeatZ + palletThickness + (levelPalletHeight598 - palletThickness) / 2),
           c.driveStepped?.floors?.[level]?.palletWeight??c.deepLevels?.[level]?.palletWeight??c.palletWeight,
         );
       }
@@ -380,7 +382,7 @@ class DriveInFrontViewer {
     }
     const groundPallet=stepped?.groundPallet;
     if(groundPallet&&c.showPallets)for(let bay=0;bay<FRONT_DISPLAY_BAYS;bay++){
-      const x=uprightWidth+bayClear/2+bay*bayPitch,y=frontY-(groundPallet.positions?.[0]??groundPallet.position??0)-c.palletDepth/2-40;
+      const x=uprightWidth+bayClear/2+bay*bayPitch,y=frontY-(groundPallet.positions?.[0]??groundPallet.position??c.entryClearance)-c.palletDepth/2;
       this.addPart(this.models.palet,paletScale,new THREE.Vector3(x,y,palletThickness/2),technicalMaterials.palet,{rotateY:false,rotationZ:-Math.PI/2});
       const height=groundPallet.height-palletThickness;
       if(height>0)this.addLoadBox(new THREE.Vector3(c.palletWidth*.94,c.palletDepth*.94,height),new THREE.Vector3(x,y,palletThickness+height/2),groundPallet.weight);

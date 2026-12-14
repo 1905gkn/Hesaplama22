@@ -12,7 +12,8 @@ export function transform(html){
  replace('sync(box);fireGeometry();','sync(box);window.RafexKonsolViewer?.setLoadType(window.__rafexKonsolLoadType);fireGeometry();');
  // Preserve the reference positions except for the new terminal pallet gap.
  replace('const adapted=m2JoinedDepthPlan(first,positions.at(-1)+palD);',`if(count>1){const terminal=m2PalletDepthLayout(count,palD,first.systemType,first.firstPalletGap??200,first.palletGap??50);positions[count-1]=Math.max(positions[count-1],positions[count-2]+palD+terminal.gaps[count-2]);}
-        const adapted=m2JoinedDepthPlan(first,positions.at(-1)+palD);`);
+        const driveExitClearance=first.rafexSystem==='drive'&&first.systemType!=='filo'&&Number(first.palletPositions?.[0])===50?50:0;
+        const adapted=m2JoinedDepthPlan(first,positions.at(-1)+palD+driveExitClearance);`);
  replace('let reused=false;',`let reused=false;
   const singleton=old&&previous&&window.rafexTypeUseCountV525(previous)===1;`);
  replace('if(wireTypeChanged){\n   const used=',`if(singleton){entry.id=old.id;entry.name=old.name;entry.rafexCustomNameV203=old.name;rack.rafexCustomNameV203=old.name;entry.drawing.rafexCustomNameV203=old.name;}

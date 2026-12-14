@@ -52,6 +52,10 @@ export function mekikStepped(r) {
   for(let j=runs.length-1;j>=0;j--){const run=runs[j],loads=usable.filter(p=>p>=run.start-1&&p+pd<=run.end+1);if(!loads.length){runs.splice(j,1);continue;}
    const candidates=frames.slice(run.firstFrame,run.lastFrame+1).flatMap(f=>[{at:f.start,frame:f.index},{at:f.end,frame:f.index}]);
    run.start=loads[0];run.end=loads.at(-1)+pd;
+   if(drive&&positions[0]>0){
+    if(loads[0]===positions[0]&&run.firstFrame===0)run.start=0;
+    if(systemType==='fifo'&&loads.at(-1)===positions.at(-1)&&run.lastFrame===frames.length-1)run.end=length;
+   }
    let supports=candidates.filter(p=>p.at>=run.start-1&&p.at<=run.end+1);
    if(!supports.length){const closest=[...candidates].sort((a,b)=>Math.max(run.start-a.at,0,a.at-run.end)-Math.max(run.start-b.at,0,b.at-run.end))[0];run.start=Math.min(run.start,closest.at);run.end=Math.max(run.end,closest.at);supports=[closest];}
    // Only shortened boundaries receive terminal supports and a 100 mm rail tail.
