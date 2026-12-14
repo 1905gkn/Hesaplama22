@@ -92,7 +92,14 @@ export function mekikStepped(r) {
  const traverse=typeof r.traverseRecommendation==='string'?r.traverseRecommendation:r.traverseRecommendation?.label||r.traverseType||'',pitch=(n(r.totalWidth||r.widthMm,0)-n(r.footType,100))/bays;
  for(const floor of floors)for(const run of floor.runs){add('Travers',run.stations.length*bays,(floor.traverseType?.replace('|',' ')||traverse)+' · '+fmt(pitch)+' mm');add('Ray',bays*2,fmt(n(r.railThickness,2.5))+' mm kalınlık · H '+fmt(n(r.railHeight,150))+' mm · L '+fmt(run.end-run.start)+' mm · '+floor.positions.filter(p=>p>=run.start&&p+pd<=run.end+1).length+' derinlik');for(let j=run.firstFrame;j<run.lastFrame;j++)add('Düz arabağ',(bays+1-Number(shared.braces.includes(j))),fmt(n(r.plan.braces[j],0))+' mm');}
  if(terminalTie)for(const floor of floors)if(floor.runs.some(run=>run.lastFrame===lastFoot))add('Düz arabağ',bays+1-Number(shared.braces.includes(lastFoot)),'1.200 mm');
- const railQty=floors.reduce((a,l)=>a+l.runs.length*bays*2,0),fifo=r.systemType==='fifo';add('Palet yastığı',railQty*(fifo?2:1));add('Forklift stoperi',fifo?railQty*2:bays+1);add('Giriş konsolu',fifo?railQty*2:(bays+1)*levels);if(!fifo)add('Arka stoper',railQty);add('Yatay çapraz seti',bays*Math.floor(levels/2));if(r.hasExtra)add('Ayak Profili',bays+1-Number(shared.extra),(r.footProfile?r.footProfile+' · ':'')+'L '+fmt(height)+' mm');
+ const railQty=floors.reduce((a,l)=>a+l.runs.length*bays*2,0),fifo=r.systemType==='fifo';
+ const entryCount=floors.reduce((count,floor)=>{
+  const reaches=at=>floor.runs.some(run=>run.supports.some(support=>Math.abs(profilePosition(support)-at)<1));
+  const front=reaches(entry);
+  const rear=fifo&&exit>entry&&(reaches(exit)||r.hasExtra&&floor.runs.some(run=>run.end>=exit));
+  return count+Number(front)+Number(rear);
+ },0);
+ add('Palet yastığı',railQty*(fifo?2:1));add('Forklift stoperi',fifo?railQty*2:bays+1);if(!drive)add('Giriş konsolu',entryCount*bays*2);if(!fifo)add('Arka stoper',railQty);add('Yatay çapraz seti',bays*Math.floor(levels/2));if(r.hasExtra)add('Ayak Profili',bays+1-Number(shared.extra),(r.footProfile?r.footProfile+' · ':'')+'L '+fmt(height)+' mm');
  return {version:517,anchor:'rear',levels,depth,positions,floors,frames,height:Math.max(height,...frames.map(f=>f.height)),minimum:top,automatic,capacity:bays*floors.reduce((s,l)=>s+l.positions.length,0),rows,errors};
 }
 
