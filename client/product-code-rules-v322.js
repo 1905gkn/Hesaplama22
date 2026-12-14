@@ -70,6 +70,34 @@
     const width=Number(rack?.palW??rack?.palletWidth),depth=Number(rack?.palD??rack?.palletDepth);
     return width===1200?(depth===800?'E':depth===1000?'A':''):'';
   }
+  function mekikPalletType(rack){
+    return drivePalletType(rack)||drivePalletType({palW:rack?.palD??rack?.palletDepth,palD:rack?.palW??rack?.palletWidth});
+  }
+  function mekikStandardRailLength(depth,type,mode){
+    if(!Number.isInteger(depth)||depth<5||depth>30||!['E','A'].includes(type)||!['FIFO','FILO'].includes(mode))return 0;
+    // Mekik ray kataloğu, Kitap1.xlsxDASD.xlsx, RAY UZUNLUĞU sütunu.
+    return (type==='E'?4350+(depth-5)*850:5350+(depth-5)*1050)+(mode==='FIFO'?150:0);
+  }
+  function mekikRailExtensionRows(rack,stepped){
+    const levels=Number(rack?.levels),bays=Number(rack?.bays);
+    const type=mekikPalletType(rack),mode=String(rack?.systemType||'fifo').toUpperCase().replaceAll('İ','I');
+    if(!Number.isInteger(levels)||levels<1||levels>15||!Number.isInteger(bays)||bays<1||!type)return [];
+    const pieces=(length,depth)=>{
+      const standard=mekikStandardRailLength(depth,type,mode);
+      return standard&&Number.isFinite(length)?Math.max(0,Math.ceil((length-standard)/50)):0;
+    };
+    const forLane=model=>{
+      let longest=0;
+      for(const floor of model.floors)for(const run of floor.runs){
+        const depth=floor.positions.filter(at=>at>=run.start&&at+Number(rack.palD??rack.palletDepth)<=run.end+1).length;
+        longest=Math.max(longest,pieces(run.end-run.start,depth));
+      }
+      return longest;
+    };
+    const qty=stepped?.lanes?stepped.lanes.reduce((sum,lane)=>sum+forLane(lane.model),0)
+      :bays*(stepped?forLane(stepped):pieces(Number(rack.railLength??rack.depthMm),Number(rack.depth)));
+    return qty?[{name:'Mekik ray uzatma parçası',qty,spec:levels+' kat · 50 mm',unit:'adet'}]:[];
+  }
   function driveDepthField(depth){
     const count=Number(depth);
     return Number.isInteger(count)&&count>=2&&count<=15?fixed(count,2):'';
@@ -165,9 +193,12 @@
       if(name==='forklift stoperi')return 'FS0600';
       if(name==='giriş konsolu')return 'GKTHR';
       if(name==='arka stoper')return 'ASSAC185';
+      if(name==='mekik ray uzatma parçası'){
+        const level=Number(text.match(/^(\d+)\s+kat\s*·\s*50 mm$/i)?.[1]);
+        return Number.isInteger(level)&&level>=1&&level<=15?'MRUP'+level:'';
+      }
       if(name==='yatay çapraz seti'){
-        const width=Number(rack?.palW??rack?.palletWidth),length=Number(rack?.palD??rack?.palletDepth);
-        const type=drivePalletType(rack)||drivePalletType({palW:length,palD:width});
+        const type=mekikPalletType(rack);
         const depth=Number(rack?.depth??rack?.depthPallets),mode=String(rack?.systemType||'fifo').toUpperCase().replaceAll('İ','I');
         return type&&Number.isInteger(depth)&&depth>=1&&depth<=60&&['FIFO','FILO'].includes(mode)?'YCS'+depth+'D'+type+mode:'';
       }
@@ -197,9 +228,9 @@
   }
   function split(spec){
     if(String(spec||'').trim()==='EPHR')return {code:'EPHR',description:''};
-    const text=String(spec||''),match=text.match(/^((?:PYL1200|FS0600|GKTHR|ASSAC185|KIDM12120|YCS\d{1,2}D[EA](?:FIFO|FILO)|MR060\d{11}|HR\d+|HTCC50\d{8}80402|PDP\d{4}HR(?:090|100|120)|CCT\d+|APKHR\d+|SIMK?\d+|KLDM(?:12110|08075)|EPHR|EPMR|YDS\d+|HRKT\d+|MRKT\d+|MT\d{13}|MDAB\d+K|ZTmR\d+|ZTHR\d+|TCC\d+|TZS\d+|DP\d{1,2}D[EA]\d+|MER\d{1,2}D[EA](?:150|170)(?:FIFO|FILO)(?:200|250|300)|DR\d{2}[EA](?:200|250|300)|DPR[EA]?\d{2}|KR\d{2}D[EA]ST|UTTC90\d+200H|PDTDH\d+|TYKHR120|LPHR(?:090|100|120|127|140)|ACP3000|ACP2500040060200E|ACSKZ\d+(?:090|100|120|127|140)150|DAB90\d+))\s*·\s*([\s\S]*)$/);
+    const text=String(spec||''),match=text.match(/^((?:PYL1200|FS0600|GKTHR|ASSAC185|MRUP(?:1[0-5]|[1-9])|KIDM12120|YCS\d{1,2}D[EA](?:FIFO|FILO)|MR060\d{11}|HR\d+|HTCC50\d{8}80402|PDP\d{4}HR(?:090|100|120)|CCT\d+|APKHR\d+|SIMK?\d+|KLDM(?:12110|08075)|EPHR|EPMR|YDS\d+|HRKT\d+|MRKT\d+|MT\d{13}|MDAB\d+K|ZTmR\d+|ZTHR\d+|TCC\d+|TZS\d+|DP\d{1,2}D[EA]\d+|MER\d{1,2}D[EA](?:150|170)(?:FIFO|FILO)(?:200|250|300)|DR\d{2}[EA](?:200|250|300)|DPR[EA]?\d{2}|KR\d{2}D[EA]ST|UTTC90\d+200H|PDTDH\d+|TYKHR120|LPHR(?:090|100|120|127|140)|ACP3000|ACP2500040060200E|ACSKZ\d+(?:090|100|120|127|140)150|DAB90\d+))\s*·\s*([\s\S]*)$/);
     return match?{code:match[1],description:match[2]}:{code:'',description:text};
   }
-  root.rafexProductCodeRulesV322=Object.freeze({dimension,thickness,shim,weldedShoe,profileData,frame,ccBeam,boxBeam,zsBeam,tray,yds,driveRail,driveDepthProfile,driveGuideRail,codeFor,split,anchor:'KIDM12120',safetyPin:'EPHR'});
+  root.rafexProductCodeRulesV322=Object.freeze({dimension,thickness,shim,weldedShoe,profileData,frame,ccBeam,boxBeam,zsBeam,tray,yds,driveRail,driveDepthProfile,driveGuideRail,mekikStandardRailLength,mekikRailExtensionRows,codeFor,split,anchor:'KIDM12120',safetyPin:'EPHR'});
 })(typeof window==='undefined'?globalThis:window);
 
