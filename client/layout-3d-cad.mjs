@@ -2,6 +2,7 @@ import {deepStraightTiePlacements} from './deep-straight-tie.mjs';
 import {mekikLegacyStations,mekikLegacyTraverseStations} from './mekik-legacy-stations.mjs';
 import {consoleBearing608} from './drive-console-seat-v608.mjs';
 import {faceMekikCadToPlan} from './mekik-entry-facing.mjs';
+import {mekikEntryPlacements, mirrorMekikEntryTemplate} from './mekik-entry-cad.mjs';
 import {classifyDepthPosts605} from './inner-post-v605.mjs';
 import {planeHoles597,repeatingHoles597,connectorPhase597} from './hook-hole-joint-v597.mjs';
 import {flatConnectorGeometry596} from './connector-contact-v596.mjs';
@@ -19,13 +20,16 @@ function cadLoader(){
 }
 export async function loadLayoutCad(racks){
  const names=new Set();for(const r of racks){if(['mekik2','drive'].includes(r.system))names.add('deepStraightTie');if(r.system==='b2b'){names.add('b2bFrame');names.add('b2bBeam');}if(r.system==='mr')names.add('mrBeam');if(r.system==='mekik2'){names.add('mekikPost');names.add('mekikBeam')}if(r.system==='drive'){names.add('drivePost');names.add('b2bBeam');names.add('driveConsole');names.add('driveRail')}}
+ if(names.has('mekikPost')){names.add('mekikEntryConsole');names.add('mekikPalletPad');}
  const templates=Object.fromEntries(await Promise.all([...names].map(async name=>{
   if(!cache.has(name))cache.set(name,(async()=>{
    const loader=cadLoader();
    const paths={deepStraightTie:'/deep-straight-tie.glb',b2bFrame:'/b2b-ayak.glb',b2bBeam:'/b2b-travers.glb',mrBeam:'/mr-zs-travers.glb',drivePost:'/drive-in/drive-in-ayak-top.glb',driveConsole:'/drive-in/drive-in-konsol.glb',driveRail:'/drive-in/drive-in-ray.glb',mekikPost:'/layout-mekik-post.glb',mekikBeam:'/mekik-front-travers.glb'};
-   const gltf=await loader.loadAsync(paths[name]+'?v=layout445');return prepareCad(gltf.scene,name);
+   const entryPath={mekikEntryConsole:'/mekik-entry-console.glb',mekikPalletPad:'/mekik-pallet-pad.glb'}[name];
+   const gltf=await loader.loadAsync((entryPath||paths[name])+'?v=layout445');return prepareCad(gltf.scene,name);
   })().catch(e=>{cache.delete(name);throw e}));return [name,await cache.get(name)];
  })));
+ for(const name of ['mekikEntryConsole','mekikPalletPad'])if(templates[name])templates[name+'Mirror']=mirrorMekikEntryTemplate(templates[name]);
  if(templates.drivePost&&racks.some(r=>r.system==='drive'&&r.hasExtra))templates.driveExtraPost=driveTerminalPost(templates.drivePost);
  return templates;
 }
@@ -189,6 +193,7 @@ export function cadPlacements(r,templates){
  }
  const visible=out.filter(p=>!(['mekikPost','drivePost'].includes(p.name)&&isSharedDepthMember(r,p.x,p.z)));
  const oriented=faceMekikCadToPlan(out,r,templates);
+ if(r.system==='mekik2'&&templates.mekikEntryConsole&&templates.mekikPalletPad)visible.push(...mekikEntryPlacements(r,templates.mekikPost));
  if(templates.deepStraightTie&&['mekik2','drive'].includes(r.system)){
   const postName=r.system==='drive'?'drivePost':'mekikPost';
   visible.push(...deepStraightTiePlacements(r,oriented.filter(p=>p.name===postName),templates[postName],templates.deepStraightTie.height,templates.driveExtraPost));
