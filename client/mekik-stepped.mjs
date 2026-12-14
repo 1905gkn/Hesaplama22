@@ -5,6 +5,8 @@ export function mekikStepped(r) {
  const systemType=String(r.systemType||'fifo').toLowerCase();
  if(r.systemType!==systemType)r={...r,systemType};
  const n=(v,f)=>v!==null&&v!==''&&Number.isFinite(Number(v))?Number(v):f;
+ const lastFoot=(r.plan?.feet?.length||0)-1;
+ const terminalTie=r.rafexSystem!=='drive'&&systemType==='fifo'&&r.hasExtra&&n(r.plan?.braces?.[lastFoot],0)===1200;
  const levels=Math.max(1,Math.min(30,Math.round(n(r.levels,1)))),depth=Math.max(1,Math.round(n(r.depth,1))),pd=n(r.palD,800),ph=n(r.palletHeight,1200),first=n(r.firstRailHeight,430),gap=n(r.levelH,ph+380),length=n(r.railLength||r.depthMm,depth*(pd+50)-50),bays=Math.max(1,n(r.bays,1));
  if(c.lanes?.some(v=>v&&Object.keys(v).length)){
   const pitch=(n(r.totalWidth||r.widthMm,0)-n(r.footType,100))/bays,base={...c};delete base.lanes;
@@ -17,7 +19,10 @@ export function mekikStepped(r) {
   for(const lane of lanes)for(const row of lane.model.rows)if(!['Ayak takımı','Ayak Profili','Düz arabağ'].includes(row.name))add(row.name,row.qty,row.spec,row.unit);
   for(let row=0;row<=bays;row++){
    for(const f of frameRows[row])if(!(sharedRow(row)&&shared.feet.includes(f.index)))add('Ayak takımı',1,(r.footProfile?r.footProfile+' · ':'')+'Yükseklik '+fmt(f.height)+' mm · Derinlik '+fmt(f.depth)+' mm');
-   const ties=new Set();for(const model of adjacent(row))for(const floor of model.floors)for(const run of floor.runs)for(let j=run.firstFrame;j<run.lastFrame;j++)ties.add(j+':'+floor.index);
+   const ties=new Set();for(const model of adjacent(row))for(const floor of model.floors)for(const run of floor.runs){
+    for(let j=run.firstFrame;j<run.lastFrame;j++)ties.add(j+':'+floor.index);
+    if(terminalTie&&run.lastFrame===lastFoot)ties.add(lastFoot+':'+floor.index);
+   }
    for(const key of ties){const j=Number(key.split(':')[0]);if(!(sharedRow(row)&&shared.braces.includes(j)))add('Düz arabağ',1,fmt(n(r.plan.braces[j],0))+' mm');}
    if(r.hasExtra&&!(sharedRow(row)&&shared.extra))add('Ayak Profili',1,(r.footProfile?r.footProfile+' · ':'')+'L '+fmt(Math.max(...adjacent(row).map(m=>m.height)))+' mm');
   }
@@ -86,6 +91,7 @@ export function mekikStepped(r) {
  const fmt=v=>new Intl.NumberFormat('tr-TR',{maximumFractionDigits:2}).format(v),groups=new Map();for(const f of frames){const key=f.depth+'|'+f.height;groups.set(key,(groups.get(key)||0)+bays+1-Number(shared.feet.includes(f.index)));}for(const [key,qty]of groups){const [d,h]=key.split('|').map(Number);add('Ayak takımı',qty,(r.footProfile?r.footProfile+' · ':'')+'Yükseklik '+fmt(h)+' mm · Derinlik '+fmt(d)+' mm');}
  const traverse=typeof r.traverseRecommendation==='string'?r.traverseRecommendation:r.traverseRecommendation?.label||r.traverseType||'',pitch=(n(r.totalWidth||r.widthMm,0)-n(r.footType,100))/bays;
  for(const floor of floors)for(const run of floor.runs){add('Travers',run.stations.length*bays,(floor.traverseType?.replace('|',' ')||traverse)+' · '+fmt(pitch)+' mm');add('Ray',bays*2,fmt(n(r.railThickness,2.5))+' mm kalınlık · H '+fmt(n(r.railHeight,150))+' mm · L '+fmt(run.end-run.start)+' mm · '+floor.positions.filter(p=>p>=run.start&&p+pd<=run.end+1).length+' derinlik');for(let j=run.firstFrame;j<run.lastFrame;j++)add('Düz arabağ',(bays+1-Number(shared.braces.includes(j))),fmt(n(r.plan.braces[j],0))+' mm');}
+ if(terminalTie)for(const floor of floors)if(floor.runs.some(run=>run.lastFrame===lastFoot))add('Düz arabağ',bays+1-Number(shared.braces.includes(lastFoot)),'1.200 mm');
  const railQty=floors.reduce((a,l)=>a+l.runs.length*bays*2,0),fifo=r.systemType==='fifo';add('Palet yastığı',railQty*(fifo?2:1));add('Forklift stoperi',fifo?railQty*2:bays+1);add('Giriş konsolu',fifo?railQty*2:(bays+1)*levels);if(!fifo)add('Arka stoper',railQty);add('Yatay çapraz seti',bays*Math.floor(levels/2));if(r.hasExtra)add('Ayak Profili',bays+1-Number(shared.extra),(r.footProfile?r.footProfile+' · ':'')+'L '+fmt(height)+' mm');
  return {version:517,anchor:'rear',levels,depth,positions,floors,frames,height:Math.max(height,...frames.map(f=>f.height)),minimum:top,automatic,capacity:bays*floors.reduce((s,l)=>s+l.positions.length,0),rows,errors};
 }
