@@ -58,15 +58,17 @@ portal = portal.replace(
         try{
           const response=await req("/api/b2b-types",{method:"POST",body:JSON.stringify({drawing})});
           const saved=response?.type||response?.rackType||response;
-          await m2RefreshSavedRackTypes();
-          m2SelectedSavedType=m2SavedRackTypes.findIndex((entry)=>Number(entry.id)===Number(saved?.id));
-          if(m2SelectedSavedType<0)m2SelectedSavedType=m2SavedRackTypes.length?m2SavedRackTypes.length-1:null;
+          const catalogApplied=window.rafexRackSaveApplied?.(response);
+          if(!catalogApplied){
+            await m2RefreshSavedRackTypes();
+            m2SelectedSavedType=m2SavedRackTypes.findIndex((entry)=>Number(entry.id)===Number(saved?.id));
+            if(m2SelectedSavedType<0)m2SelectedSavedType=m2SavedRackTypes.length?m2SavedRackTypes.length-1:null;
+          }
           const entry=m2SelectedSavedType==null?null:m2SavedRackTypes[m2SelectedSavedType];
           const name=entry?.name||(m2SelectedSavedType==null?"MR":b2bTypeLetter("",m2SelectedSavedType+1));
           mrSavedRackDrawingV6=JSON.parse(JSON.stringify(entry?.drawing||saved?.drawing||drawing));
           if(button)button.textContent=name+" Bloğu Kaydedildi";
-          m2RenderSavedRackTypes();
-          m2RenderSelectedRackInfo();
+          if(!catalogApplied){m2RenderSavedRackTypes();m2RenderSelectedRackInfo();}
           if(status)status.textContent=name+" bloğu kaydedildi ve Kayıtlı MR Raf Tipleri listesine eklendi.";
         }catch(error){
           if(status)status.textContent="Kaydedilemedi: "+(error?.message||"MR raf tipi kaydedilemedi.");

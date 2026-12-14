@@ -31,6 +31,8 @@ export function transform(html){
     try{return await catalogLoading;}catch(error){status(error.message||'Kayıtlar alınamadı; mevcut liste korundu.');return m2SavedRackTypes;}finally{catalogLoading=null;}
   }
   const saveRequestBase=req;
+  const appliedRackSaves=new WeakMap();
+  window.rafexRackSaveApplied=response=>response!=null&&appliedRackSaves.get(response)===window.rafexProjectIdentityV133&&appliedRackSaves.has(response);
   req=async function(url,options={}){
     const owner=window.rafexProjectIdentityV133?.uuid;
     const response=await saveRequestBase.apply(this,arguments);
@@ -46,6 +48,7 @@ export function transform(html){
         const selected=merged.entries.find(item=>window.rafexCatalogFingerprint(item)===fingerprint);
         if(selected)window.rafexSelectedCatalogKey=entryKey(selected);
         installCatalog();
+        if(selected)appliedRackSaves.set(response,identity);
       }
     }
     return response;

@@ -9,7 +9,11 @@ export function mergeRackCatalog(current, incoming, excluded=[]) {
   const clone=value=>JSON.parse(JSON.stringify(value));
   const system=e=>e.__rafexSystem||e.system||e.drawing?.rafexSystem||e.drawing?.systemType||'b2b';
   const key=e=>system(e)+':'+e.id;
-  const fingerprint=catalogRecordFingerprint;
+  const fingerprints=new WeakMap();
+  const fingerprint=entry=>{
+    if(!fingerprints.has(entry))fingerprints.set(entry,catalogRecordFingerprint(entry));
+    return fingerprints.get(entry);
+  };
   // A stored ambiguous key cannot be repaired without knowing which racks
   // belong to which definition. Never guess or overwrite either definition.
   const currentKeys=new Map(),occupied=new Set();
@@ -32,15 +36,18 @@ export function mergeRackCatalog(current, incoming, excluded=[]) {
   let appendNo=(current||[]).map(e=>String(e.name||'').trim().toUpperCase()).filter(validName).reduce((max,name)=>Math.max(max,letterNo(name)),0);
   const appendedName=()=>{let name;do{name=letter(++appendNo);}while(names.has(name));return name;};
   function add(raw,registry){
-    const entry=clone(raw),origin=entry.registryKey||(registry?key(entry):null),fp=fingerprint(entry);
+    const fp=fingerprint(raw),origin=raw.registryKey||(registry?key(raw):null);
     const originEntry=origin&&byOrigin.get(origin);
     const existing=(originEntry&&fingerprint(originEntry)===fp?originEntry:null)||byContent.get(fp);
     if(existing){
       // An import's old key can already belong to a different local definition.
       // Never redirect existing layout references to the imported definition.
-      if(!currentKeys.has(key(entry))||currentKeys.get(key(entry))===fp)aliases[key(entry)]=key(existing);
+      if(!currentKeys.has(key(raw))||currentKeys.get(key(raw))===fp)aliases[key(raw)]=key(existing);
       if(origin){existing.registryKey=existing.registryKey||origin;byOrigin.set(origin,existing);}return;
     }
+    const {drawing,__rafexSnapshot,...metadata}=raw;
+    const entry=clone(metadata);
+    entry.__rafexSystem=system(raw);
     if(registry&&result.some(item=>key(item)===key(entry))){
       // Imports contain no layout references. Give a conflicting incoming
       // definition a new local key; existing racks retain their original key.
@@ -52,11 +59,12 @@ export function mergeRackCatalog(current, incoming, excluded=[]) {
     else if(!validName(name)||names.has(name)){let n=1;while(names.has(letter(n))||reserved.has(letter(n)))n++;name=letter(n);}
     names.add(name.toUpperCase());entry.name=name;
     if(origin)entry.registryKey=origin;
-    entry.__rafexUnified=true;entry.__rafexSystem=system(entry);
-    entry.drawing=clone(entry.__rafexSnapshot||entry.drawing||{});
+    entry.__rafexUnified=true;
+    entry.drawing=clone(__rafexSnapshot||drawing||{});
     entry.drawing.rafexGlobalTypeLetter=name;
     entry.__rafexGlobalLetter=name;
     entry.__rafexSnapshot=clone(entry.drawing);
+    fingerprints.set(entry,fp);
     result.push(entry);byContent.set(fp,entry);if(origin)byOrigin.set(origin,entry);
   }
   (current||[]).forEach(e=>add(e,false));
