@@ -1,4 +1,4 @@
-import {mekikEntryFaces,mekikRailSpan} from './mekik-entry-cad.mjs';
+import {mekikEntryFaces,mekikRailSpan,reachesEntry} from './mekik-entry-cad.mjs';
 import {isSharedDepthMember} from './depth-shared-support.mjs';
 import {mekikLegacyStations,mekikLegacyTraverseStations} from './mekik-legacy-stations.mjs';
 import {upgradeMekikStepped} from './mekik-stepped.mjs';
@@ -8,6 +8,7 @@ export function rackParts(r,{cad=false,driveConsole=false,driveRail=false,driveE
  r=upgradeMekikStepped(r);
  const parts=[];
  const entryFaces=r.system==='mekik2'&&mekikPost?mekikEntryFaces(r,mekikPost):[];
+ const showRearStop=entryFaces.length>0&&String(r.systemType).toLowerCase()==='filo'&&!simple;
  const box=(kind,x,y,z,w,h,d,rx=0,rz=0)=>{if([x,y,z,w,h,d].every(Number.isFinite)&&w>0&&h>0&&d>0)parts.push({kind,x,y,z,w,h,d,rx,rz});};
  const post=(x,z,h=r.height)=>{if(!cad||!['b2b','mekik2','drive'].includes(r.system))box('foot',x,h/2,z,r.foot,h,r.foot)};
  function brace(x,z,depth,h){box('foot',x,h/2,z,.035,Math.hypot(depth,h),.035,Math.atan2(depth,h));}
@@ -67,7 +68,8 @@ export function rackParts(r,{cad=false,driveConsole=false,driveRail=false,driveE
   for(let lane=0;lane<=r.bays;lane++)for(const f of s.frameRows?.[lane]||s.frames){const x=-r.width/2+r.foot/2+lane*pitch,z1=Math.max(r.foot/2,f.start/1000)-r.depth/2,z2=Math.min(r.depth-r.foot/2,f.end/1000)-r.depth/2;post(x,z1,f.height/1000);post(x,z2,f.height/1000);if(f.levels>0)panelBracing(x,z1,z2,f.height/1000,false);}
   for(let lane=0;lane<r.bays;lane++){const x=-r.width/2+r.foot/2+(lane+.5)*pitch;
    for(const floor of s.lanes?.[lane]?.model.floors||s.floors){const y=floor.y/1000;
-    for(const run of floor.runs){const [start,end]=mekikRailSpan(r,entryFaces,run.start/1000,run.end/1000,run);for(const side of [-1,1]){const bearing=railBearings?.[side<0?1:0],sx=railScaleX||((pitch-r.foot)/1.35),seat=bearing?-bearing.x:(railSeats||[-.47925,.47925])[side<0?0:1],rx=x+seat*sx,w=(bearing?.width||.0575)*sx,h=r.railHeight||.17,t=.003,z=(start+end-r.depth)/2,d=end-start,webX=rx+side*(w-t)/2,cap=Math.min(.025,w);box('rail',rx,y-h+t/2,z,w,t,d);box('rail',webX,y-h/2,z,t,h,d);box('rail',webX-side*(cap-t)/2,y-t/2,z,cap,t,d);}}
+    const stopRun=showRearStop&&floor.runs.some(run=>reachesEntry(r,run,entryFaces[0]))?floor.runs.at(-1):null;
+    for(const run of floor.runs){const [start,end]=mekikRailSpan(r,entryFaces,run.start/1000,run.end/1000,run);for(const side of [-1,1]){const bearing=railBearings?.[side<0?1:0],sx=railScaleX||((pitch-r.foot)/1.35),seat=bearing?-bearing.x:(railSeats||[-.47925,.47925])[side<0?0:1],rx=x+seat*sx,w=(bearing?.width||.0575)*sx,h=r.railHeight||.17,t=.003,z=(start+end-r.depth)/2,d=end-start,webX=rx+side*(w-t)/2,cap=Math.min(.025,w);box('rail',rx,y-h+t/2,z,w,t,d);box('rail',webX,y-h/2,z,t,h,d);box('rail',webX-side*(cap-t)/2,y-t/2,z,cap,t,d);if(run===stopRun&&d>0)box('beam',rx,y+.03,end-r.depth/2+.006,w,.06,.012);}}
     if(!cad)for(const run of floor.runs)for(const p of run.stations)box('beam',x,y-.1,p/1000-r.depth/2,pitch-r.foot,.1,.08);
     for(const p of floor.positions)pallet(x,y,p/1000+r.palletDepth/2-r.depth/2,Math.min(r.palletWidth,pitch-r.foot-.06),r.palletDepth,r.palletHeights[floor.index],r.palletWeights?.[floor.index]);
    }
@@ -81,7 +83,7 @@ export function rackParts(r,{cad=false,driveConsole=false,driveRail=false,driveE
   }
   for(let lane=0;lane<=r.bays;lane++){const x=-r.width/2+r.foot/2+lane*pitch;for(const zz of [...new Set(stations)])post(x,Math.max(r.foot/2,Math.min(r.depth-r.foot/2,zz))-r.depth/2);}
   for(let lane=0;lane<r.bays;lane++){const x=-r.width/2+r.foot/2+(lane+.5)*pitch;
-   for(let i=0;i<r.floors.length;i++){const y=r.system==='drive'?driveVisualLevel(r.floors[i]):r.floors[i];for(const side of [-1,1]){if(r.system==='mekik2'){const [start,end]=mekikRailSpan(r,entryFaces,0,r.depth),z=(start+end-r.depth)/2,d=end-start;const bearing=railBearings?.[side<0?1:0],sx=railScaleX||((pitch-r.foot)/1.35),seat=bearing?-bearing.x:(railSeats||[-.47925,.47925])[side<0?0:1],rx=x+seat*sx,w=(bearing?.width||.0575)*sx,h=r.railHeight||.17,t=.003;box('rail',rx,y-h+t/2,z,w,t,d);const webX=rx+side*(w-t)/2,cap=Math.min(.025,w);box('rail',webX,y-h/2,z,t,h,d);box('rail',webX-side*(cap-t)/2,y-t/2,z,cap,t,d);}else if(!driveRail)box('rail',x+side*Math.min(r.palletWidth,pitch-r.foot-.06)*.35,y-.06,0,.075,.12,r.depth);}
+   for(let i=0;i<r.floors.length;i++){const y=r.system==='drive'?driveVisualLevel(r.floors[i]):r.floors[i];for(const side of [-1,1]){if(r.system==='mekik2'){const [start,end]=mekikRailSpan(r,entryFaces,0,r.depth),z=(start+end-r.depth)/2,d=end-start;const bearing=railBearings?.[side<0?1:0],sx=railScaleX||((pitch-r.foot)/1.35),seat=bearing?-bearing.x:(railSeats||[-.47925,.47925])[side<0?0:1],rx=x+seat*sx,w=(bearing?.width||.0575)*sx,h=r.railHeight||.17,t=.003;box('rail',rx,y-h+t/2,z,w,t,d);const webX=rx+side*(w-t)/2,cap=Math.min(.025,w);box('rail',webX,y-h/2,z,t,h,d);box('rail',webX-side*(cap-t)/2,y-t/2,z,cap,t,d);if(showRearStop&&d>0)box('beam',rx,y+.03,end-r.depth/2+.006,w,.06,.012);}else if(!driveRail)box('rail',x+side*Math.min(r.palletWidth,pitch-r.foot-.06)*.35,y-.06,0,.075,.12,r.depth);}
 
     for(const zz of (r.system==='mekik2'?mekikLegacyTraverseStations(stations,r.depth,r.foot,r.systemType):stations)){const z=Math.max(.05,Math.min(r.depth-.05,zz))-r.depth/2;if(r.system==='drive'){if(!driveConsole)for(const side of [-1,1]){box('beam',x+side*(pitch*.35-r.foot/4),y-.12,z,Math.max(.02,pitch*.3-r.foot/2),.1,.08);box('beam',x+side*(pitch/2-r.foot/2-.003),y+.035,z,.006,.21,.05);}}else if(!cad)box('beam',x,y-.1,z,pitch-r.foot,.1,.08);}
     const positions=r.positions.length?r.positions:Array.from({length:Math.max(1,Math.floor(r.depth/(r.palletDepth+.05)))},(_,j)=>j*(r.palletDepth+.05));

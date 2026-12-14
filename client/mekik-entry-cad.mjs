@@ -35,7 +35,7 @@ export function mekikEntryFaces(r,post){
  return entries.map(entry=>({...entry,face:entry.station-r.depth/2+(entry.direction>0?2*center-web:web)}));
 }
 
-function reachesEntry(r,run,{station,direction}){
+export function reachesEntry(r,run,{station,direction}){
  const clamp=at=>Math.max(r.foot/2,Math.min(r.depth-r.foot/2,at));
  return run.supports?.some(at=>Math.abs(clamp(at/1000)-station)<.001)
   ||direction<0&&r.hasExtra&&run.end/1000>=station;

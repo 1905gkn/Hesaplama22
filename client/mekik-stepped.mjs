@@ -99,7 +99,13 @@ export function mekikStepped(r) {
   const rear=fifo&&exit>entry&&(reaches(exit)||r.hasExtra&&floor.runs.some(run=>run.end*1000>=exit));
   return count+Number(front)+Number(rear);
  },0);
- add('Palet yastığı',railQty*(fifo?2:1));add('Forklift stoperi',fifo?railQty*2:bays+1);if(!drive)add('Giriş konsolu',entryCount*bays*2);if(!fifo)add('Arka stoper',railQty);add('Yatay çapraz seti',bays*Math.floor(levels/2));if(r.hasExtra)add('Ayak Profili',bays+1-Number(shared.extra),(r.footProfile?r.footProfile+' · ':'')+'L '+fmt(height)+' mm');
+ const entryConsoleQty=entryCount*bays*2;
+ add('Palet yastığı',railQty*(fifo?2:1));add('Forklift stoperi',fifo?railQty*2:bays+1);
+ if(!drive){
+  add('Giriş konsolu',entryConsoleQty);
+  if(!fifo)add('Arka stoper',entryConsoleQty);
+ }
+ add('Yatay çapraz seti',bays*Math.floor(levels/2));if(r.hasExtra)add('Ayak Profili',bays+1-Number(shared.extra),(r.footProfile?r.footProfile+' · ':'')+'L '+fmt(height)+' mm');
  return {version:517,anchor:'rear',levels,depth,positions,floors,frames,height:Math.max(height,...frames.map(f=>f.height)),minimum:top,automatic,capacity:bays*floors.reduce((s,l)=>s+l.positions.length,0),rows,errors};
 }
 

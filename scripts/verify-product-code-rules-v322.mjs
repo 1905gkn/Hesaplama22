@@ -8,7 +8,7 @@ const rules=context.rafexProductCodeRulesV322;
 assert.equal(rules.codeFor('Kimyasal dübel','','mekik2'),'KIDM12120');
 assert.equal(rules.split('KIDM12120 · ').code,'KIDM12120');
 assert.equal(rules.split('KLDM12110 · ').code,'KLDM12110');
-for(const [name,code] of [['Palet yastığı','PYL1200'],['Forklift stoperi','FS0600'],['Giriş konsolu','GKTHR']]){
+for(const [name,code] of [['Palet yastığı','PYL1200'],['Forklift stoperi','FS0600'],['Giriş konsolu','GKTHR'],['Arka stoper','ASSAC185']]){
   assert.equal(rules.codeFor(name,'','mekik2'),code);
   assert.equal(rules.codeFor(name,'','drive'),'');
   assert.equal(rules.split(code+' · ').code,code);
