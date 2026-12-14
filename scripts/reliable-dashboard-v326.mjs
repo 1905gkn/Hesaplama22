@@ -7,20 +7,23 @@ export function transform(html){
         const valid=r=>r && /^\\d{4}-\\d{2}-\\d{2}$/.test(r.date) && Number.isFinite(Date.parse(r.date)) && r.date<=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()) && ['eurTry','usdTry','eurUsd'].every(k=>Number.isFinite(r[k])&&r[k]>0);
         let saved=null;try{saved=JSON.parse(localStorage.getItem(key));if(!valid(saved))saved=null;}catch{}
         const weatherKey='rafex-last-weather-v326';
-        const validWeather=w=>w && ['temperature','apparentTemperature','windSpeed','weatherCode','fetchedAt'].every(k=>Number.isFinite(w[k])) && Date.now()-w.fetchedAt>=0 && Date.now()-w.fetchedAt<=21600000;
+        const validWeather=w=>w && ['temperature','apparentTemperature','windSpeed','weatherCode','fetchedAt'].every(k=>Number.isFinite(w[k])) && Date.now()-w.fetchedAt>=-60000 && Date.now()-w.fetchedAt<=21600000;
         let weather=homeDashboardData?.weather;
         if(!validWeather(weather))try{weather=JSON.parse(localStorage.getItem(weatherKey));}catch{}
         weather=validWeather(weather)?{...weather,cached:true}:null;
         homeDashboardData={rates:saved?{...saved,cached:true}:null,weather};
         if(saved||weather)renderHomeDashboard(homeDashboardData);
         // Rates are independent of the legacy weather/dashboard service.
-        fetch('/api/weather',{signal:AbortSignal.timeout(10000)}).then(response=>response.ok?response.json():null).then(d=>{
-          if(!validWeather(d?.weather))return;
+        const refreshWeather=async()=>{
+          let d;try{const response=await fetch('/api/weather',{signal:AbortSignal.timeout(10000)});if(response.ok)d=await response.json();}catch{}
+          if(!validWeather(d?.weather))return false;
           if(validWeather(homeDashboardData?.weather)&&homeDashboardData.weather.fetchedAt>d.weather.fetchedAt)return;
           try{localStorage.setItem(weatherKey,JSON.stringify(d.weather));}catch{}
           homeDashboardData={...homeDashboardData,weather:d.weather};
           renderHomeDashboard(homeDashboardData);
-        }).catch(()=>{});
+          return !d.weather.cached;
+        };
+        refreshWeather().then(fresh=>{if(fresh===false)setTimeout(()=>{if(document.getElementById('dashboardGrid'))refreshWeather();},20000);});
         let rates=null;try{const response=await fetch('/api/exchange-rates',{signal:AbortSignal.timeout(12000)});if(!response.ok)throw Error('Unavailable');const d=await response.json();if(valid(d.rates))rates=d.rates;}catch{}
         if(!rates||(saved&&saved.date>rates.date))rates=saved?{...saved,cached:true}:null;
         if(rates)try{localStorage.setItem(key,JSON.stringify(rates));}catch{}

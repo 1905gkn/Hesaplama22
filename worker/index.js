@@ -871,21 +871,28 @@ function rateDate(data) {
   const date = new Date(data.time_last_update_utc);
   return Number.isFinite(date.getTime()) ? istanbulDate(date) : null;
 }
-let dashboardCache = null;
-let dashboardPending = null;
-let lastDashboardWeather = null;
-let dashboardRefreshAfter = 0;
-async function dashboardData() {
-  if (dashboardCache && Date.now() < dashboardRefreshAfter) return dashboardCache;
-  if (dashboardPending) return dashboardPending;
-  dashboardPending = refreshDashboardData().then(result => {
-    dashboardCache = result;
-    dashboardRefreshAfter = Date.now() + (result.weather && !result.weather.cached ? 300000 : 60000);
-    return result;
-  }).finally(() => { dashboardPending = null; });
-  return dashboardPending;
+function createDashboardReader(weatherOnly = false) {
+  let cached = null, pending = null, lastWeather = null, refreshAfter = 0;
+  return async () => {
+    if (cached && Date.now() < refreshAfter) return cached;
+    if (pending) return pending;
+    pending = refreshDashboardData(weatherOnly).then(result => {
+      if (result.weather) {
+        result.weather.fetchedAt = Date.now();
+        lastWeather = result.weather;
+      } else if (lastWeather && Date.now() - lastWeather.fetchedAt <= 21600000) {
+        result.weather = { ...lastWeather, cached: true };
+      }
+      cached = result;
+      refreshAfter = Date.now() + (result.weather && !result.weather.cached ? 300000 : 15000);
+      return result;
+    }).finally(() => { pending = null; });
+    return pending;
+  };
 }
-async function refreshDashboardData() {
+const dashboardData = createDashboardReader();
+const weatherDashboard = createDashboardReader(true);
+async function refreshDashboardData(weatherOnly) {
   const openMeteo =
     "https://api.open-meteo.com/v1/forecast?latitude=40.8025&longitude=29.4398&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&timezone=Europe%2FIstanbul";
   const metNorway =
@@ -900,7 +907,7 @@ async function refreshDashboardData() {
       : Number.isFinite(data?.properties?.timeseries?.[0]?.data?.instant?.details?.air_temperature)
         && Number.isFinite(data?.properties?.timeseries?.[0]?.data?.instant?.details?.wind_speed),
   );
-  const ratesPromise = firstValid(
+  const ratesPromise = weatherOnly ? Promise.resolve(null) : firstValid(
     [() => fetchJson(frankfurter), () => fetchJson(exchangeRate)],
     (data) => rateDate(data) === istanbulDate() && [data?.rates?.TRY, data?.rates?.USD].every(value => Number.isFinite(Number(value)) && Number(value) > 0),
   );
@@ -949,12 +956,6 @@ async function refreshDashboardData() {
       date: rateDate(data),
       source: data.date ? "Frankfurter" : "ExchangeRate-API",
     };
-  }
-  if (result.weather) {
-    result.weather.fetchedAt = Date.now();
-    lastDashboardWeather = result.weather;
-  } else if (lastDashboardWeather && Date.now() - lastDashboardWeather.fetchedAt <= 21600000) {
-    result.weather = { ...lastDashboardWeather, cached: true };
   }
   return result;
 }
@@ -1376,7 +1377,7 @@ async function api(request, env, path) {
 }
 
 export default {
-  weatherDashboard: dashboardData,
+  weatherDashboard,
   async fetch(request, env) {
     const url = new URL(request.url),
       path = url.pathname;
