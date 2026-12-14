@@ -5,6 +5,9 @@ import {transform} from './product-codes-v322.mjs';
 const context={};vm.createContext(context);
 vm.runInContext(fs.readFileSync(new URL('../client/product-code-rules-v322.js',import.meta.url),'utf8'),context);
 const rules=context.rafexProductCodeRulesV322;
+assert.equal(rules.codeFor('Kimyasal dübel','','mekik2'),'KIDM12120');
+assert.equal(rules.split('KIDM12120 · ').code,'KIDM12120');
+assert.equal(rules.split('KLDM12110 · ').code,'KLDM12110');
 for(const [name,code] of [['Palet yastığı','PYL1200'],['Forklift stoperi','FS0600'],['Giriş konsolu','GKTHR']]){
   assert.equal(rules.codeFor(name,'','mekik2'),code);
   assert.equal(rules.codeFor(name,'','drive'),'');

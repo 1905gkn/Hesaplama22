@@ -16,7 +16,7 @@ export function transform(html){
           var profileV322=productRackV322.footProfile||productRackV322.footProfileKey||'';
           add('Ayak pabucu',supportsV322,'Kaynaklı'+(profileV322?' · '+profileV322:''));
           add('Kimyasal dübel',2*supportsV322,'');
-          add('Şim',2*supportsV322,profileV322);
+          add('Şim',supportsV322,profileV322);
         }
         if(name==='Travers'){
           add('Emniyet pimi',2*qty,'');
