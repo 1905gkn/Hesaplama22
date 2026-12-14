@@ -9,7 +9,7 @@ export function transform(html){
   replace('      var system=rackSystem(rack);','      productRackV322=rack;\n      var system=rackSystem(rack);');
   replace('      if(targetSystem&&system!==targetSystem)return;',`      if(targetSystem&&system!==targetSystem)return;
       if(system==='mekik2'&&!rack.mekikCustomizationV514){
-        window.rafexProductCodeRulesV322.mekikRailExtensionRows(rack).forEach(row=>add(row.name,row.qty,row.spec,row.unit));
+        window.rafexProductCodeRulesV322?.mekikRailExtensionRows?.(rack).forEach(row=>add(row.name,row.qty,row.spec,row.unit));
       }`);
   replace("    if(!targetSystem||targetSystem==='common')accessories()","    productRackV322=null;\n    if(!targetSystem||targetSystem==='common')accessories()");
   replace("      name=String(name);spec=String(spec||'');unit=String(unit||'adet');",String.raw`      name=String(name);spec=String(spec||'');unit=String(unit||'adet');
