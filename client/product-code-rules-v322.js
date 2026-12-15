@@ -78,11 +78,12 @@
     // Mekik ray kataloğu, Kitap1.xlsxDASD.xlsx, RAY UZUNLUĞU sütunu.
     return (type==='E'?4350+(depth-5)*850:5350+(depth-5)*1050)+(mode==='FIFO'?150:0);
   }
-  function mekikRailExtensionRows(rack,stepped){
+  function mekikRailExtensionRows(rack,stepped,railThickness=rack?.railThickness??2.5){
     const levels=Number(rack?.levels),bays=Number(rack?.bays);
     const height=Number(rack?.railHeight??150);
+    const gauge=thickness(railThickness);
     const type=mekikPalletType(rack),mode=String(rack?.systemType||'fifo').toUpperCase().replaceAll('İ','I');
-    if(!Number.isInteger(levels)||levels<1||levels>15||!Number.isInteger(bays)||bays<1||!type||![150,170].includes(height))return [];
+    if(!Number.isInteger(levels)||levels<1||levels>15||!Number.isInteger(bays)||bays<1||!type||![150,170].includes(height)||!['200','250','300'].includes(gauge))return [];
     const pieces=(length,depth)=>{
       const standard=mekikStandardRailLength(depth,type,mode);
       return standard&&Number.isFinite(length)?Math.max(0,Math.ceil((length-standard)/50)):0;
@@ -97,7 +98,7 @@
     };
     const qty=stepped?.lanes?stepped.lanes.reduce((sum,lane)=>sum+forLane(lane.model),0)
       :bays*(stepped?forLane(stepped):pieces(Number(rack.railLength??rack.depthMm),Number(rack.depth)));
-    return qty?[{name:'Mekik ray uzatma parçası',qty,spec:levels+' kat · H '+height+' mm · 50 mm',unit:'adet'}]:[];
+    return qty?[{name:'Mekik ray uzatma parçası',qty,spec:levels+' kat · H '+height+' mm · 50 mm · K '+String(Number(gauge)/100).replace('.',',')+' mm',unit:'adet'}]:[];
   }
   function driveDepthField(depth){
     const count=Number(depth);
@@ -195,9 +196,10 @@
       if(name==='giriş konsolu')return 'GKTHR';
       if(name==='arka stoper')return 'ASSAC185';
       if(name==='mekik ray uzatma parçası'){
-        const match=text.match(/^(\d+)\s+kat\s*·\s*H\s+(150|170)\s+mm\s*·\s*50 mm$/i);
+        const match=text.match(/^(\d+)\s+kat\s*·\s*H\s+(150|170)\s+mm\s*·\s*50 mm\s*·\s*K\s+(\d+(?:[,.]\d+)?)\s+mm$/i);
         const level=Number(match?.[1]);
-        return Number.isInteger(level)&&level>=1&&level<=15?'MRUP'+fixed(level,2)+match[2]:'';
+        const gauge=thickness(match?.[3]);
+        return Number.isInteger(level)&&level>=1&&level<=15&&['200','250','300'].includes(gauge)?'MRUP'+fixed(level,2)+match[2]+gauge:'';
       }
       if(name==='yatay çapraz seti'){
         const type=mekikPalletType(rack);
@@ -230,7 +232,7 @@
   }
   function split(spec){
     if(String(spec||'').trim()==='EPHR')return {code:'EPHR',description:''};
-    const text=String(spec||''),match=text.match(/^((?:PYL1200|FS0600|GKTHR|ASSAC185|MRUP(?:(?:0[1-9]|1[0-5])(?:150|170)|1[0-5]|[1-9])|KIDM12120|YCS\d{1,2}D[EA](?:FIFO|FILO)|MR060\d{11}|HR\d+|HTCC50\d{8}80402|PDP\d{4}HR(?:090|100|120)|CCT\d+|APKHR\d+|SIMK?\d+|KLDM(?:12110|08075)|EPHR|EPMR|YDS\d+|HRKT\d+|MRKT\d+|MT\d{13}|MDAB\d+K|ZTmR\d+|ZTHR\d+|TCC\d+|TZS\d+|DP\d{1,2}D[EA]\d+|MER\d{1,2}D[EA](?:150|170)(?:FIFO|FILO)(?:200|250|300)|DR\d{2}[EA](?:200|250|300)|DPR[EA]?\d{2}|KR\d{2}D[EA]ST|UTTC90\d+200H|PDTDH\d+|TYKHR120|LPHR(?:090|100|120|127|140)|ACP3000|ACP2500040060200E|ACSKZ\d+(?:090|100|120|127|140)150|DAB90\d+))\s*·\s*([\s\S]*)$/);
+    const text=String(spec||''),match=text.match(/^((?:PYL1200|FS0600|GKTHR|ASSAC185|MRUP(?:(?:0[1-9]|1[0-5])(?:150|170)(?:200|250|300)?|1[0-5]|[1-9])|KIDM12120|YCS\d{1,2}D[EA](?:FIFO|FILO)|MR060\d{11}|HR\d+|HTCC50\d{8}80402|PDP\d{4}HR(?:090|100|120)|CCT\d+|APKHR\d+|SIMK?\d+|KLDM(?:12110|08075)|EPHR|EPMR|YDS\d+|HRKT\d+|MRKT\d+|MT\d{13}|MDAB\d+K|ZTmR\d+|ZTHR\d+|TCC\d+|TZS\d+|DP\d{1,2}D[EA]\d+|MER\d{1,2}D[EA](?:150|170)(?:FIFO|FILO)(?:200|250|300)|DR\d{2}[EA](?:200|250|300)|DPR[EA]?\d{2}|KR\d{2}D[EA]ST|UTTC90\d+200H|PDTDH\d+|TYKHR120|LPHR(?:090|100|120|127|140)|ACP3000|ACP2500040060200E|ACSKZ\d+(?:090|100|120|127|140)150|DAB90\d+))\s*·\s*([\s\S]*)$/);
     return match?{code:match[1],description:match[2]}:{code:'',description:text};
   }
   root.rafexProductCodeRulesV322=Object.freeze({dimension,thickness,shim,weldedShoe,profileData,frame,ccBeam,boxBeam,zsBeam,tray,yds,driveRail,driveDepthProfile,driveGuideRail,mekikStandardRailLength,mekikRailExtensionRows,codeFor,split,anchor:'KIDM12120',safetyPin:'EPHR'});
