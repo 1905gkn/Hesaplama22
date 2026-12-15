@@ -219,9 +219,8 @@ export async function crmWork(request,{proxyApi,readAssignments=assignments,read
    const job={...row,...progress,status,owner:account.name,ownerId:String(account.id),editable:Number(account.id)===Number(user.id),rank:(workflow.working||[]).indexOf(row.bim)};
    if(!combined){groups[status].push(job);continue;}
    const previous=combined.get(row.bim);
-   if(!previous||(!previous.editable&&job.editable)||(previous.editable===job.editable&&statusPriority[status]>statusPriority[previous.status]))combined.set(row.bim,job);
+   if(!previous||statusPriority[status]>statusPriority[previous.status]||(status===previous.status&&!previous.editable&&job.editable))combined.set(row.bim,job);
   }
-  if(combined)for(const job of combined.values())groups[job.status].push(job);
   for(const account of scope)for(const row of manualRows(account)){
    if(bimQuery&&!row.bim.includes(bimQuery))continue;
    const workflow=account.workflow,progress=workflow.jobs?.[row.taskId]||{},status=progress.status||'waiting';
@@ -230,8 +229,10 @@ export async function crmWork(request,{proxyApi,readAssignments=assignments,read
   const visibleWorking=new Set(groups.working.map(job=>job.ownerId+'|'+(job.taskId||job.bim)));
   for(const account of scope)for(const [rank,bim] of (account.workflow?.working||[]).entries()){
    if(Object.hasOwn(account.workflow?.manual||{},bim)||(bimQuery&&!bim.includes(bimQuery))||combined?.has(bim)||visibleWorking.has(String(account.id)+'|'+bim))continue;
-   groups.working.push({...account.workflow.jobs[bim],bim,title:'ERP ataması artık görünmüyor',status:'working',owner:account.name,ownerId:String(account.id),editable:Number(account.id)===Number(user.id),rank});
+   const job={...account.workflow.jobs[bim],bim,title:'ERP ataması artık görünmüyor',status:'working',owner:account.name,ownerId:String(account.id),editable:Number(account.id)===Number(user.id),rank};
+   if(combined)combined.set(bim,job);else groups.working.push(job);
   }
+  if(combined)for(const job of combined.values())groups[job.status].push(job);
   groups.working.sort((a,b)=>a.owner.localeCompare(b.owner,'tr')||a.rank-b.rank);
   groups.waiting.sort((a,b)=>(b.assignedAt||'').localeCompare(a.assignedAt||''));
   groups.done.sort((a,b)=>(b.finishedAt||0)-(a.finishedAt||0));
