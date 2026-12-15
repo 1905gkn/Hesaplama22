@@ -92,12 +92,42 @@ const runtime = String.raw`<style data-rafex-user-request-v5="1">
     if(typeof prev==='function'&&!prev.__rafexV5){const wrap=function(entry,labels){return cleanB2BRows(prev.apply(this,arguments)||[],entry,labels);};wrap.__rafexV5=true;try{m2CorporateBomRows=wrap}catch{}window.m2CorporateBomRows=wrap;}
   }catch(e){console.warn('v5 BOM',e)}
 
+  function correctedLayoutAccessories(){
+    const map=new Map();
+    try{(m2LayoutState?.racks||[]).filter(r=>String(r?.rafexSystem||'').toLowerCase()==='b2b'||r?.b2bLayout||r?.b2b).forEach(r=>{
+      const rowCount=Math.max(1,Number(r?.b2bLayout?.rowCount)||(r?.b2b?.rowType==='double'?2:1));
+      const clear=Math.max(0,Number(r?.b2bLayout?.sectionWidth)||Number(r?.totalWidth)||0);
+      (Array.isArray(r?.b2b?.accessories)?r.b2b.accessories:[]).forEach(item=>{
+        const levels=[...new Set((item?.levels||[]).map(Number).filter(Number.isFinite))],ground=levels.includes(0),normal=levels.filter(n=>n>=1).length;let name='',qty=0,spec='';
+        if(item.type==='hTraverse'){name='H Travers';spec='H TRAVERS';qty=normal*rowCount;}
+        else if(item.type==='tray'){
+          b2bTrayWidthCounts(clear,item.width).forEach(([width,count])=>{
+            const key='Tava|'+width,cur=map.get(key)||{name:'Tava · '+width+' mm',qty:0};
+            cur.qty+=normal*count*rowCount;map.set(key,cur);
+          });
+          return;
+        }
+        if(!name||!qty)return;const key=name+'|'+spec,cur=map.get(key)||{name:name+(spec?' · '+spec:''),qty:0};cur.qty+=qty;map.set(key,cur);
+      });
+    });}catch{}
+    return [...map.values()];
+  }
+  function correctLayoutAccessoryRows(rows){
+    const extras=correctedLayoutAccessories(),wrongAdded=extras.reduce((s,r)=>s+(Number(r.qty)||0),0);
+    rows=Array.isArray(rows)?rows.map(r=>({...r})):[];
+    // v5 genel merge, layout satirlarinda item yerine name kullanildigi icin ekstra adedi ilk satira ekleyebiliyordu.
+    if(wrongAdded>0&&rows.length&&Number(rows[0].qty)>=wrongAdded)rows[0].qty=Number(rows[0].qty)-wrongAdded;
+    rows=rows.filter(r=>{const n=low(r?.name);return !(n==='palet dayama'||n==='h travers'||n.startsWith('tava ·'));});
+    extras.forEach(e=>{const f=rows.find(r=>low(r?.name)===low(e.name));if(f)f.qty=(Number(f.qty)||0)+e.qty;else rows.push({...e});});
+    if(typeof window.rafexProductRank==='function')rows.sort((a,b)=>window.rafexProductRank(a.name)-window.rafexProductRank(b.name)||String(a.name||'').localeCompare(String(b.name||''),'tr'));
+    return rows.filter(r=>Number(r.qty)>0);
+  }
   function allLayoutAccessories(){
     const out=[];try{(m2LayoutState?.racks||[]).filter(r=>systemOf(r)==='b2b').forEach(r=>mergeRows(out,standardAccessoryRows({drawing:r,rackCount:1},{unitEach:'adet'})));}catch{}return out.map(r=>({name:r.item+(r.spec&&r.spec!==r.item?' · '+r.spec:''),qty:r.qty}));
   }
   try{
     const prev=window.m2LayoutProductRows;
-    if(typeof prev==='function'&&!prev.__rafexV5){const wrap=function(){let rows=prev.apply(this,arguments)||[];rows=rows.filter(r=>{const n=low(r?.name);return !(n==='palet dayama'||n==='h travers'||n.startsWith('tava'));});mergeRows(rows,allLayoutAccessories().map(r=>({name:r.name,qty:r.qty})));return stableSort(rows);};wrap.__rafexV5=true;try{m2LayoutProductRows=wrap}catch{}window.m2LayoutProductRows=wrap;}
+    if(typeof prev==='function'&&!prev.__rafexV5){const wrap=function(){let rows=prev.apply(this,arguments)||[];rows=rows.filter(r=>{const n=low(r?.name);return !(n==='palet dayama'||n==='h travers'||n.startsWith('tava'));});mergeRows(rows,allLayoutAccessories().map(r=>({name:r.name,qty:r.qty})));return correctLayoutAccessoryRows(stableSort(rows));};wrap.__rafexV5=true;try{m2LayoutProductRows=wrap}catch{}window.m2LayoutProductRows=wrap;}
   }catch(e){console.warn('v5 layout BOM',e)}
 
   // Mekik kartlarini native SVG ile tekrar doldur. Eski runtime bos kart biraksa bile PDF oncesi yeniden kurulur.

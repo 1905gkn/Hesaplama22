@@ -78,8 +78,7 @@
     if(nav&&nav.dataset.page!=='free'&&common()){active=null;window.rafexProjectIdentityV133=null;window.rafexProjectTypesV133=null;}
     if(nav||event.target.closest?.('.rafex-system-option,#rafexUnifiedContinue')){schedule();setTimeout(schedule,250);setTimeout(schedule,1000);}
   },true);
-  const render=m2RenderLayout;
-  m2RenderLayout=function(){const result=render.apply(this,arguments);schedule();return result;};window.m2RenderLayout=m2RenderLayout;
+  m2RenderLayout=window.m2RenderLayout=m2AppendLayoutRenderHook(m2RenderLayout,schedule);
   const navigate=showPage;
   showPage=function(name){
     if((name!=='free'&&common())||(name==='free'&&!common())){active=null;window.rafexProjectIdentityV133=null;window.rafexProjectTypesV133=null;}

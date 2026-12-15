@@ -134,7 +134,7 @@
   // Page navigation replaces the editor, so install on those bounded events.
   document.addEventListener('click',event=>{if(event.target.closest('#nav button,.rafex-system-option,#rafexUnifiedContinue')){requestAnimationFrame(installButton);setTimeout(installButton,250);setTimeout(installButton,1000);}},true);
   const baseRender=m2RenderLayout;
-  m2RenderLayout=function(){const result=baseRender.apply(this,arguments);installButton();return result;};
+  m2RenderLayout=m2AppendLayoutRenderHook(baseRender,installButton);
   window.m2RenderLayout=m2RenderLayout;
   installButton();
 })();

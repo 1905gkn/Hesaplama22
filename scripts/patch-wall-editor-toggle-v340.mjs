@@ -12,7 +12,7 @@ export function transform(html){
   if(button){const label=hidden?'Duvar Uzaklıklarını Göster':'Duvar Uzaklıklarını Gizle';if(button.textContent!==label)button.textContent=label;button.setAttribute('aria-expanded',String(!hidden));button.classList.toggle('active',!hidden);}
  }
  window.rafexToggleWallEditorV340=function(){hidden=!hidden;sync();};
- const render=m2RenderLayout;m2RenderLayout=window.m2RenderLayout=function(){const result=render.apply(this,arguments);sync();return result;};sync();
+ m2RenderLayout=window.m2RenderLayout=m2AppendLayoutRenderHook(m2RenderLayout,sync);sync();
 })();</script>`;
  const end=html.lastIndexOf('</body>');if(end<0)throw Error('v340 body missing');return html.slice(0,end)+extra+html.slice(end);
 }

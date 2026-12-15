@@ -7,6 +7,7 @@ cd "$project_root"
 # Guard the small performance fixes before producing a deployment artifact.
 node scripts/verify-catalog-integrity-v185.mjs
 node scripts/verify-stable-rack-catalog.mjs
+node scripts/verify-layout-render-hooks.mjs
 node scripts/verify-customize-frame-coalescing.mjs
 node scripts/verify-section-button-idle.mjs
 node scripts/verify-section-preview-lifecycle.mjs
@@ -122,20 +123,8 @@ node scripts/patch-restore-native-output-and-free-ux-v2.mjs
 node scripts/patch-free-copy-info-edge-v3.mjs
 node scripts/patch-final-products-mekik-layout-v4.mjs
 node scripts/patch-user-request-20260821-v5.mjs
-node scripts/patch-user-request-20260821-v6.mjs
 node scripts/patch-mekik-report-slot-v7.mjs
 node scripts/patch-user-request-20260821-v8-final.mjs
-node scripts/patch-user-request-20260821-v8-click-final.mjs
-node scripts/patch-serbest-block-freeze-v9.mjs
-node scripts/patch-pdf-two-column-slots-v10.mjs
-node scripts/patch-final-pdf-halves-extension-v11.mjs
-node scripts/patch-force-mekik-pdf-card-v12.mjs
-node scripts/patch-mekik-native-front-details-v13.mjs
-node scripts/patch-final-pdf-two-halves-v14.mjs
-node scripts/patch-pdf-excel-sketch-layout-v15.mjs
-node scripts/patch-pdf-type-layout-v16.mjs
-node scripts/patch-pdf-b2b-rich-card-v17.mjs
-node scripts/patch-pdf-excel-layout-v18.mjs
 node scripts/patch-pdf-direct-type-pages-v19.mjs
 node scripts/patch-final-user-repairs-v20.mjs
 node scripts/patch-manual-free-output-v32.mjs
