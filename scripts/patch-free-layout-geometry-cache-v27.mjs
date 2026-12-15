@@ -32,7 +32,9 @@ const newBounds = `      const m2PerfGeometryTable = new Map();
       const m2PerfSymbolGeometryTable = new Map();
       const m2PerfSpatialTable = { drag:null, rackCount:-1, grid:new Map(), rackById:new Map(), cellSize:120 };
       function m2PerfRackGeometryKey(rack){
-        return \`${'${rack.x}|${rack.y}|${rack.w}|${rack.h}|${rack.angle}|${rack.layoutView||""}|${rack.depthMm||""}|${(rack.plan?.feet||[]).join(",")}'}\`;
+        return [rack.x,rack.y,rack.w,rack.h,rack.angle,rack.layoutView,rack.depthMm,
+          rack.rafexSystem||rack.__rafexSystem,rack.systemType,Boolean(rack.b2bLayout),
+          Boolean(rack.b2b),Boolean(rack.konsol),Boolean(rack.plan?.mr),(rack.plan?.feet||[]).join(",")].join("|");
       }
       function m2PerfBuildSpatialTable(){
         const drag=m2LayoutState.drag;

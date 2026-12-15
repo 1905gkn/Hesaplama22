@@ -1,0 +1,102 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {runtime as historyPaint} from './patch-history-open-v271.mjs';
+
+const source = fs.readFileSync(new URL('./large-layout-render.mjs', import.meta.url), 'utf8');
+const start = source.indexOf('const m2EditingIndex={');
+const end = source.indexOf('function m2PerfBuildSpatialTable(){', start);
+assert(start >= 0 && end > start);
+const racks = Array.from({ length: 1216 }, (_, id) => ({
+  id: id + 1, x: id % 32 * 32, y: Math.floor(id / 32) * 20, w: 12, h: 8, angle: 0
+}));
+let geometryReads = 0;
+const context = vm.createContext({
+  m2LayoutState: { racks }, m2LayoutSymbols: [],
+  m2PerfSpatialTable: { grid: new Map(), rackById: new Map(), cellSize: 120 },
+  m2PerfDistanceIndex: { cellSize: 50 },
+  m2PerfRackGeometryKey: rack => [rack.x, rack.y, rack.w, rack.h, rack.angle].join('|'),
+  m2PerfDistanceCellKey: (x, y) => x + ':' + y,
+  m2RackBounds(rack) {
+    geometryReads++;
+    return {
+      left: rack.x, right: rack.x + rack.w, top: rack.y, bottom: rack.y + rack.h,
+      cx: rack.x + rack.w / 2, cy: rack.y + rack.h / 2
+    };
+  },
+  m2GapBoundsV346: rack => ({ left: rack.x, right: rack.x + rack.w, top: rack.y, bottom: rack.y + rack.h })
+});
+vm.runInContext(source.slice(start, end) + ';globalThis.index=m2EditingIndex;', context);
+context.m2SyncEditingIndex();
+assert.equal(geometryReads, 1216);
+assert.equal(context.index.distanceBounds.size, 1216);
+const untouched = context.index.records.get(101).bounds;
+const before = context.index.revision;
+context.m2SyncEditingIndex();
+assert.equal(geometryReads, 1216);
+assert.equal(context.index.revision, before);
+
+const moved = racks[0];
+const oldBounds = context.index.distanceBounds.get(moved.id);
+assert(context.index.distanceGrid.get('0:0').has(moved.id));
+moved.x += 1975;
+context.m2UpdateIndexedRack(moved);
+assert.equal(geometryReads, 1217);
+assert.notEqual(context.index.distanceBounds.get(moved.id), oldBounds);
+assert.equal(context.index.records.get(101).bounds, untouched);
+assert(!context.index.distanceGrid.get('0:0')?.has(moved.id));
+assert(context.index.distanceGrid.get('39:0').has(moved.id));
+
+racks.splice(0, 1);
+context.m2SyncEditingIndex();
+assert.equal(geometryReads, 1217);
+assert(!context.index.distanceGrid.get('39:0')?.has(moved.id));
+assert(!context.index.distanceBounds.has(moved.id));
+assert.equal(context.index.distanceBounds.size, 1215);
+console.log('PASS: 1,216 indexed racks, zero unchanged bounds rebuilt, one rack recalculated after movement, removed rack evicted.');
+
+const lookupStart = source.indexOf('function m2EditingIndexReady(racks){');
+const lookupEnd = source.indexOf('function m2IndexedGapCandidates(bounds,racks){', lookupStart);
+assert(lookupStart >= 0 && lookupEnd > lookupStart);
+vm.runInContext(source.slice(lookupStart, lookupEnd), context);
+const filter = racks.filter, find = racks.find;
+racks.filter = racks.find = () => { throw Error('Selection scanned the full layout'); };
+assert.equal(context.m2IndexedRackByExactId(101), racks[99]);
+assert.deepEqual(Array.from(context.m2IndexedRacksForIds(new Set([1100, 101])), rack => rack.id), [101, 1100]);
+racks.filter = filter; racks.find = find;
+racks[99] = { ...racks[99], x: 888 };
+assert.equal(context.m2IndexedRackByExactId(101).x, 888, 'Same-length replacement still resolves the current rack');
+console.log('PASS: single and multi-selection use indexed lookup, maintain drawing order and resolve replacement records.');
+
+let paints = 0, catalogs = 0, finalRack, nextFrame = 0;
+const frames = new Map();
+const history = vm.createContext({
+  window: null,
+  m2LayoutRenderFrame: null,
+  m2RenderLayout() { paints++; assert.equal(finalRack, 'active area'); },
+  m2RenderSavedRackTypes() { catalogs++; },
+  m2ApplyProjectRecord() {
+    history.m2RenderLayout();
+    history.m2RenderSavedRackTypes();
+    return true;
+  },
+  requestAnimationFrame(fn) { frames.set(++nextFrame, fn); return nextFrame; },
+  cancelAnimationFrame(id) { frames.delete(id); }
+});
+history.window = history;
+vm.runInContext(historyPaint, history);
+assert.equal(history.m2ApplyProjectRecord({}), true);
+finalRack = 'active area';
+history.m2RenderLayout();
+history.m2RenderSavedRackTypes();
+history.m2LayoutRenderFrame = history.requestAnimationFrame(() => history.m2RenderLayout());
+assert.equal(paints, 0);
+assert.equal(catalogs, 0);
+while (frames.size) {
+  const [id, fn] = frames.entries().next().value;
+  frames.delete(id);
+  fn();
+}
+assert.equal(paints, 1);
+assert.equal(catalogs, 1);
+console.log('PASS: project apply, active-area restoration and queued redraw produce one layout paint and one catalog paint.');

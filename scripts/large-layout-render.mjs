@@ -54,7 +54,8 @@ export function optimizeLargeLayout(html) {
         for(const rack of m2LayoutState.racks)if(selectedGroups.has(rack.joinGroup))selected.add(rack.id);`);
   replace(':"Tarama alanında raf bulunamadı.";m2RenderLayout();', ':"Tarama alanında raf bulunamadı.";m2RenderSelectionOnly();');
   replace('ids=new Set([...ids].filter(id=>racks().some(r=>r.id===id)));',
-    'if(ids.size){const existing=new Set(racks().map(r=>r.id));ids=new Set([...ids].filter(id=>existing.has(id)));}');
+    'if(ids.size)ids=new Set(m2IndexedRacksForIds(ids).map(rack=>rack.id));');
+  replace('return racks().filter(r=>selected.has(r.id));','return m2IndexedRacksForIds(selected);');
   replace('function render(){syncSelection();m2RenderLayout();syncUi();}',
     'function render(){syncSelection();m2RenderSelectionOnly();syncUi();}');
   const arrayCheckStart=html.indexOf('  for(let i=0;i<result.racks.length;i++){const r=result.racks[i];if(!m2RackInsideArea(r)||m2RackOverlaps(r))');
@@ -310,6 +311,7 @@ export function cacheLayoutInventory(html){
     `let previousInventoryInputs=null,previousInventoryHost=null;
   function render(force){
     var host=document.getElementById('m2LayoutProductList');if(!host)return false;
+    if(window.rafexProjectPaintPendingV271?.())return true;
     const inputs=m2InventoryInputs();
     if(force!==true&&host===previousInventoryHost&&host.dataset.rafexInventoryStable==='v46'&&m2SameInventoryInputs(previousInventoryInputs,inputs))return true;
     window.rafexRegionsV179?.sync?.();
@@ -522,7 +524,8 @@ export function retainLayoutEdits(html) {
   const start=html.indexOf('      function m2PerfBuildSpatialTable(){');
   const end=html.indexOf('      function m2PerfCollisionCandidates(',start);
   if(start<0||end<0)throw Error('Missing spatial index');
-  html=html.slice(0,start)+`      const m2EditingIndex={records:new Map(),revision:0,rows:new Map(),columns:new Map(),racks:null,symbolRevision:''};
+  html=html.slice(0,start)+`      const m2EditingIndex={records:new Map(),revision:0,rows:new Map(),columns:new Map(),racks:null,symbolRevision:'',
+        distanceBounds:new Map(),distanceGrid:new Map()};
       function m2EditBuckets(map,from,to,id,add){
         for(let bucket=Math.floor(from/25);bucket<=Math.floor(to/25);bucket++){
           let ids=map.get(bucket);
@@ -547,13 +550,23 @@ export function retainLayoutEdits(html) {
             if(add){if(!ids)table.grid.set(key,ids=new Set());ids.add(id);}
             else if(ids?.delete(id)&&!ids.size)table.grid.delete(key);
           }
+        const distanceId=Number(id),distanceCell=m2PerfDistanceIndex.cellSize,margin=.001;
+        for(let x=Math.floor((bounds.left-margin)/distanceCell);x<=Math.floor((bounds.right+margin)/distanceCell);x++)
+          for(let y=Math.floor((bounds.top-margin)/distanceCell);y<=Math.floor((bounds.bottom+margin)/distanceCell);y++){
+            const key=m2PerfDistanceCellKey(x,y),grid=m2EditingIndex.distanceGrid;
+            let ids=grid.get(key);
+            if(add){if(!ids)grid.set(key,ids=new Set());ids.add(distanceId);}
+            else if(ids?.delete(distanceId)&&!ids.size)grid.delete(key);
+          }
         m2EditBuckets(m2EditingIndex.rows,Math.min(gap.top,bounds.top),Math.max(gap.bottom,bounds.bottom),id,add);
         m2EditBuckets(m2EditingIndex.columns,Math.min(gap.left,bounds.left),Math.max(gap.right,bounds.right),id,add);
         if(add){
           table.rackById.set(id,rack);
+          m2EditingIndex.distanceBounds.set(distanceId,bounds);
           m2EditingIndex.records.set(id,{rack,bounds,gap,hit,key:m2EditingRackKey(rack)});
         }else{
           table.rackById.delete(id);
+          m2EditingIndex.distanceBounds.delete(distanceId);
           m2EditingIndex.records.delete(id);
         }
       }
@@ -611,13 +624,31 @@ export function retainLayoutEdits(html) {
   replace('nearest=rackGapSearchV148(rack,a,table.racks,','nearest=rackGapSearchV148(rack,a,m2LayoutState.drag?table.racks:m2IndexedGapCandidates(a,table.racks),');
   replace('return rackGapSearchV148(owner,m2CombinedGapBoundsV346(owner),table.racks,',
     'const bounds=m2CombinedGapBoundsV346(owner);return rackGapSearchV148(owner,bounds,m2LayoutState.drag?table.racks:m2IndexedGapCandidates(bounds,table.racks),');
-  replace('      function m2IndexedGapCandidates(bounds,racks){', `      function m2IndexedRackById(id){
+  replace('      function m2IndexedGapCandidates(bounds,racks){', `      function m2EditingIndexReady(racks){
+        return m2EditingIndex.racks===racks&&m2EditingIndex.records.size===racks.length;
+      }
+      function m2IndexedRackById(id){
         const racks=m2LayoutState.racks,records=m2EditingIndex.records;
-        if(m2EditingIndex.racks===racks&&records.size===racks.length){
+        if(m2EditingIndexReady(racks)){
           const candidate=records.get(Number(id))??records.get(id);
-          return candidate?.rack;
+          if(candidate&&racks[candidate.order]===candidate.rack)return candidate.rack;
         }
         return racks.find(rack=>String(rack.id)===String(id));
+      }
+      function m2IndexedRacksForIds(ids){
+        const racks=m2LayoutState.racks;
+        if(!ids.size)return [];
+        if(m2EditingIndexReady(racks)){
+          const entries=Array.from(ids,id=>m2EditingIndex.records.get(id));
+          if(entries.every(entry=>entry&&racks[entry.order]===entry.rack))
+            return entries.sort((a,b)=>a.order-b.order).map(entry=>entry.rack);
+        }
+        return racks.filter(rack=>ids.has(rack.id));
+      }
+      function m2IndexedRackByExactId(id){
+        const racks=m2LayoutState.racks,entry=m2EditingIndex.records.get(id);
+        if(m2EditingIndexReady(racks)&&entry&&racks[entry.order]===entry.rack)return entry.rack;
+        return racks.find(rack=>rack.id===id);
       }
       function m2PinnedLayoutRacks(){
         const racks=m2LayoutState.racks,records=m2EditingIndex.records;
@@ -627,6 +658,12 @@ export function retainLayoutEdits(html) {
           .filter(Boolean).sort((a,b)=>a.order-b.order).map(entry=>entry.rack);
       }
       function m2IndexedGapCandidates(bounds,racks){`);
+  replace('function m2SelectedRack() { return m2LayoutState.racks.find((item) => item.id === m2LayoutState.selected); }',
+    'function m2SelectedRack() {const id=m2LayoutState.selected;return id==null?undefined:m2IndexedRackByExactId(id);}');
+  replace('m2LayoutState.racks.filter((member)=>m2MultiSelect.rackIds.has(member.id)):null,boxes=',
+    'm2IndexedRacksForIds(m2MultiSelect.rackIds):null,boxes=');
+  replace('m2LayoutState.racks.filter(r=>m2MultiSelect.rackIds.has(r.id)):m2JoinedRackMembers(rack),boxes=',
+    'm2IndexedRacksForIds(m2MultiSelect.rackIds):m2JoinedRackMembers(rack),boxes=');
   replace('overlay.innerHTML=m2LayoutState.racks.map(rack=>{const p=m2PinnedForRack(rack.id);',
     'overlay.innerHTML=m2PinnedLayoutRacks().map(rack=>{const p=m2PinnedForRack(rack.id);');
   replace('m2LayoutState.racks.forEach((rack)=>{if(selectedRack||rack.id===selectedRack?.id)return;const pinned=m2PinnedForRack(rack.id);',
@@ -689,6 +726,12 @@ export function retainLayoutEdits(html) {
         for(const member of members)m2UpdateIndexedRack(member);`);
   replace('function m2PerfDistancePrepareBaseV104(){\n        const table=m2PerfDistanceIndex;if(table.activeComputes>0)return table;const signature=m2PerfDistanceSignature();',
     'function m2PerfDistancePrepareBaseV104(){\n        const table=m2PerfDistanceIndex;if(table.activeComputes>0)return table;const signature=m2LayoutState.drag?m2PerfDistanceSignature():JSON.stringify([m2EditingIndex.revision,m2LayoutState.points,m2LayoutState.pathBreaks,m2LayoutState.closed,m2LayoutState.openFinished,m2LayoutState.cadElements,m2LayoutState.scale,m2LayoutState.rackGapBasis]);');
+  replace('const grid=new Map(),bounds=new Map(),cellSize=table.cellSize,add=(gx,gy,id)=>',
+    `const indexed=!m2LayoutState.drag&&m2EditingIndex.racks===m2LayoutState.racks&&
+          m2EditingIndex.distanceBounds.size===m2LayoutState.racks.length;
+        const grid=indexed?m2EditingIndex.distanceGrid:new Map(),bounds=indexed?m2EditingIndex.distanceBounds:new Map(),cellSize=table.cellSize,add=(gx,gy,id)=>`);
+  replace('(m2LayoutState.racks||[]).forEach((rack)=>{const box=m2RackBounds(rack);bounds.set(Number(rack.id),box);',
+    'if(!indexed)(m2LayoutState.racks||[]).forEach((rack)=>{const box=m2RackBounds(rack);bounds.set(Number(rack.id),box);');
   replace('function refreshV428(){\n  refreshFrameV428=0;syncV428();m2RenderLayoutProductList();draw();',
     'let refreshedRevision=m2EditingIndex.revision;\n function refreshV428(){\n  refreshFrameV428=0;const revision=m2EditingIndex.revision;if(revision===refreshedRevision)return;refreshedRevision=revision;syncV428();m2RenderLayoutProductList();draw();');
   replace('refs=m2LayoutState.racks.filter(r=>!ids.has(Number(r.id))&&!r.staged).flatMap(r=>rackEnds556(r));return drag.endpointsV556={origins,anchors,index:{x:index(refs,\'x\'),y:index(refs,\'y\')},x:null,y:null,version};',
