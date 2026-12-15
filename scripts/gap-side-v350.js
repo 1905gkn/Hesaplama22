@@ -27,6 +27,6 @@
   const moving=choose(ax,ay,bx,by,point.x,point.y,a,b),mm=Number(group.dataset.rackGap);if(!Number.isFinite(mm))return;
   event.preventDefault();event.stopImmediatePropagation();window.rafexPromptRackPairDistance(a,b,mm,moving);
  },true);
- const render=m2RenderLayout;m2RenderLayout=window.m2RenderLayout=function(){const result=render.apply(this,arguments);decorate();return result;};decorate();
+ m2RenderLayout=window.m2RenderLayout=m2AppendLayoutRenderHook(m2RenderLayout,decorate);decorate();
 })();
 

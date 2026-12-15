@@ -28,6 +28,6 @@
     const font=view[2]/140,extra=font*2.8,note=document.createElementNS('http://www.w3.org/2000/svg','text');note.setAttribute('data-gap-basis-note','v346');note.setAttribute('x',view[0]+view[2]/2);note.setAttribute('y',view[1]+view[3]+font*1.7);note.setAttribute('text-anchor','middle');note.setAttribute('font-family','Arial');note.setAttribute('font-size',font);note.setAttribute('fill','#475569');note.textContent=window.rafexGapBasisLabelV346();svg.appendChild(note);svg.setAttribute('viewBox',[view[0],view[1],view[2],view[3]+extra].join(' '));return svg;
   };
   window.rafexInstallGapBasisV346=sync;
-  const render=m2RenderLayout;m2RenderLayout=window.m2RenderLayout=function(...args){const result=render.apply(this,args);sync();return result;};sync();
+  m2RenderLayout=window.m2RenderLayout=m2AppendLayoutRenderHook(m2RenderLayout,sync);sync();
 })();
 
