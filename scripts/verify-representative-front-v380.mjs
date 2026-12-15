@@ -3,6 +3,7 @@ import {driveInUprightHeight} from '../client/drive-in-height.mjs';
 import {createDriveNativeFacing} from '../client/drive-native-batches.mjs';
 import {batchDriveStaticParts} from '../client/drive-static-parts.mjs';
 import {createStaticSceneTransforms} from '../client/static-scene-transforms.mjs';
+import {readDetail,sealDetail} from './rack-detail-snapshot-v135.mjs';
 import fs from 'node:fs';import vm from 'node:vm';import path from 'node:path';import assert from 'node:assert/strict';import {createRequire} from 'node:module';import {transform} from './representative-front-v380.mjs';
 const require=createRequire(path.resolve(process.argv[4]||'.','package.json'));
 const THREE=require('three');
@@ -28,9 +29,8 @@ for(const bays of [1,3,5,14,50]){
 // Real SVG fallback also draws exactly five bays, never changes saved detail.
 const a=html.indexOf('      function m2MekikSetProjection('),b=html.indexOf('\n      function ',a+10);assert(a>0&&b>a);Object.assign(ctx,{fmt:String,m2Ayak2FrontRaster:'fixture.png'});vm.runInContext(html.slice(a,b),ctx);
 for(const bays of [1,5,50]){const drawing={bays,levels:3,palW:1200,footType:90,totalWidth:bays*1440+90};const old=JSON.stringify(drawing);const svg=ctx.m2MekikSetProjection('front',drawing);assert.equal((svg.match(/class="m2-front-load"/g)||[]).length,15);assert.equal((svg.match(/class="m2-front-upright /g)||[]).length,6);assert.equal(JSON.stringify(drawing),old)}
-const frontStart=html.indexOf('      function m2ReportElevationSvg('),frontEnd=html.indexOf('\n      function ',frontStart+10);vm.runInContext(html.slice(frontStart,frontEnd),ctx);ctx.window.rafexReadRackDetailV135=()=>'<svg>OLD SAVED FRONT</svg>';
-for(const rafexSystem of ['mekik2','drive']){const drawing={rafexSystem,bays:50,levels:3,palW:1200,footType:90,totalWidth:72090};const svg=ctx.m2ReportElevationSvg(drawing,'front');assert(!svg.includes('OLD SAVED FRONT'));assert(svg.includes('72,09 m'));assert.equal((svg.match(/class="m2-front-load"/g)||[]).length,15)}
-assert(ctx.m2ReportElevationSvg({b2b:{}},'front').includes('OLD SAVED FRONT'));assert(ctx.m2ReportElevationSvg({},'side').includes('OLD SAVED FRONT'));
+const frontStart=html.indexOf('      function m2ReportElevationSvg('),frontEnd=html.indexOf('\n      function ',frontStart+10);vm.runInContext(html.slice(frontStart,frontEnd),ctx);ctx.window.rafexReadRackDetailV135=readDetail;
+for(const rafexSystem of ['mekik2','drive']){const drawing=sealDetail({rafexSystem,bays:50,levels:3,palW:1200,footType:90,totalWidth:72090},{});drawing.rackDetail.views.front='<svg>OLD SAVED FRONT</svg>';const svg=ctx.m2ReportElevationSvg(drawing,'front');assert(!svg.includes('OLD SAVED FRONT'));assert(svg.includes('72,09 m'));assert.equal((svg.match(/class="m2-front-load"/g)||[]).length,15)}
 assert(html.includes("frontRepresentation:'five-bays-v380'"));assert(html.includes('c.totalWidth=Number(d.totalWidth||d.widthMm)'));assert(html.includes('data-total-mm="\'+totalWidth+\'"'));
 console.log('PASS representative fronts: real geometry builds 5 bays / 6 uprights for 1–50 actual bays; all levels preserved; native SVG fallback, main/capture dimensions retain exact saved width; configuration unchanged; section cache invalidated; inline syntax.');
 
@@ -51,9 +51,12 @@ for(const height of [5770,6500,8000]){
  assert.equal((front.match(/class="m2-front-load"/g)||[]).length,20);
 }
 const reportStart=html.indexOf('      function m2ReportElevationSvg('),reportEnd=html.indexOf('\n      function ',reportStart+10);
-vm.runInContext(html.slice(reportStart,reportEnd),context);context.window.rafexReadRackDetailV135=()=>'<svg>STALE</svg>';
+vm.runInContext(html.slice(reportStart,reportEnd),context);context.window.rafexReadRackDetailV135=readDetail;
 const savedManual={...base,sideUprightHeight:6500,totalRackHeight:6500};
-const report=context.m2ReportElevationSvg(savedManual,'side');assert(!report.includes('STALE'));assert(report.includes('data-upright-top-mm="6500"'));
+for(const options of [savedManual,{...savedManual,mekikUprightMode:'auto'},{...savedManual,rafexSystem:'drive',mekikUprightMode:'auto'}]){
+ const legacy=sealDetail(options,{});legacy.rackDetail.views.side='<svg>STALE</svg>';
+ const report=context.m2ReportElevationSvg(legacy,'side');assert(!report.includes('STALE'));assert(report.includes('data-upright-top-mm="6500"'));
+}
 const captureStart=html.indexOf('  function config(d,system){'),captureEnd=html.indexOf('  function standalone(',captureStart);
 vm.runInContext(html.slice(captureStart,captureEnd)+'\nglobalThis.captureConfig=config;',context);assert.equal(context.captureConfig(savedManual,'mekik2').uprightHeight,6500);
 // Actual main front config reads saved manual height; common navigation does not hide it.

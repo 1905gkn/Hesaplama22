@@ -16,8 +16,8 @@ replace('const flowX = rack.x + (bay + .5) * cellW, topMarkerY', 'const flowX = 
 section('          const seismicNodeYs = [];','          const rackLabel =', '');
 // Persist the resolved top plan with the other saved views. Existing records
 // without a top snapshot are upgraded from their own fields on the next save.
-replace('if(existing)return clone(d);', "if(existing&&(!['drive','mekik2'].includes(sys)||readDetail(d,'top')))return clone(d);");
-replace('else {views[sys]=clone(clean);views.front=', 'else {views.top=window.rafexPlanDetailV143(clean);views[sys]=clone(clean);views.front=');
+replace('if(existing)return sealDetail(d,d.rackDetail.views);', "if(existing&&(!['drive','mekik2'].includes(sys)||readDetail(d,'top')))return sealDetail(d,d.rackDetail.views);");
+replace('else views[sys]=clone(clean);', 'else {views.top=window.rafexPlanDetailV143(clean);views[sys]=clone(clean);}');
 // Capture the top-view visibility settings at save time instead of consulting a
 // different active module when the saved type is used later.
 replace('topVBraceBays: [...normalizedTopVBraceBays].sort((a,b) => a-b), plan,', 'topVBraceBays: [...normalizedTopVBraceBays].sort((a,b) => a-b), showFlowArrows:$("m2ShowFlowArrows")?.checked!==false, plan,');

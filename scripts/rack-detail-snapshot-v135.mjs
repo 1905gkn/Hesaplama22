@@ -34,21 +34,37 @@ export function b2bPlanDetail(d,view) {
   else if(layout.rowGap!=null)out.rowGap=Number(layout.rowGap);
   return out;
 }
+function validTopDetail(view) {
+  if(!view||view.version!==1)return false;
+  const coordinates=value=>Array.isArray(value)&&value.every(Number.isFinite);
+  return ['width','length','bays','depth','foot','pitch','palW','palD'].every(key=>Number.isFinite(view[key]))
+    &&coordinates(view.positions)&&coordinates(view.braces)
+    &&Array.isArray(view.sequence)&&view.sequence.every(part=>part&&['feet','braces'].includes(part.kind)&&Number.isFinite(part.y)&&Number.isFinite(part.length))
+    &&(view.lanePositions547===undefined||Array.isArray(view.lanePositions547)&&view.lanePositions547.every(coordinates))
+    &&(view.footFinish===undefined||typeof view.footFinish==='string'&&/^#[0-9a-f]{6}$/i.test(view.footFinish));
+}
 export function readDetail(d,kind) {
+  // Elevations are markup. Redraw them with the application renderer from the
+  // saved drawing, including for legacy snapshots with cached SVG strings.
+  if(kind==='front'||kind==='side')return null;
   const s=d?.rackDetail;
-  if(!s||s.version!==1||s.signature!==detailSignature(d))return null;
+  if(!s?.views||s.version!==1||s.signature!==detailSignature(d))return null;
+  if(kind==='top'&&!validTopDetail(s.views.top))return null;
   if(kind==='mr'&&!mrDetailMatches(d,s.views.mr))return null;
   return s.views[kind]==null?null:kind==='b2b'?b2bPlanDetail(d,s.views[kind]):JSON.parse(JSON.stringify(s.views[kind]));
 }
 export function sealDetail(d,views) {
   const out=JSON.parse(JSON.stringify(d));
-  out.rackDetail={version:1,system:detailSystem(out),signature:detailSignature(out),views:JSON.parse(JSON.stringify(views))};
+  const structuredViews=JSON.parse(JSON.stringify(views));
+  delete structuredViews.front;
+  delete structuredViews.side;
+  out.rackDetail={version:1,system:detailSystem(out),signature:detailSignature(out),views:structuredViews};
   return out;
 }
 
 export const runtime=String.raw`<script data-rafex-rack-detail="v135">
 (function(){
- const detailSystem=${detailSystem.toString()},detailSignature=${detailSignature.toString()},mrDetailMatches=${mrDetailMatches.toString()},b2bPlanDetail=${b2bPlanDetail.toString()},readDetail=${readDetail.toString()},sealDetail=${sealDetail.toString()};
+ const detailSystem=${detailSystem.toString()},detailSignature=${detailSignature.toString()},mrDetailMatches=${mrDetailMatches.toString()},b2bPlanDetail=${b2bPlanDetail.toString()},validTopDetail=${validTopDetail.toString()},readDetail=${readDetail.toString()},sealDetail=${sealDetail.toString()};
  const clone=x=>JSON.parse(JSON.stringify(x));
  let copied=null;
  window.rafexReadRackDetailV135=readDetail;
@@ -61,13 +77,13 @@ export const runtime=String.raw`<script data-rafex-rack-detail="v135">
  document.addEventListener('click',e=>{if(e.isTrusted&&e.target?.closest('button')&&!e.target.closest('.rafex-free-copy,.m2-saved-type-copy,.rafex-global-copy-action'))copied=null},true);
  window.rafexSealRackDetailV135=function(d,preferLive=false){
    const sys=detailSystem(d),existing=readDetail(d,sys);
-   if(existing)return clone(d);
+   if(existing)return sealDetail(d,d.rackDetail.views);
    const clean=clone(d);delete clean.rackDetail;
    const views={};
    if(sys==='b2b')views.b2b=clone((preferLive?window.RafexB2BViewer?.getSavedDetail?.():null)||clean.b2bViewerOptions||window.rafexB2BDetailOptionsV117(clean));
    else if(sys==='mr'){const live=preferLive?window.RafexMRViewer?.getSavedDetail?.():null;views.mr=clone(live&&mrDetailMatches(clean,live)?live:window.rafexMrConfigFromRackV37(clean));}
    else if(sys==='konsol')views.konsol=clone((preferLive?window.RafexKonsolViewer?.getSavedDetail?.():null)||window.rafexKonsolDetailOptionsV135(clean));
-   else {views[sys]=clone(clean);views.front=m2ReportElevationSvg(clean,'front',true);views.side=m2ReportElevationSvg(clean,'side',true);}
+   else views[sys]=clone(clean);
    return sealDetail(clean,views);
  };
  window.rafexPrepareRackSaveV135=function(url,opt){

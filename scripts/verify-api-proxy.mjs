@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
+import {gzipSync} from 'node:zlib';
 import {validateCatalogWrite} from './catalog-validation-v185.mjs';
 
 const received=[];
@@ -8,6 +9,12 @@ let failCatalog=false;
 const server=http.createServer(async(req,res)=>{
   let body='';for await(const chunk of req)body+=chunk;
   received.push({url:req.url,method:req.method,headers:req.headers,body});
+  if(req.url==='/api/me'){
+    const authenticated=req.headers.cookie==='rafex_session=test-only';
+    res.writeHead(authenticated?200:401,{'content-type':'application/json'});
+    res.end(JSON.stringify(authenticated?{user:{id:1}}:{error:'Oturum gerekli.'}));
+    return;
+  }
   if(req.url==='/api/b2b-types'||req.url==='/api/mekik2-types'){
     if(failCatalog&&req.url==='/api/mekik2-types'){res.writeHead(503);res.end('offline');return;}
     const types=req.url==='/api/b2b-types'?[{id:1,drawing:{b2b:{}}},{id:2,drawing:{plan:{mr:true}}}]:[{id:1,drawing:{rafexSystem:'konsol'}}];
@@ -47,6 +54,31 @@ try{
     assert.notEqual(sent.headers['content-length'],'999');
   }
   console.log('PASS: PATCH, POST and DELETE reach upstream with intact JSON/session and valid transport headers.');
+  for(const headers of [
+    {origin:'https://different.test'},
+    {referer:'https://different.test/'},
+    {'sec-fetch-site':'cross-site'},
+  ]){
+    const before=received.length;
+    const request=new Request('https://example.test/api/projects',{method:'POST',headers,body:'{}'});
+    assert.equal((await proxy.fetch(request)).status,403);
+    assert.equal(received.length,before);
+  }
+  const gzipHeaders={origin:'https://example.test','x-rafex-body-encoding':'gzip'};
+  const compressed=gzipSync(JSON.stringify({drawing:{}}));
+  const compressedRequest=(headers,body=compressed)=>new Request('https://example.test/api/b2b-types',{method:'POST',headers:{...gzipHeaders,...headers},body});
+  const before=received.length;
+  assert.equal((await proxy.fetch(compressedRequest({}))).status,401);
+  assert.equal(received.length,before);
+  assert.equal((await proxy.fetch(compressedRequest({cookie:'rafex_session=expired'}))).status,401);
+  assert.deepEqual(received.slice(before).map(request=>request.url),['/api/me']);
+  const session={cookie:'rafex_session=test-only'};
+  assert.equal((await proxy.fetch(compressedRequest(session))).status,200);
+  assert.deepEqual(JSON.parse(received.at(-1).body),{drawing:{}});
+  const oversized=new Uint8Array(4*1024*1024+1);
+  assert.equal((await proxy.fetch(compressedRequest(session,oversized))).status,413);
+  assert.equal(received.at(-1).url,'/api/me','Oversized writes never reach storage');
+  console.log('PASS: rejected untrusted browser origins and verified the session before accepting bounded gzip writes.');
   const products=await proxy.fetch(new Request('https://example.test/api/projects/by-number/1234/products',{headers:{cookie:'rafex_session=test-only'}}));
   assert.equal(products.status,200);assert.equal(received.at(-1).url,'/api/projects/by-number/1234/products');assert.equal(received.at(-1).method,'GET');assert.equal(received.at(-1).headers.cookie,'rafex_session=test-only');
   for(const [path,method,body]of [

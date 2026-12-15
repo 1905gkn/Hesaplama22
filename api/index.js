@@ -11,6 +11,20 @@ import {layoutAgent} from '../scripts/layout-agent-api-v188.mjs';
 
 const LEGACY_API_ORIGIN = "https://rafex-configurator.rafex-3908.chatgpt.site";
 
+function validWriteSource(request) {
+  if (["GET", "HEAD", "OPTIONS"].includes(request.method)) return true;
+  const expectedOrigin = new URL(request.url).origin;
+  const origin = request.headers.get("origin");
+  if (origin !== null) return origin === expectedOrigin;
+  const referer = request.headers.get("referer");
+  if (referer !== null) {
+    try { return new URL(referer).origin === expectedOrigin; }
+    catch { return false; }
+  }
+  const fetchSite = request.headers.get("sec-fetch-site");
+  return fetchSite === null || fetchSite === "same-origin";
+}
+
 function upstreamCookies(headers) {
   if (typeof headers.getSetCookie === "function") return headers.getSetCookie();
   const combined = headers.get("set-cookie");
@@ -176,7 +190,20 @@ const application = {
 
 export default {async fetch(request){
  if(!new URL(request.url).pathname.startsWith('/api/'))return application.fetch(request);
+ if(!validWriteSource(request))return Response.json({error:'Geçersiz istek.'},{status:403});
  const accepted=request.headers.get('x-rafex-accept-encoding')==='gzip';
+ if(request.headers.get('x-rafex-body-encoding')==='gzip'){
+  const headers=new Headers();
+  const cookie=request.headers.get('cookie');
+  if(!cookie||!/(?:^|;\s*)rafex_session=[^;\s]+/.test(cookie))return Response.json({error:'Oturum gerekli.'},{status:401});
+  headers.set('cookie',cookie);
+  try{
+   const session=await proxyApi(new Request(new URL('/api/me',request.url),{headers}));
+   if(session.status===401||session.status===403)return Response.json({error:'Oturum gerekli.'},{status:401});
+   if(!session.ok)throw Error('Session check failed');
+   if(!(await session.json()).user?.id)return Response.json({error:'Oturum gerekli.'},{status:401});
+  }catch{return Response.json({error:'Oturum doğrulanamadı. Tekrar deneyin.'},{status:503});}
+ }
  try{request=await decodeRequest(request);}catch(error){return Response.json({error:error.message},{status:error.status||400});}
  return encodeResponse(await application.fetch(request),accepted);
 }};
