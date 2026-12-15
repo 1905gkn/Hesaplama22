@@ -11,7 +11,7 @@ if (entry < 0) throw Error('Generated worker entry is missing.');
 // Static deployment files take precedence. Export any legacy fallback URLs
 // that only existed inside the worker so older drawings can still load them.
 const routes = [...source.slice(entry).matchAll(/\bpath\s*===\s*"\/(.*?)"/g)]
-  .map(match => match[1])
+  .map(match => match[1].split(/[?#]/, 1)[0])
   .filter(route => route && route !== 'index.html' && !route.startsWith('api/'));
 if (!routes.includes('manifest.webmanifest') || !routes.includes('b2b-ayak.glb')) {
   throw Error('Generated worker static routes are missing.');
