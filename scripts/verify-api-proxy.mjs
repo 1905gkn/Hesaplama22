@@ -26,7 +26,7 @@ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 try{
   const origin=`http://127.0.0.1:${server.address().port}`;
   const source=fs.readFileSync(new URL('../api/index.js',import.meta.url),'utf8')
-    .replace('import worker from "../dist/server/index.js";','const worker = {};')
+    .replace("'../worker/dashboard.mjs'",JSON.stringify(new URL('../worker/dashboard.mjs',import.meta.url).href))
     .replace("'../scripts/customer-share-storage.mjs'",JSON.stringify(new URL('./customer-share-storage.mjs',import.meta.url).href))
     .replace("'../scripts/customer-bootstrap-v592.mjs'",JSON.stringify(new URL('./customer-bootstrap-v592.mjs',import.meta.url).href))
     .replace("'../scripts/customer-view-page.mjs'",JSON.stringify(new URL('./customer-view-page.mjs',import.meta.url).href))
@@ -38,6 +38,33 @@ try{
     .replace("import {validateCatalogWrite} from '../scripts/catalog-validation-v185.mjs';",validateCatalogWrite.toString())
     .replace('https://rafex-configurator.rafex-3908.chatgpt.site',origin);
   const proxy=(await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'))).default;
+  assert.equal((await proxy.fetch(new Request('https://example.test/not-a-rafex-route'))).status,404);
+  assert.equal(received.length,0,'Unknown page requests must not reach the data backend');
+  const realFetch=globalThis.fetch;
+  const weatherSources=[];
+  try {
+    globalThis.fetch=async url=>{
+      const host=new URL(url).hostname;
+      weatherSources.push(host);
+      if(host==='api.open-meteo.com')return new Response(null,{status:503});
+      assert.equal(host,'api.met.no');
+      return Response.json({properties:{timeseries:[{
+        time:'2026-12-15T09:00:00Z',
+        data:{instant:{details:{air_temperature:9,wind_speed:2}},next_1_hours:{summary:{symbol_code:'rain'}}}
+      }]}});
+    };
+    const response=await proxy.fetch(new Request('https://example.test/api/weather'));
+    assert.equal(response.status,200);
+    assert.equal(response.headers.get('cache-control'),'public, max-age=0, s-maxage=300');
+    const {weather}=await response.json();
+    assert.equal(weather.location,'Gebze, Kocaeli');
+    assert.equal(weather.windSpeed,7.2);
+    assert.equal(weather.weatherCode,61);
+    assert.equal(weather.temperature,9);
+    assert.deepEqual(weatherSources.sort(),['api.met.no','api.open-meteo.com']);
+    await proxy.fetch(new Request('https://example.test/api/weather'));
+    assert.equal(weatherSources.length,2,'Repeated weather reads share the cached result');
+  } finally { globalThis.fetch=realFetch; }
   for(const method of ['PATCH','POST','DELETE']){
     const body=JSON.stringify({allowedModules:['b2b']});
     const request=new Request('https://example.test/api/users/2',{method,body,headers:{

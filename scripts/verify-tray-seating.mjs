@@ -7,7 +7,10 @@ let THREE;try{THREE=require('three');}catch{THREE=require('../../Hesaplama22/nod
 const files=Object.fromEntries(['scripts/build.sh','client/b2b-viewer.entry.js','client/b2b-accessories.js'].map(p=>[p,fs.readFileSync(p,'utf8').replaceAll('\r\n','\n')]));
 files['client/b2b-accessories.js']=files['client/b2b-accessories.js'].replace('b2b-accessories-v2','b2b-accessories-v1');
 const fakeFs={readFileSync:p=>files[p],writeFileSync:(p,v)=>files[p]=v};
-for(const name of ['apply-b2b-accessory-fixes.js','apply-b2b-accessory-placement-v2.js','apply-b2b-accessory-fit-v3.js','apply-b2b-h-traverse-lower-v5.js'])vm.runInNewContext(fs.readFileSync('scripts/'+name,'utf8'),{require:()=>fakeFs,console});
+for(const name of ['apply-b2b-accessory-fixes.js','apply-b2b-accessory-placement-v2.js','apply-b2b-accessory-fit-v3.js','apply-b2b-h-traverse-lower-v5.js']){
+ const script=fs.readFileSync('scripts/'+name,'utf8').replace("import fs from 'node:fs';",'');
+ vm.runInNewContext(script,{fs:fakeFs,console});
+}
 const built=files['scripts/build.sh'];
 assert.ok(built.includes('traySpan.seatZ + 17 + 50 - trayBounds.max.z'));
 assert.ok(!built.includes('tray.position.y += 11'));

@@ -14,7 +14,7 @@
  async function download(root){
   if(busy)throw Error('PDF zaten hazırlanıyor');busy=true;
   const name=typeof rafexReportProjectNameV282==='function'?rafexReportProjectNameV282(document.getElementById('m2ReportLanguage')?.value||'tr'):'Rafex';
-  const manual=window.__rafexManualOutputBuild;window.__rafexManualOutputBuild=true;const keepAlive=setInterval(()=>window.rafexOpenPdfGateV89?.(),5000);
+  const manual=window.__rafexManualOutputBuild;window.__rafexManualOutputBuild=true;const releaseGate=window.rafexHoldPdfGateV89?.();
   const status=document.getElementById('m2FloorStatus'),buttons=[...document.querySelectorAll('.m2-pdf-button')],states=buttons.map(b=>b.disabled);
   buttons.forEach(b=>b.disabled=true);
   try{
@@ -35,7 +35,7 @@
    pdf.setProperties({title:name,subject:'Rafex teknik yerleşim',creator:'Rafex Configurator'});
    pdf.save(name.replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').slice(0,100)+'.pdf');
    if(status)status.textContent='PDF indirildi. Üst görünüm vektör olarak korundu.';
-  }finally{clearInterval(keepAlive);window.__rafexManualOutputBuild=manual;busy=false;buttons.forEach((b,i)=>b.disabled=states[i]);}
+  }finally{releaseGate?.();window.__rafexManualOutputBuild=manual;busy=false;buttons.forEach((b,i)=>b.disabled=states[i]);}
  }
  window.rafexDownloadPreparedPdfV283=download;
  window.rafexVectorPdfV283={freezeSvg};

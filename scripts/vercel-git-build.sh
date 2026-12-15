@@ -22,17 +22,10 @@ sed -i 's/\r$//' portal.html worker/index.js client/*.js scripts/build.sh
 # Reproduce the exact prebuilt preparation used for the approved 34vnlp6h8 deployment.
 sed -i "s/b2b-accessories-v2/b2b-accessories-v1/" client/b2b-accessories.js
 
-cp scripts/apply-b2b-accessory-fixes.js /tmp/apply-b2b-accessory-fixes.cjs
-node /tmp/apply-b2b-accessory-fixes.cjs
-
-cp scripts/apply-b2b-accessory-placement-v2.js /tmp/apply-b2b-accessory-placement-v2.cjs
-node /tmp/apply-b2b-accessory-placement-v2.cjs
-
-cp scripts/apply-b2b-accessory-fit-v3.js /tmp/apply-b2b-accessory-fit-v3.cjs
-node /tmp/apply-b2b-accessory-fit-v3.cjs
-
-cp scripts/apply-b2b-h-traverse-lower-v5.js /tmp/apply-b2b-h-traverse-lower-v5.cjs
-node /tmp/apply-b2b-h-traverse-lower-v5.cjs
+node scripts/apply-b2b-accessory-fixes.js
+node scripts/apply-b2b-accessory-placement-v2.js
+node scripts/apply-b2b-accessory-fit-v3.js
+node scripts/apply-b2b-h-traverse-lower-v5.js
 
 node scripts/patch-customize-accessories-source.mjs
 node scripts/patch-tunnel-tray-level-fix.mjs
@@ -174,7 +167,6 @@ node -e "const fs=require('fs'),s=fs.readFileSync('dist/server/index.js','utf8')
 node scripts/verify-inline-runtime-syntax-v21.mjs
 node scripts/verify-mekik-flush-bounds-v151.mjs
 node scripts/verify-konsol-plan-v111.mjs
-node scripts/verify-b2b-collection-products-v110.mjs
 
 grep -q "mode==='front'&&typeof m2SharedScaleReportSvg" scripts/patch-pdf-direct-type-pages-v19.mjs
 grep -q "m2LayoutState.racks.filter" scripts/patch-pdf-direct-type-pages-v19.mjs

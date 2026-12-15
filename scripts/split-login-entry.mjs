@@ -41,5 +41,18 @@ const bodyEnd = workspace.lastIndexOf('</body>');
 if (bodyEnd < 0) throw Error('Missing workspace body');
 workspace = workspace.slice(0,bodyEnd) + '<style data-crm-work-demo>' + crmDemoCss +
   '</style><script type="module" data-crm-work-demo>' + crmDemoJs + '</script>' + workspace.slice(bodyEnd);
+// This footer stylesheet was injected by multiple report builds. Keep its
+// last identical occurrence so its precedence relative to other rules stays.
+const markup = /<!--[\s\S]*?-->|<(script|template|style)\b([^>]*)>([\s\S]*?)<\/\1>/gi;
+const footerStyles = [...workspace.matchAll(markup)].filter(match =>
+  match[1] === 'style' && !match[2] && match[3].trimStart().startsWith(
+    '.m2-corporate-final{min-height:0;flex:1}.m2-corporate-copy:has(.rafex-drawing-note-footer)'
+  )
+);
+const lastFooterByRule = new Map(footerStyles.map(match => [match[3], match.index]));
+for (const match of footerStyles.reverse()) {
+  if (match.index === lastFooterByRule.get(match[3])) continue;
+  workspace = workspace.slice(0, match.index) + workspace.slice(match.index + match[0].length);
+}
 fs.writeFileSync('dist/workspace.html',workspace);
 fs.writeFileSync(appPath,login);

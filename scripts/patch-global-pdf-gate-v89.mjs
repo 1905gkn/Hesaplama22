@@ -23,12 +23,12 @@ html:not(.rafex-pdf-explicit-v89) .rafex-pdf-preview{display:none!important}
   if(window.__rafexGlobalPdfGateV89)return;
   window.__rafexGlobalPdfGateV89=true;
 
-  var allowUntil=0,closeTimer=0,wrapped=new Map();
+  var allowUntil=0,closeTimer=0,holds=0;
   var PREFIX=/^(m2|rafex|drive|drivein|konsol|cantilever|mr|b2b|mekik)/i;
   var PDFNAME=/(pdf|report|print|a4|output)/i;
-  var SAFE=/^(m2ReportProjectName|m2ReportMeta)$/i;
+  var SAFE=/^(m2ReportProjectName|m2ReportMeta|rafex(?:Open|Close|Hold)PdfGateV89|rafexPdfGateAllowedV89)$/i;
 
-  function allowed(){return Date.now()<allowUntil||window.__rafexManualOutputBuild===true||window.__rafexExplicitOutputV90===true;}
+  function allowed(){return holds>0||Date.now()<allowUntil||window.__rafexManualOutputBuild===true||window.__rafexExplicitOutputV90===true;}
   function openGate(){
     allowUntil=Date.now()+12000;
     window.__rafexPdfExplicitGateV89=true;
@@ -36,6 +36,7 @@ html:not(.rafex-pdf-explicit-v89) .rafex-pdf-preview{display:none!important}
     scheduleClose();
   }
   function closeGate(){
+    if(holds)return;
     allowUntil=0;
     window.__rafexPdfExplicitGateV89=false;
     document.documentElement.classList.remove('rafex-pdf-explicit-v89');
@@ -43,10 +44,19 @@ html:not(.rafex-pdf-explicit-v89) .rafex-pdf-preview{display:none!important}
   }
   function scheduleClose(){
     clearTimeout(closeTimer);
-    closeTimer=setTimeout(function(){
-      if(Date.now()<allowUntil){scheduleClose();return;}
-      closeGate();
-    },1400);
+    if(!holds)closeTimer=setTimeout(closeGate,Math.max(0,allowUntil-Date.now()));
+  }
+  function holdGate(){
+    holds++;
+    openGate();
+    var released=false;
+    return function(){
+      if(released)return;
+      released=true;
+      holds--;
+      allowUntil=Math.max(allowUntil,Date.now()+2200);
+      scheduleClose();
+    };
   }
   function touchGate(){if(allowed()){allowUntil=Math.max(allowUntil,Date.now()+2200);scheduleClose();}}
   function explicitButton(node){
@@ -71,7 +81,7 @@ html:not(.rafex-pdf-explicit-v89) .rafex-pdf-preview{display:none!important}
       if(result&&typeof result.then==='function')return result.finally(touchGate);
       touchGate();return result;
     };
-    gate.__rafexPdfGateV89=true;gate.__rafexOriginal=fn;wrapped.set(name,gate);
+    gate.__rafexPdfGateV89=true;gate.__rafexOriginal=fn;
     try{window[name]=gate}catch(_){return}
     try{(0,eval)(name+'=window["'+name+'"]')}catch(_){ }
   }
@@ -98,6 +108,7 @@ html:not(.rafex-pdf-explicit-v89) .rafex-pdf-preview{display:none!important}
   },true);
   window.addEventListener('rafex:module-changed',function(){closeGate();install();hideIdleOutput();});
   window.rafexOpenPdfGateV89=openGate;
+  window.rafexHoldPdfGateV89=holdGate;
   window.rafexClosePdfGateV89=closeGate;
   window.rafexPdfGateAllowedV89=allowed;
   closeGate();install();hideIdleOutput();

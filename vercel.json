@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "bash scripts/vercel-git-build.sh && bash scripts/vercel-post-build.sh",
+  "buildCommand": "npm run build && node scripts/prepare-vercel-output.mjs",
   "installCommand": "npm ci",
   "outputDirectory": "dist",
   "framework": null,
@@ -84,7 +84,6 @@
   ],
   "functions": {
     "api/index.js": {
-      "includeFiles": "dist/server/index.js",
       "maxDuration": 60
     }
   },
@@ -92,6 +91,10 @@
     {
       "source": "/",
       "destination": "/index.html"
+    },
+    {
+      "source": "/b2b-palet-dayama-tek.glb",
+      "destination": "/accessories/b2b-palet-dayama.glb"
     },
     {
       "source": "/(.*)",

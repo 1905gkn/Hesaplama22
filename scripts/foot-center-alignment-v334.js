@@ -23,8 +23,8 @@
   const x=nearest(ctx.index.x,p,'x',scale,ctx.x),y=nearest(ctx.index.y,p,'y',scale,ctx.y),valid=(dx,dy)=>{if(drag.selectionGroup||drag.groupMembers?.length>1)return m2GroupTranslationValid(ctx.origins,dx,dy);return m2RackInsideArea(rack,drag.originX+dx,drag.originY+dy,rack.angle)&&!m2RackOverlaps(rack,drag.originX+dx,drag.originY+dy,rack.angle);};
   const snap=choose(raw,x,y,valid);ctx.x=snap.x;ctx.y=snap.y;const target=new DOMPoint(drag.originX+drag.dx+snap.dx,drag.originY+drag.dy+snap.dy).matrixTransform(matrix),result=apply.call(this,svg,drag,target.x,target.y);if(m2LayoutState.drag===drag)paint(ctx,rack,drag);else clear();return result;
  };
- const render=m2RenderLayout;m2RenderLayout=function(){clear();return render.apply(this,arguments);};const finish=m2FinishRetainedDragV107;m2FinishRetainedDragV107=function(){try{return finish.apply(this,arguments);}finally{clear();}};
+ const finish=m2FinishRetainedDragV107;m2FinishRetainedDragV107=function(){try{return finish.apply(this,arguments);}finally{clear();}};
  for(const name of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(name,clear,true);window.addEventListener('blur',clear);window.addEventListener('resize',()=>{version++;clear();});
- window.rafexAlignmentV249={clear,buildIndex:refs=>({x:index(refs,'x'),y:index(refs,'y')}),nearest,choose};window.rafexFootCenterAlignmentV334={points};
+ window.rafexAlignmentV249={clear,buildIndex:refs=>({x:index(refs,'x'),y:index(refs,'y')}),nearest,choose};window.rafexFootCenterAlignmentV334={points,clear};
 })();
 

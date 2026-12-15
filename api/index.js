@@ -3,7 +3,7 @@ import {customerBootstrap592} from '../scripts/customer-bootstrap-v592.mjs';
 import {customerViewPage} from '../scripts/customer-view-page.mjs';
 import {decodeRequest,encodeResponse} from '../scripts/wire-gzip-v244.mjs';
 import {exchangeRatesResponse} from '../scripts/exchange-rates-v326.mjs';
-import worker from "../dist/server/index.js";
+import {weatherDashboard} from '../worker/dashboard.mjs';
 import {validateCatalogWrite} from '../scripts/catalog-validation-v185.mjs';
 import {crmLookup} from '../scripts/crm-api-v368.mjs';
 import {crmWork} from '../scripts/crm-work-api.mjs';
@@ -168,7 +168,7 @@ const application = {
     if(path==='/api/customer-shares'||/^\/api\/customer-shares\/[a-f0-9]{48}\/images\/0$/.test(path))return customerShareStorage(request,{proxyApi});
     if(path==='/api/exchange-rates' && request.method==='GET') return exchangeRatesResponse();
     if(path==='/api/weather' && request.method==='GET') {
-      const {weather}=await worker.weatherDashboard();
+      const {weather}=await weatherDashboard();
       const fresh=weather&&!weather.cached;
       return Response.json({weather},{status:weather?200:503,headers:{'cache-control':fresh?'public, max-age=0, s-maxage=300':'no-store'}});
     }
@@ -184,7 +184,7 @@ const application = {
     if (path === '/api/rack-types' && request.method === 'GET') return rackCatalog(request);
     if (path === '/api/dashboard' && request.method === 'GET') return dailyDashboard(request);
     if (path.startsWith("/api/")) return proxyApi(request);
-    return worker.fetch(request, {});
+    return new Response("Not found", {status:404});
   },
 };
 

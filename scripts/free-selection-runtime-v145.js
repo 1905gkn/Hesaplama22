@@ -165,9 +165,15 @@
     const save=event.target.closest?.('#rafexKonsolCustomizeV114 [data-rkc-save],#rafexLaneCustomizeV115 [data-save]');
     if(common()&&save)finish(save.closest('#rafexKonsolCustomizeV114,#rafexLaneCustomizeV115'));
   });
-  // Only react to structural changes. Attribute/style updates from selection
-  // must not start another render/observer cycle.
-  new MutationObserver(records=>{if(records.some(r=>r.addedNodes.length))schedule();}).observe(document.body,{childList:true,subtree:true});
+  // A layout redraw updates SVG descendants, while only a toolbar or panel
+  // mount can require reinstalling these controls.
+  const page=byId('page'),controls='.m2-floor-tools,.rack-tools,#m2ReportType,#rafexProjectGateHintV134';
+  if(page)new MutationObserver(records=>{
+    if(records.some(record=>[...record.addedNodes].some(node=>
+      node.nodeType===1&&node.namespaceURI!=='http://www.w3.org/2000/svg'&&
+      (node.matches(controls)||node.querySelector(controls))
+    )))schedule();
+  }).observe(page,{childList:true,subtree:true});
   const baseRender=window.m2RenderLayout;
   if(typeof baseRender==='function'){
     const wrapped=function(){syncSelection();const result=baseRender.apply(this,arguments);syncUi();return result;};

@@ -1,4 +1,4 @@
-const fs = require('node:fs');
+import fs from 'node:fs';
 
 function replaceRequired(source, from, to, label) {
   if (!source.includes(from)) throw new Error(`${label} bulunamadi.`);

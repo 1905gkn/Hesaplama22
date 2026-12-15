@@ -49,7 +49,7 @@
     const target=new DOMPoint(drag.originX+drag.dx+snap.dx,drag.originY+drag.dy+snap.dy).matrixTransform(matrix);
     const result=apply.call(this,svg,drag,target.x,target.y);if(m2LayoutState.drag===drag)paint(ctx,rack,drag,scale);else clear();return result;
   };
-  const render=m2RenderLayout;m2RenderLayout=function(){clear();return render.apply(this,arguments);};
+  window.rafexClearRackAlignmentGuide=clear;
   const finish=m2FinishRetainedDragV107;m2FinishRetainedDragV107=function(){try{return finish.apply(this,arguments);}finally{clear();}};
   for(const type of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(type,clear,true);
   window.addEventListener('blur',clear);window.addEventListener('resize',()=>{screenVersion++;clear();},{passive:true});window.addEventListener('scroll',()=>{screenVersion++;},{passive:true,capture:true});

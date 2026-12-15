@@ -4723,6 +4723,8 @@
         m2LayoutRenderFrame = requestAnimationFrame(() => { m2LayoutRenderFrame = null; m2RenderLayout(); });
       }
       function m2RenderLayout() {
+        window.rafexFootCenterAlignmentV334?.clear();
+        window.rafexClearRackAlignmentGuide?.();
         const layer = $("m2LayoutContent"); if (!layer) return;
         m2NormalizeSeismicBraces();
         m2SyncAttachedProtections();
@@ -6920,14 +6922,6 @@
       };
       extraStyle.textContent +=
         ".todo-row{grid-template-columns:24px minmax(0,1fr) auto 32px}.todo-row time{white-space:nowrap;color:var(--muted);font-size:9px;font-weight:700;letter-spacing:.02em}.todo-row.done time{color:#929a95}@media(max-width:520px){.todo-row{grid-template-columns:22px minmax(0,1fr) auto 28px;padding:10px 8px;gap:6px}.todo-row time{font-size:8px}}";
-      const worldZones = [
-        ["İstanbul", "Europe/Istanbul"],
-        ["Londra", "Europe/London"],
-        ["Kazablanka", "Africa/Casablanca"],
-        ["Abidjan", "Africa/Abidjan"],
-        ["New York", "America/New_York"],
-        ["Şanghay", "Asia/Shanghai"],
-      ];
       let worldClockTimer = null;
       const renderHomeTodo = renderHome;
       renderHome = function () {
@@ -6941,40 +6935,6 @@
         }
         return pending;
       };
-      function updateWorldClocks() {
-        const box = $("worldClocks");
-        if (!box) {
-          if (worldClockTimer) {
-            clearInterval(worldClockTimer);
-            worldClockTimer = null;
-          }
-          return;
-        }
-        const now = new Date();
-        box.innerHTML = worldZones
-          .map(([city, zone]) => {
-            const time = new Intl.DateTimeFormat("tr-TR", {
-                timeZone: zone,
-                hour: "2-digit",
-                minute: "2-digit",
-                second: "2-digit",
-                hour12: false,
-              }).format(now),
-              date = new Intl.DateTimeFormat("tr-TR", {
-                timeZone: zone,
-                weekday: "short",
-                day: "2-digit",
-                month: "2-digit",
-              }).format(now);
-            return `<article class="world-clock"><small>${esc(city)}</small><b>${esc(time)}</b><span>${esc(date)}</span></article>`;
-          })
-          .join("");
-      }
-      function startWorldClocks() {
-        if (worldClockTimer) clearInterval(worldClockTimer);
-        updateWorldClocks();
-        worldClockTimer = setInterval(updateWorldClocks, 1000);
-      }
       extraStyle.textContent +=
         ".world-card{margin-top:18px;padding:22px;background:#fff;border:1px solid var(--line);border-radius:14px}.world-head{display:flex;align-items:end;justify-content:space-between;gap:15px;padding-bottom:14px;border-bottom:1px solid var(--line)}.world-head small{color:var(--g);font-size:9px;letter-spacing:.15em;font-weight:800}.world-head h3{margin:5px 0 0;font-size:20px}.world-head>span{color:var(--muted);font-size:10px}.world-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:16px}.world-clock{padding:16px;background:#f7f9f7;border:1px solid #e7ece8;border-radius:10px}.world-clock small{display:block;color:var(--g);font-size:9px;font-weight:800;letter-spacing:.08em}.world-clock b{display:block;margin-top:12px;font-size:22px;font-variant-numeric:tabular-nums}.world-clock span{display:block;margin-top:6px;color:var(--muted);font-size:9px;text-transform:capitalize}@media(max-width:1100px){.world-grid{grid-template-columns:repeat(3,1fr)}}@media(max-width:620px){.world-grid{grid-template-columns:repeat(2,1fr)}.world-head>span{display:none}}";
       function todoShortDate(value) {
@@ -7015,52 +6975,6 @@
       };
       extraStyle.textContent +=
         ".todo-times{display:grid;gap:3px;text-align:right;white-space:nowrap}.todo-times time{display:block}";
-      const expandedWorldZones = [
-        ["İstanbul", "Europe/Istanbul"],
-        ["Londra", "Europe/London"],
-        ["Kazablanka", "Africa/Casablanca"],
-        ["Abidjan", "Africa/Abidjan"],
-        ["Dakar", "Africa/Dakar"],
-        ["Dubai", "Asia/Dubai"],
-        ["Riyad", "Asia/Riyadh"],
-        ["New York", "America/New_York"],
-        ["Chicago", "America/Chicago"],
-        ["Los Angeles", "America/Los_Angeles"],
-        ["Şanghay", "Asia/Shanghai"],
-      ];
-      updateWorldClocks = function () {
-        const box = $("worldClocks");
-        if (!box) {
-          if (worldClockTimer) {
-            clearInterval(worldClockTimer);
-            worldClockTimer = null;
-          }
-          return;
-        }
-        const now = new Date();
-        box.innerHTML = expandedWorldZones
-          .map(([city, zone]) => {
-            const time = new Intl.DateTimeFormat("tr-TR", {
-                timeZone: zone,
-                hour: "2-digit",
-                minute: "2-digit",
-                hour12: false,
-              }).format(now),
-              date = new Intl.DateTimeFormat("tr-TR", {
-                timeZone: zone,
-                weekday: "short",
-                day: "2-digit",
-                month: "2-digit",
-              }).format(now);
-            return `<article class="world-clock"><small>${esc(city)}</small><b>${esc(time)}</b><span>${esc(date)}</span></article>`;
-          })
-          .join("");
-      };
-      startWorldClocks = function () {
-        if (worldClockTimer) clearInterval(worldClockTimer);
-        updateWorldClocks();
-        worldClockTimer = setInterval(updateWorldClocks, 30000);
-      };
       extraStyle.textContent +=
         ".world-grid{grid-template-columns:repeat(4,1fr)}@media(max-width:1100px){.world-grid{grid-template-columns:repeat(3,1fr)}}@media(max-width:620px){.world-grid{grid-template-columns:repeat(2,1fr)}}";
       const flaggedWorldZones = [
@@ -7076,7 +6990,7 @@
         ["Los Angeles", "America/Los_Angeles", "🇺🇸"],
         ["Şanghay", "Asia/Shanghai", "🇨🇳"],
       ];
-      updateWorldClocks = function () {
+      function updateWorldClocks() {
         const box = $("worldClocks");
         if (!box) {
           if (worldClockTimer) {
@@ -7085,9 +6999,10 @@
           }
           return;
         }
+        if (document.hidden) return;
         const now = new Date();
-        box.setAttribute("translate", "no");
-        box.innerHTML = flaggedWorldZones
+        if (box.getAttribute("translate") !== "no") box.setAttribute("translate", "no");
+        const clocks = flaggedWorldZones
           .map(([city, zone, flag]) => {
             const time = new Intl.DateTimeFormat(localeForLanguage(), {
                 timeZone: zone,
@@ -7104,7 +7019,16 @@
             return `<article class="world-clock"><small class="world-city"><span class="world-flag" aria-hidden="true">${flag}</span>${esc(translatedUiText(city))}</small><b>${esc(time)}</b><span>${esc(date)}</span></article>`;
           })
           .join("");
-      };
+        if (box.innerHTML !== clocks) box.innerHTML = clocks;
+      }
+      function startWorldClocks() {
+        clearInterval(worldClockTimer);
+        updateWorldClocks();
+        worldClockTimer = setInterval(updateWorldClocks, 30000);
+      }
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && $("worldClocks")) updateWorldClocks();
+      });
       extraStyle.textContent +=
         ".world-clock .world-city{display:flex;align-items:center;gap:7px;font-size:12px;letter-spacing:.04em}.world-flag{font-size:18px;line-height:1;filter:saturate(1.05)}";
       let showClosedTodos = false;
