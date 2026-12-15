@@ -125,7 +125,6 @@ node scripts/patch-final-products-mekik-layout-v4.mjs
 node scripts/patch-user-request-20260821-v5.mjs
 node scripts/patch-mekik-report-slot-v7.mjs
 node scripts/patch-user-request-20260821-v8-final.mjs
-node scripts/patch-serbest-block-freeze-v9.mjs
 node scripts/patch-pdf-direct-type-pages-v19.mjs
 node scripts/patch-final-user-repairs-v20.mjs
 node scripts/patch-manual-free-output-v32.mjs

@@ -126,7 +126,7 @@ const runtime = String.raw`<script data-rafex-user-request-v8="1">(function(){
     observedHost=host;
     if(!host)return;
     hostObserver=new MutationObserver(decorateProducts);
-    hostObserver.observe(host,{childList:true,subtree:true});
+    hostObserver.observe(host,{childList:true});
   }
   function queueProductDecoration(){
     if(productPassPending)return;
