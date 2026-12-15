@@ -21,8 +21,12 @@ export function readCrmAssignments(rows){
   const bim=Number.isSafeInteger(number)?String(number):clean(number);
   if(!bim)return [];
   const assignees=new Map();
-  for(const slot of [1,2]){
-   const name=[row['Atama'+slot],row['atama'+slot],row['Atanan'+slot],row['atanan'+slot]].map(clean).find(Boolean);
+  const fields=[
+   [row.Atama,row.atama,row.Atama1,row.atama1,row.Atanan1,row.atanan1],
+   [row.Atama2,row.atama2,row.Atanan2,row.atanan2],
+  ];
+  for(const values of fields){
+   const name=values.map(clean).find(Boolean);
    if(name)assignees.set(personKey(name),name);
   }
   const title=clean(row.Projeno??row.projeno),assignedAt=readDate(row['KayıtTarihi']??row.kayittarihi_d);
