@@ -18,9 +18,15 @@ export function readCrmAssignments(rows){
  if(!Array.isArray(rows))throw Error('Invalid ERP response');
  return rows.flatMap(row=>{
   const number=row?.CRMNo??row?.bimno;
-  const bim=Number.isSafeInteger(number)?String(number):clean(number),assignee=clean(row?.Atama2??row?.atama2);
-  if(!bim||!assignee)return [];
-  return [{bim,title:clean(row.Projeno??row.projeno),assignee,assignedAt:readDate(row['KayıtTarihi']??row.kayittarihi_d)}];
+  const bim=Number.isSafeInteger(number)?String(number):clean(number);
+  if(!bim)return [];
+  const assignees=new Map();
+  for(const slot of [1,2]){
+   const name=[row['Atama'+slot],row['atama'+slot],row['Atanan'+slot],row['atanan'+slot]].map(clean).find(Boolean);
+   if(name)assignees.set(personKey(name),name);
+  }
+  const title=clean(row.Projeno??row.projeno),assignedAt=readDate(row['KayıtTarihi']??row.kayittarihi_d);
+  return [...assignees.values()].map(assignee=>({bim,title,assignee,assignedAt}));
  }).sort((a,b)=>(b.assignedAt||'').localeCompare(a.assignedAt||'')||b.bim.localeCompare(a.bim,'tr',{numeric:true}));
 }
 
@@ -201,6 +207,8 @@ export async function crmWork(request,{proxyApi,readAssignments=assignments,read
   }
   const bimQuery=(query.get('bim')||'').trim().slice(0,32);
   const groups={working:[],waiting:[],done:[]},seen=new Set();
+  const combined=superUser&&!chosen?new Map():null;
+  const statusPriority={waiting:0,done:1,working:2};
   for(const row of rows)for(const account of byAssignee.get(assignmentKey(row))||[]){
    if(bimQuery&&!row.bim.includes(bimQuery))continue;
    const key=String(account.id)+'|'+row.bim;
@@ -208,8 +216,12 @@ export async function crmWork(request,{proxyApi,readAssignments=assignments,read
    seen.add(key);
    const workflow=account.workflow||{},progress=Object.hasOwn(workflow.jobs||{},row.bim)?workflow.jobs[row.bim]:{};
    const status=progress.status||'waiting';
-   groups[status].push({...row,...progress,status,owner:account.name,ownerId:String(account.id),editable:Number(account.id)===Number(user.id),rank:(workflow.working||[]).indexOf(row.bim)});
+   const job={...row,...progress,status,owner:account.name,ownerId:String(account.id),editable:Number(account.id)===Number(user.id),rank:(workflow.working||[]).indexOf(row.bim)};
+   if(!combined){groups[status].push(job);continue;}
+   const previous=combined.get(row.bim);
+   if(!previous||(!previous.editable&&job.editable)||(previous.editable===job.editable&&statusPriority[status]>statusPriority[previous.status]))combined.set(row.bim,job);
   }
+  if(combined)for(const job of combined.values())groups[job.status].push(job);
   for(const account of scope)for(const row of manualRows(account)){
    if(bimQuery&&!row.bim.includes(bimQuery))continue;
    const workflow=account.workflow,progress=workflow.jobs?.[row.taskId]||{},status=progress.status||'waiting';
@@ -217,7 +229,7 @@ export async function crmWork(request,{proxyApi,readAssignments=assignments,read
   }
   const visibleWorking=new Set(groups.working.map(job=>job.ownerId+'|'+(job.taskId||job.bim)));
   for(const account of scope)for(const [rank,bim] of (account.workflow?.working||[]).entries()){
-   if(Object.hasOwn(account.workflow?.manual||{},bim)||(bimQuery&&!bim.includes(bimQuery))||visibleWorking.has(String(account.id)+'|'+bim))continue;
+   if(Object.hasOwn(account.workflow?.manual||{},bim)||(bimQuery&&!bim.includes(bimQuery))||combined?.has(bim)||visibleWorking.has(String(account.id)+'|'+bim))continue;
    groups.working.push({...account.workflow.jobs[bim],bim,title:'ERP ataması artık görünmüyor',status:'working',owner:account.name,ownerId:String(account.id),editable:Number(account.id)===Number(user.id),rank});
   }
   groups.working.sort((a,b)=>a.owner.localeCompare(b.owner,'tr')||a.rank-b.rank);
