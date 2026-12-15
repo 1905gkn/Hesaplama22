@@ -12,7 +12,12 @@ export function transform(html){
   const ticket=++revision,result=apply.call(this,project,...args);
   const opened=value=>{if(value===false)return value;const uuid=window.rafexProjectIdentityV133?.uuid;
    const placed=project?.payload?.areas?.some(a=>a.layout?.racks?.length)||project?.payload?.layout?.racks?.length;
-   if(placed)requestAnimationFrame(()=>requestAnimationFrame(()=>{if(ticket===revision&&uuid===window.rafexProjectIdentityV133?.uuid)void window.rafexOpenLayoutScreenV370?.();}));return value;};
+   if(placed){
+    const show=()=>{if(ticket===revision&&uuid===window.rafexProjectIdentityV133?.uuid)void window.rafexOpenLayoutScreenV370?.();};
+    if(window.rafexProjectPaintPendingV271?.())show();
+    else requestAnimationFrame(()=>requestAnimationFrame(show));
+   }
+   return value;};
   return result?.then?result.then(opened):opened(result);
  };
 })();</script>`;

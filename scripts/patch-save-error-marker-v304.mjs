@@ -42,7 +42,7 @@ export function transform(html){
    observer=new MutationObserver(records=>{if(!marker||scheduled||!records.some(r=>!r.target.closest?.('[data-save-error-v304]')&&[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&!n.matches?.('[data-save-error-v304]'))))return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;paint();});});
    const root=document.getElementById('m2LayoutSvg')?.closest('.m2-floor-canvas-wrap');if(root)observer.observe(root,{childList:true,subtree:true});
   }
-  const render=m2RenderLayout;m2RenderLayout=function(){const result=render.apply(this,arguments);paint();return result;};
+  m2RenderLayout=m2AppendLayoutRenderHook(m2RenderLayout,paint);
   const apply=m2ApplyProjectRecord;m2ApplyProjectRecord=function(){clear();return apply.apply(this,arguments);};window.m2ApplyProjectRecord=m2ApplyProjectRecord;
   window.rafexSaveErrorMarkerV304={begin,capture,area(id){if(pending)pending.areaId=id;},finish,clear,paint};
  })();</script>`;

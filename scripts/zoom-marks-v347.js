@@ -20,7 +20,7 @@
   observer.observe(svg,{subtree:true,childList:true,attributes:true,attributeFilter:['viewBox','transform']});
   resize=new ResizeObserver(schedule);resize.observe(svg);
  }
- const base=m2RenderLayout;m2RenderLayout=function(){const result=base.apply(this,arguments);bind();refresh();return result;};
+ m2RenderLayout=m2AppendLayoutRenderHook(m2RenderLayout,()=>{bind();refresh();});
  window.addEventListener('resize',schedule,{passive:true});
  window.rafexRefreshZoomMarksV347=()=>{bind();refresh();};bind();schedule();
 })();

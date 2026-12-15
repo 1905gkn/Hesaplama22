@@ -19,7 +19,7 @@ function runtime555(){
  const oldSnap=m2SnapOrtho;
  m2SnapOrtho=function(p){if(state().mode!=='draw')return oldSnap(p);const snap=nearestEndpoint555(p,wallEdges555(state()),10/scale(),m2CurrentDrawPoint());return snap||oldSnap(p);};
  function paint(){const root=document.getElementById('m2LayoutContent');if(!root)return;root.querySelector('[data-wall-selection555]')?.remove();if(state().areaEditMode!==true){selected=null;return;}if(!selected||selected.state!==state()||state().mode==='draw')return;const edge=wallEdges555(state()).find(e=>e.kind===selected.edge.kind&&e.index===selected.edge.index&&e.element===selected.edge.element);if(!edge){selected=null;return;}const line=document.createElementNS('http://www.w3.org/2000/svg','line');for(const[k,v]of Object.entries({x1:edge.a.x,y1:edge.a.y,x2:edge.b.x,y2:edge.b.y,stroke:'#e39b16','stroke-width':2,'vector-effect':'non-scaling-stroke','pointer-events':'none','data-wall-selection555':'','data-draw-hover-v260':''}))line.setAttribute(k,v);root.appendChild(line);}
- const render=m2RenderLayout;m2RenderLayout=window.m2RenderLayout=function(){const result=render.apply(this,arguments);paint();return result;};
+ m2RenderLayout=window.m2RenderLayout=m2AppendLayoutRenderHook(m2RenderLayout,paint);
  window.rafexSelectWall555=function(event,point){
   if(state().areaEditMode!==true){selected=null;return false;}
   if(event.button!==0||m2LayoutTool||m2AutoFillDraft||m2MultiSelect.active||m2SeismicDraft||m2ProtectionDraft)return false;

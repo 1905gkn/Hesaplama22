@@ -8,7 +8,8 @@ if (!match) throw new Error("v8-final HTML_BASE64 bulunamadi");
 let html = Buffer.from(match[3], "base64").toString("utf8");
 html = html
   .replace(/<style\s+data-rafex-user-request-v8="1">[\s\S]*?<\/style>\s*/g, "")
-  .replace(/<script\s+data-rafex-user-request-v8="1">[\s\S]*?<\/script>\s*/g, "");
+  .replace(/<script\s+data-rafex-user-request-v8="1">[\s\S]*?<\/script>\s*/g, "")
+  .replace(/<script\s+data-rafex-v8-accessory-click="1">[\s\S]*?<\/script>\s*/g, "");
 
 const style = String.raw`<style data-rafex-user-request-v8="1">
 /* Serbest ürün dökümü: Ürün | Kod | Adet. İçerik olsa da kapanır. */
@@ -111,15 +112,29 @@ const runtime = String.raw`<script data-rafex-user-request-v8="1">(function(){
   function decorateProducts(){
     if(!freePage())return;const host=document.getElementById('m2LayoutProductList');if(!host)return;
     try{openState={...openState,...JSON.parse(localStorage.getItem('rafex_free_product_disclosures_v1')||'{}')}}catch{}
-    host.querySelectorAll('details.rafex-system-product-disclosure').forEach(details=>{const key=details.dataset.rafexProductSystem||'';if(key in openState)details.open=!!openState[key];});
-    host.querySelectorAll('.rafex-system-product-row').forEach(row=>{const item=row.querySelector('span>b'),small=row.querySelector('span>small'),qty=row.querySelector(':scope>strong');if(!item||!qty)return;let code=codeOf(item.textContent,small?.textContent||'');if(!small){small=document.createElement('small');item.parentElement?.appendChild(small);}small.textContent=code;});
+    host.querySelectorAll('details.rafex-system-product-disclosure').forEach(details=>{const key=details.dataset.rafexProductSystem||'';if(key in openState&&details.open!==!!openState[key])details.open=!!openState[key];});
+    host.querySelectorAll('.rafex-system-product-row').forEach(row=>{const item=row.querySelector('span>b'),qty=row.querySelector(':scope>strong');if(!item||!qty)return;let small=row.querySelector('span>small');const code=codeOf(item.textContent,small?.textContent||'');if(!small){small=document.createElement('small');item.parentElement?.appendChild(small);}if(small.textContent!==code)small.textContent=code;});
   }
   function scheduleProducts(){[0,20,80,180].forEach(ms=>setTimeout(()=>{try{if(typeof window.m2RenderLayoutProductList==='function')window.m2RenderLayoutProductList();}catch{}decorateProducts();refreshNativeParts();},ms));}
   window.rafexRefreshProductListsV8=scheduleProducts;
 
-  let hostObserver=null;function bindProductObserver(){const host=document.getElementById('m2LayoutProductList');if(!host||host.dataset.rafexV8Observed)return;host.dataset.rafexV8Observed='1';hostObserver=new MutationObserver(()=>decorateProducts());hostObserver.observe(host,{childList:true,subtree:true});decorateProducts();}
+  let hostObserver=null,observedHost=null,productPassPending=false;
+  function bindProductObserver(){
+    const host=document.getElementById('m2LayoutProductList');
+    if(host===observedHost)return;
+    hostObserver?.disconnect();
+    observedHost=host;
+    if(!host)return;
+    hostObserver=new MutationObserver(decorateProducts);
+    hostObserver.observe(host,{childList:true});
+  }
+  function queueProductDecoration(){
+    if(productPassPending)return;
+    productPassPending=true;
+    setTimeout(()=>{productPassPending=false;bindProductObserver();decorateProducts();},0);
+  }
 
-  try{const prev=window.m2RenderLayoutProductList;if(typeof prev==='function'&&!prev.__rafexV8){const wrap=function(){const r=prev.apply(this,arguments);setTimeout(()=>{bindProductObserver();decorateProducts();},0);return r;};wrap.__rafexV8=true;try{m2RenderLayoutProductList=wrap}catch{}window.m2RenderLayoutProductList=wrap;}}catch{}
+  try{const prev=window.m2RenderLayoutProductList;if(typeof prev==='function'&&!prev.__rafexV8){const wrap=function(){const r=prev.apply(this,arguments);queueProductDecoration();return r;};wrap.__rafexV8=true;try{m2RenderLayoutProductList=wrap}catch{}window.m2RenderLayoutProductList=wrap;}}catch{}
 
   // Özelleştir modalında canlı aksesuar adedi; Vazgeç'te eski state geri gelir.
   let customizeCtx=null;
@@ -143,9 +158,24 @@ const runtime = String.raw`<script data-rafex-user-request-v8="1">(function(){
   }
   ['rafexAccessoryAdd','rafexAccessoryRemove','rafexAccessoryToggleLevel','rafexAccessoryAllLevels','rafexAccessorySetTrayWidth'].forEach(n=>wrapFn(n,()=>{[0,30,120].forEach(ms=>setTimeout(()=>{refreshNativeParts();scheduleProducts();},ms));}));
   wrapFn('b2bApplyInputs',()=>{setTimeout(refreshNativeParts,0);setTimeout(refreshNativeParts,120);});
-  wrapFn('m2RenderLayout',()=>{setTimeout(()=>{bindProductObserver();decorateProducts();},0);});
+  m2RenderLayout=window.m2RenderLayout=m2AppendLayoutRenderHook(m2RenderLayout,queueProductDecoration);
 
   setTimeout(()=>{bindProductObserver();decorateProducts();refreshNativeParts();},0);
+})();
+(function(){
+  if(window.__rafexV8AccessoryClick)return;window.__rafexV8AccessoryClick=true;
+  document.addEventListener('click',function(event){
+    const button=event.target instanceof Element?event.target.closest('#m2CustomizeAccessories .m2-customize-accessory-levels button'):null;
+    if(!button)return;
+    const card=button.closest('[data-accessory-type]'),type=card?.dataset?.accessoryType;if(!type)return;
+    const raw=button.dataset.level;
+    const text=String(button.textContent||'').toLocaleUpperCase('tr-TR');
+    const level=raw!==undefined?Number(raw):(text.includes('ZEM')?0:Number(text.replace(/\D/g,'')));
+    if(!Number.isFinite(level)||level<0||typeof window.m2ToggleCustomizeRackAccessoryLevel!=='function')return;
+    event.preventDefault();event.stopImmediatePropagation();
+    window.m2ToggleCustomizeRackAccessoryLevel(type,level);
+    setTimeout(function(){try{window.rafexRefreshProductListsV8?.();}catch{}},0);
+  },true);
 })();</script>`;
 
 const end = html.lastIndexOf("</body>");

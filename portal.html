@@ -4722,6 +4722,21 @@
         if (m2LayoutRenderFrame != null) return;
         m2LayoutRenderFrame = requestAnimationFrame(() => { m2LayoutRenderFrame = null; m2RenderLayout(); });
       }
+      const m2LayoutRenderTails = new WeakMap();
+      function m2AppendLayoutRenderHook(previous, after) {
+        const chain = m2LayoutRenderTails.get(previous);
+        const render = chain?.render || previous;
+        const callbacks = [...(chain?.callbacks || []), after];
+        const run = function (...args) {
+          const result = render.apply(this, args);
+          for (const callback of callbacks) callback();
+          return result;
+        };
+        // Callers can retain a prior render. Adding a hook must not mutate
+        // the order or the behavior seen through that earlier reference.
+        m2LayoutRenderTails.set(run, {render, callbacks});
+        return run;
+      }
       function m2RenderLayout() {
         window.rafexFootCenterAlignmentV334?.clear();
         window.rafexClearRackAlignmentGuide?.();
