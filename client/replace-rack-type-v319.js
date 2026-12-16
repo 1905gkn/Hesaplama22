@@ -112,44 +112,95 @@
   }
 
   // Validate detached area copies before committing any catalog or layout changes.
-  function validateReplacementArea(area, previous, changedIds) {
+  function validateReplacementArea(area, previous, changedIds, preserveExistingFootprint=false) {
     if (!changedIds.size) return;
     const savedLayout = m2LayoutState, savedSymbols = m2LayoutSymbols;
+    const selection = typeof m2MultiSelect !== 'undefined' ? m2MultiSelect : null;
+    const savedSelection = selection?.rackIds;
+    const hasAccessoryCheck = typeof m2WallAccessoryIndexV503 !== 'undefined';
+    const savedAccessoryIndex = hasAccessoryCheck ? m2WallAccessoryIndexV503 : null;
+    const before = new Map((previous.racks||[]).map(rack=>[rack.id,rack]));
     const fail = (rack, reason) => { throw Error((area.name || 'Alan') + ' · ' + (rack.typeName || 'Raf') + ' (' + rack.id + '): ' + reason); };
-    const overlap = (a,b) => Math.min(a.right,b.right)-Math.max(a.left,b.left)>.001 && Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>.001;
+    const intersection = (a,b) => ({left:Math.max(a.left,b.left),right:Math.min(a.right,b.right),top:Math.max(a.top,b.top),bottom:Math.min(a.bottom,b.bottom)});
+    const hasOverlap = bounds => bounds.right-bounds.left>.001 && bounds.bottom-bounds.top>.001;
+    const contained = (inner,outer) => inner.left>=outer.left-.001 && inner.right<=outer.right+.001 && inner.top>=outer.top-.001 && inner.bottom<=outer.bottom+.001;
+    const oldClearance = new Map();
     try {
+      // Placement validation uses physical rack groups, not the Ctrl+Q operation scope.
+      if (selection) selection.rackIds = new Set();
+      if (hasAccessoryCheck && preserveExistingFootprint) {
+        m2LayoutState = previous;
+        m2LayoutSymbols = previous.symbols || [];
+        m2WallAccessoryIndexV503 = null;
+        for (const id of changedIds) {
+          const rack = before.get(id);
+          if (rack) oldClearance.set(id,{minimum:m2AccessoryWallMinimumV503(rack,true),bounds:m2GapBoundsV346(rack)});
+        }
+      }
       m2LayoutState = {...area.layout, drag:null};
       m2LayoutSymbols = area.layout.symbols || [];
+      if (hasAccessoryCheck) m2WallAccessoryIndexV503 = null;
       const racks = area.layout.racks || [];
-      for (const rack of racks) {
-        if (!changedIds.has(rack.id)) continue;
-
-        if (rack.staged) continue;
-        if (!m2RackInsideArea(rack)) fail(rack,'Yeni kesit alan sınırını aşıyor veya duvarla çakışıyor.');
-        // Corner containment alone misses a rack spanning a recess in a concave area.
-        if (area.layout.closed) {
+      const wallSegments = typeof window.rafexWallCuts559 === 'function' ? m2PerfWallGeometryTable().segments : null;
+      const targets = racks.filter(rack=>changedIds.has(rack.id)&&!rack.staged);
+      const kept = new Set();
+      const boundsById = new Map();
+      for (const rack of targets) {
+        const original = before.get(rack.id);
+        const bounds = m2RackBounds(rack);
+        const originalBounds = original && m2RackBounds(original);
+        boundsById.set(rack.id,bounds);
+        if (preserveExistingFootprint && originalBounds && rack.angle===original.angle &&
+          ((Number(rack.angle)||0)%90===0 ? contained(bounds,originalBounds) :
+            Math.abs(rack.x-original.x)<.001 && Math.abs(rack.y-original.y)<.001 &&
+            Math.abs(rack.w-original.w)<.001 && Math.abs(rack.h-original.h)<.001 &&
+            m2RackVisualSideOverhang(rack)<=m2RackVisualSideOverhang(original)+.001)) kept.add(rack.id);
+      }
+      const expanded = targets.filter(rack=>!kept.has(rack.id));
+      for (const rack of targets) {
+        const keepsFootprint = kept.has(rack.id);
+        const bounds = boundsById.get(rack.id);
+        const original = before.get(rack.id);
+        const originalBounds = original && m2RackBounds(original);
+        if (wallSegments && preserveExistingFootprint) {
+          const prior = oldClearance.get(rack.id);
+          if (hasAccessoryCheck && !(prior && m2AccessoryWallMinimumV503(rack,true)<=prior.minimum &&
+            contained(m2GapBoundsV346(rack),prior.bounds)) &&
+            !m2AccessoryWallClearanceValidV503(rack,rack.x,rack.y,rack.angle)) {
+            fail(rack,'Aksesuar için duvarla en az 125 mm boşluk gerekiyor.');
+          }
+        } else if (!keepsFootprint && !m2RackInsideArea(rack)) {
+          fail(rack,'Yeni kesit alan sınırını aşıyor veya duvarla çakışıyor.');
+        }
+        if (!keepsFootprint && (wallSegments || area.layout.closed)) {
           const inset = m2WallMeasurementInset, side = m2RackVisualSideOverhang(rack) + inset;
           const corners = [[-rack.w/2-side,-rack.h/2-inset],[rack.w/2+side,-rack.h/2-inset],[rack.w/2+side,rack.h/2+inset],[-rack.w/2-side,rack.h/2+inset]].map(([dx,dy])=>m2RackLocalPoint(rack,dx,dy));
           const points = area.layout.points || [];
-          for (let i=0;i<points.length;i++) {
-            if (m2WallCrossesRack(points[i],points[(i+1)%points.length],corners)) fail(rack,'Yeni kesit duvarla çakışıyor.');
-          }
+          const crosses = wallSegments
+            ? wallSegments.some(({a,b})=>window.rafexWallCuts559(a,b,corners))
+            : points.some((a,i)=>m2WallCrossesRack(a,points[(i+1)%points.length],corners));
+          if (crosses) fail(rack,'Yeni kesit duvarla çakışıyor.');
         }
-        const bounds = m2RackBounds(rack);
-        for (const other of racks) {
+        for (const other of keepsFootprint ? expanded : racks) {
           if (other.id === rack.id || other.staged) continue;
           if (rack.joinGroup && rack.joinGroup === other.joinGroup) continue;
           // Shared-frame centres have already been realigned and checked above.
           if (rack.sharedFootWith === other.id || other.sharedFootWith === rack.id) continue;
-          if (overlap(bounds,m2RackBounds(other))) fail(rack,'Yeni kesit ' + (other.typeName || 'raf') + ' (' + other.id + ') ile çakışıyor.');
+          const overlap = intersection(bounds,boundsById.get(other.id)||m2RackBounds(other));
+          if (!hasOverlap(overlap)) continue;
+          const oldOther = before.get(other.id);
+          if (preserveExistingFootprint && originalBounds && oldOther && contained(overlap,intersection(originalBounds,m2RackBounds(oldOther)))) continue;
+          fail(rack,'Yeni kesit ' + (other.typeName || 'raf') + ' (' + other.id + ') ile çakışıyor.');
         }
         for (const symbol of m2LayoutSymbols) {
-          if (symbol.blocking && overlap(bounds,m2SymbolBounds(symbol))) fail(rack,'Yeni kesit kolon veya engelle çakışıyor.');
+          if (!keepsFootprint && symbol.blocking && hasOverlap(intersection(bounds,m2SymbolBounds(symbol)))) fail(rack,'Yeni kesit kolon veya engelle çakışıyor.');
         }
       }
     } finally {
       m2LayoutState = savedLayout;
       m2LayoutSymbols = savedSymbols;
+      if (selection) selection.rackIds = savedSelection;
+      if (hasAccessoryCheck) m2WallAccessoryIndexV503 = savedAccessoryIndex;
     }
   }
   function applyReplacement(target, source) {
