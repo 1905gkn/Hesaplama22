@@ -65,156 +65,16 @@ export function optimizeLargeLayout(html) {
   replace('m2SyncAttachedProtections();dialog.close();m2RenderLayout();m2RefreshActiveReport();',
     'm2SyncAttachedProtections();dialog.close();m2RenderLayout();');
   const indexed=limitLayoutClickWork(addCanvasLayoutTrial(addGroupPlacementWorker(cacheLayoutInventory(reduceFreeLayoutWork(retainSelectionPreview(retainLayoutEdits(shareLayoutPlanGeometry(removeInvisiblePlanLines(html)))))))));
-  return addRackCenterGuide(restoreEnteringRackDetails(indexed));
+  return refreshSeparationOnSelection(restoreEnteringRackDetails(indexed));
 }
 
-export function nearestRackCenter(points, source) {
-  let lower=0,upper=points.length;
-  while(lower<upper){
-    const mid=(lower+upper)>>>1;
-    if(points[mid].x<source.x)lower=mid+1;else upper=mid;
-  }
-  let left=lower-1,right=lower,nearest=null,best=Infinity;
-  while(left>=0||right<points.length){
-    const before=left>=0?source.x-points[left].x:Infinity;
-    const after=right<points.length?points[right].x-source.x:Infinity;
-    if(Math.min(before,after)**2>best)break;
-    const point=before<=after?points[left--]:points[right++];
-    if(point.id===source.id)continue;
-    const squared=(point.x-source.x)**2+(point.y-source.y)**2;
-    if(squared<best||(squared===best&&point.id<nearest?.id)){best=squared;nearest=point;}
-  }
-  return nearest;
+export function refreshSeparationOnSelection(html) {
+  const paint='window.rafexFitNameplatesV136?.(Array.from(changedV148));}';
+  const render='m2PerfRefreshLayoutDomTable(layer);';
+  if(!html.includes(paint)||!html.includes(render))throw Error('Separation refresh anchors missing');
+  return html.replace(paint,()=>paint+' window.rafexSyncSeparateButtonV145?.();')
+    .replace(render,()=>render+'\n        window.rafexSyncSeparateButtonV145?.();');
 }
-
-export function obstacleEdgeDistance(origin,direction,a,b) {
-  const dx=b.x-a.x,dy=b.y-a.y,ox=a.x-origin.x,oy=a.y-origin.y;
-  const cross=direction.x*dy-direction.y*dx;
-  if(Math.abs(cross)<1e-9){
-    if(Math.abs(ox*direction.y-oy*direction.x)>1e-8)return Infinity;
-    const first=ox*direction.x+oy*direction.y;
-    const last=first+dx*direction.x+dy*direction.y;
-    return Math.max(first,last)<0?Infinity:Math.max(0,Math.min(first,last));
-  }
-  const along=(ox*dy-oy*dx)/cross,edge=(ox*direction.y-oy*direction.x)/cross;
-  return edge>=-1e-9&&edge<=1+1e-9&&along>=-1e-9?Math.max(0,along):Infinity;
-}
-
-export function obstacleRectDistance(origin,direction,rect,overhang=0) {
-  const cx=Number(rect.x)+Number(rect.w)/2,cy=Number(rect.y)+Number(rect.h)/2,angle=(Number(rect.angle)||0)*Math.PI/180;
-  const cos=Math.cos(angle),sin=Math.sin(angle),ox=origin.x-cx,oy=origin.y-cy;
-  const axes=[
-    [ox*cos+oy*sin,direction.x*cos+direction.y*sin,Number(rect.w)/2+overhang],
-    [-ox*sin+oy*cos,-direction.x*sin+direction.y*cos,Number(rect.h)/2]
-  ];
-  let near=0,far=Infinity;
-  for(const [pos,speed,half] of axes){
-    if(!(half>0)||!Number.isFinite(pos))return Infinity;
-    if(Math.abs(speed)<1e-9){
-      if(Math.abs(pos)>half+1e-9)return Infinity;
-      continue;
-    }
-    const a=(-half-pos)/speed,b=(half-pos)/speed;
-    near=Math.max(near,Math.min(a,b));
-    far=Math.min(far,Math.max(a,b));
-    if(near>far+1e-9)return Infinity;
-  }
-  return near;
-}
-
-export function addRackCenterGuide(html) {
-  if(html.includes('function m2PaintRackCenterGuide('))return html;
-  const replace=(before,after)=>{
-    if(!html.includes(before))throw Error('Rack center guide anchor missing: '+before);
-    html=html.replace(before,()=>after);
-  };
-  replace('      function m2PaintSelectionV148(rackId){',[nearestRackCenter,obstacleEdgeDistance,obstacleRectDistance].map(fn=>fn.toString()).join('\n')+`
-      let m2CenterGuide=null,m2CenterRackRevision=-1,m2RackCenters=[],m2GuideObstacles=[];
-      function m2FirstGuideObstacle(origin,direction,limit,walls){
-        let distance=Infinity;
-        const consider=value=>{if(value<=limit+1e-8&&value<distance)distance=value;};
-        for(const {a,b} of walls.segments)consider(obstacleEdgeDistance(origin,direction,a,b));
-        for(const obstacle of m2GuideObstacles){
-          if(obstacle.rackId!=null&&Number(obstacle.rackId)===origin.id)continue;
-          const polygon=obstacle.cadImported&&window.rafexCadGeometryV362?.points(obstacle);
-          if(polygon?.length>=3){
-            for(let i=0;i<polygon.length;i++)consider(obstacleEdgeDistance(origin,direction,polygon[i],polygon[(i+1)%polygon.length]));
-          }else consider(obstacleRectDistance(origin,direction,obstacle));
-        }
-        if(Number.isFinite(limit)&&distance!==0){
-          const stop=Math.min(limit,distance),endX=origin.x+stop*direction.x,endY=origin.y+stop*direction.y;
-          const cellSize=m2PerfSpatialTable.cellSize;
-          const cellCount=(Math.abs(endX-origin.x)/cellSize+2)*(Math.abs(endY-origin.y)/cellSize+2);
-          const candidates=cellCount>m2EditingIndex.records.size?m2EditingIndex.records.values():
-            m2IndexedViewportEntries({left:Math.min(origin.x,endX)-.001,right:Math.max(origin.x,endX)+.001,
-              top:Math.min(origin.y,endY)-.001,bottom:Math.max(origin.y,endY)+.001});
-          for(const {rack} of candidates){
-            if(Number(rack.id)===origin.id||rack.staged)continue;
-            consider(obstacleRectDistance(origin,direction,rack,m2RackVisualSideOverhang(rack)));
-          }
-        }
-        return Number.isFinite(distance)?{x:origin.x+distance*direction.x,y:origin.y+distance*direction.y,distance}:null;
-      }
-      function m2PaintRackCenterGuide(layer,id){
-        function clear(){m2CenterGuide?.remove();m2CenterGuide=null;}
-        const state=m2LayoutState,drag=state.drag,scale=Number(state.scale);
-        if(!layer||id==null||!(scale>0)||drag&&!drag.pendingSelectionV148||window.rafexViewportV248?.exporting){clear();return;}
-        if(!m2EditingIndexReady(state.racks)){clear();return;}
-        const source=m2IndexedRackById(id);
-        if(!source){clear();return;}
-        const center=rack=>({id:Number(rack.id),x:Number(rack.x)+Number(rack.w)/2,y:Number(rack.y)+Number(rack.h)/2});
-        const revision=m2EditingIndex.revision;
-        if(m2CenterRackRevision!==revision){
-          m2RackCenters=Array.from(m2EditingIndex.records.values(),record=>record.rack)
-            .filter(rack=>!rack.staged).map(center).filter(point=>Number.isFinite(point.x)&&Number.isFinite(point.y))
-            .sort((a,b)=>a.x-b.x||a.id-b.id);
-          m2GuideObstacles=m2LayoutSymbols.filter(symbol=>symbol.type==='column'||symbol.type==='barrier'||symbol.blocking);
-          m2CenterRackRevision=revision;
-        }
-        const a=center(source);
-        if(!Number.isFinite(a.x)||!Number.isFinite(a.y)){clear();return;}
-        const ids=m2MultiSelect.rackIds;
-        const otherId=ids.size===2&&ids.has(source.id)?[...ids].find(value=>value!==source.id):null;
-        const other=otherId==null?null:m2IndexedRackById(otherId);
-        const target=other?center(other):nearestRackCenter(m2RackCenters,a);
-        const walls=m2PerfWallGeometryTable(),key=[revision,walls.version,scale,a.id,target?.id].join(':');
-        if(m2CenterGuide?.parentNode===layer&&m2CenterGuide.dataset.signature===key)return;
-        let b=null;
-        if(target){
-          const dx=target.x-a.x,dy=target.y-a.y,limit=Math.hypot(dx,dy);
-          if(limit>0)b=m2FirstGuideObstacle(a,{x:dx/limit,y:dy/limit},limit,walls);
-          else if(limit===0)b={...a,distance:0};
-        }else{
-          const angle=(Number(source.angle)||0)*Math.PI/180,cos=Math.cos(angle),sin=Math.sin(angle);
-          for(const direction of [{x:cos,y:sin},{x:-cos,y:-sin},{x:-sin,y:cos},{x:sin,y:-cos}]){
-            const hit=m2FirstGuideObstacle(a,direction,Infinity,walls);
-            if(hit&&(!b||hit.distance<b.distance))b=hit;
-          }
-        }
-        clear();
-        if(!b)return;
-        const g=document.createElementNS('http://www.w3.org/2000/svg','g');
-        const mm=Math.round(b.distance/scale),label=fmt(mm)+' mm';
-        g.dataset.signature=key;g.dataset.rackCenterDistance=String(mm);g.dataset.rackCenterFrom=String(a.id);
-        g.setAttribute('pointer-events','none');g.setAttribute('role','img');g.setAttribute('aria-label','İlk engele olan mesafe '+label);
-        g.innerHTML='<line x1="'+a.x+'" y1="'+a.y+'" x2="'+b.x+'" y2="'+b.y+'" stroke="#1064a5" stroke-width="2" stroke-dasharray="5 3" vector-effect="non-scaling-stroke"/>'
-          +'<circle cx="'+a.x+'" cy="'+a.y+'" r="3" fill="#1064a5" stroke="#fff" vector-effect="non-scaling-stroke"/>'
-          +'<circle cx="'+b.x+'" cy="'+b.y+'" r="3" fill="#1064a5" stroke="#fff" vector-effect="non-scaling-stroke"/>'
-          +'<text x="'+((a.x+b.x)/2)+'" y="'+((a.y+b.y)/2-9)+'" text-anchor="middle" font-size="12" font-weight="800" fill="#104875" stroke="#fff" stroke-width="4" paint-order="stroke" stroke-linejoin="round">'+label+'</text>';
-        layer.appendChild(g);m2CenterGuide=g;
-      }
-      function m2PaintSelectionV148(rackId){`);
-  replace('window.rafexFitNameplatesV136?.(Array.from(changedV148));}',
-    'window.rafexFitNameplatesV136?.(Array.from(changedV148));} window.rafexSyncSeparateButtonV145?.();m2PaintRackCenterGuide(layer,rackId);');
-  replace('m2PerfRefreshLayoutDomTable(layer);\n        const symbolsV135=',
-    'm2PerfRefreshLayoutDomTable(layer);\n        window.rafexSyncSeparateButtonV145?.();\n        const symbolsV135=');
-  replace('window.rafexDimensionLayoutV499?.(layer);\n        const areaDimsButton',
-    'window.rafexDimensionLayoutV499?.(layer);\n        m2PaintRackCenterGuide(layer,m2LayoutState.selected);\n        const areaDimsButton');
-  replace('drag.pendingSelectionV148=false;m2PushFastDragUndo(drag);',
-    'drag.pendingSelectionV148=false;m2PaintRackCenterGuide(null,null);m2PushFastDragUndo(drag);');
-  return html;
-}
-
 export function restoreEnteringRackDetails(html){
   if(html.includes('rafexViewportV248?.prepareDrag?.(drag)'))return html;
   const replace=(before,after)=>{
