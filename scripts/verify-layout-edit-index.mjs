@@ -68,6 +68,37 @@ racks[99] = { ...racks[99], x: 888 };
 assert.equal(context.m2IndexedRackByExactId(101).x, 888, 'Same-length replacement still resolves the current rack');
 console.log('PASS: single and multi-selection use indexed lookup, maintain drawing order and resolve replacement records.');
 
+const built = process.argv[2] || 'dist/index.html';
+if (fs.existsSync(built)) {
+  const html = fs.readFileSync(built, 'utf8');
+  const first = html.indexOf('function m2IndexedViewportEntries(bounds){');
+  const last = html.indexOf('function m2PerfCollisionCandidates(', first);
+  assert(first >= 0 && last > first);
+  context.m2SyncEditingIndex();
+  vm.runInContext(html.slice(first, last), context);
+  const rack = racks[1], gap = context.index.records.get(rack.id).gap;
+  const readsBefore = geometryReads;
+  const row = Array.from(context.m2IndexedGapCandidates(gap, racks, 'right'));
+  const column = Array.from(context.m2IndexedGapCandidates(gap, racks, 'top'));
+  const intersects = (a, b, low, high) => a[low] <= b[high] && a[high] >= b[low];
+  for (const other of racks) {
+    const box = context.index.records.get(other.id).gap;
+    if (intersects(gap, box, 'top', 'bottom')) assert(row.includes(other));
+    if (intersects(gap, box, 'left', 'right')) assert(column.includes(other));
+  }
+  assert(row.length < racks.length / 4 && column.length < racks.length / 4);
+  assert.equal(context.m2IndexedGapBounds(rack), gap);
+  assert.equal(context.m2IndexedRackBounds(rack), context.index.records.get(rack.id).bounds);
+  const entries = context.m2IndexedViewportEntries(gap);
+  assert(entries.some(entry => entry.rack === rack));
+  assert(entries.length < racks.length / 4);
+  assert.equal(geometryReads, readsBefore);
+  assert.equal(context.m2IndexedGapCandidates(gap, racks.slice(), 'right').length, racks.length);
+  assert.match(html, /const pendingV148=true;/);
+  assert.match(html, /data-rack-viewport-body=""/);
+  console.log('PASS: aligned gap lanes and viewport use neighboring buckets, preserve candidates and reuse cached bounds.');
+}
+
 let paints = 0, catalogs = 0, finalRack, nextFrame = 0;
 const frames = new Map();
 const history = vm.createContext({
