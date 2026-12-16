@@ -1,6 +1,7 @@
 const m2FrameGapCacheV346=new WeakMap();
-function m2GapBoundsV346(rack){
-  if(m2LayoutState.rackGapBasis!=='frame'||!rack?.b2bLayout)return m2RackBounds(rack);
+function m2GapBoundsV346(rack,frameBasis=m2LayoutState.rackGapBasis==='frame'){
+  if(typeof frameBasis!=='boolean')frameBasis=m2LayoutState.rackGapBasis==='frame';
+  if(!frameBasis||!rack?.b2bLayout)return m2RackBounds(rack);
   const l=rack.b2bLayout,rows=Math.max(1,Number(l.rowCount)||1),depth=Number(rack.depthMm)||Number(rack.railLength),overhang=Math.max(0,Number(l.palletOverhang)||0),frame=Number(l.frameDepth),pallet=Number(l.palletDepth)||depth/rows;
   if(!(depth>0&&frame>0&&rack.w>0&&rack.h>0))return m2RackBounds(rack);
   const key=[rack.x,rack.y,rack.w,rack.h,rack.angle,depth,overhang,frame,pallet,rows,l.rowGap].join('|'),cached=m2FrameGapCacheV346.get(rack);if(cached?.key===key)return cached.box;
