@@ -15,6 +15,9 @@ const collector=html.match(/const rows=\[\.\.\.dialog\.querySelectorAll\('\.leve
 const fields={'[data-distance]':{value:'1500'},'[data-weight]':{value:'800'},'[data-pallet]':{value:'1200'},'[data-traverse]':{value:'CC140',dataset:{}}};
 const savedRow=vm.runInNewContext(collector+'\nrows[0]',{o:{palletCount:3},dialog:{querySelectorAll:()=>[{querySelector:key=>fields[key]}]}});
 assert.equal(savedRow.weight,2400,'800 kg per pallet × 3 must retain 2400 kg structural load');
+assert.equal(savedRow.palletWeight,800,'The entry is stored explicitly as kg per pallet');
+assert.equal(savedRow.palletCount,3);
+assert.deepEqual(manualPalletWeightsV398([savedRow],1),[800],'Changing the count must not reinterpret the saved weight entry');
 assert.deepEqual(manualPalletWeightsV398([savedRow],3),[800],'Saved/reopened label stays 800 kg');
 assert(html.includes("load=(Number(loadRow?.querySelector('[data-weight]')?.value)||0)*Math.max(1,Number(dialog.dataset.palletCount)||1)"));
 assert.deepEqual(manualPalletWeightsV398([{weight:3000},{weight:2400},{weight:0},{palletWeight:650}],3),[1000,800,0,650]);
