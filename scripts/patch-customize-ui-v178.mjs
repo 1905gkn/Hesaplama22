@@ -32,7 +32,11 @@ export function transform(html){
  if(!html.includes(same))throw Error('v178 customization comparison missing');
  html=html.replace(same,'const sameCustom=JSON.stringify(custom)===JSON.stringify(oldCustom)&&JSON.stringify(window.rafexManualCustomizeRowsV178?.()||[])===JSON.stringify(rack.b2b?.manualLevelSpecs||[]);');
  html=html.replace('String(rack.b2bLayout?.rowGap||200)','String(rack.b2bLayout?.rowGap??200)');
+ const numberFields=':is(#m2CustomizeModal, #rafexManualHeightV121, #rafexLaneCustomizeV115, #deepLevels598, #rafexKonsolCustomizeV114) input[type="number"]';
  const css=`<style data-customize-ui="v178">
+${numberFields}{appearance:textfield}
+${numberFields}::-webkit-inner-spin-button,
+${numberFields}::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 #page #rafexTypeLetterScaleInputV65,#page #rafexTypeLetterContrastInputV65{width:70px!important;min-width:70px!important;flex:0 0 70px!important;padding:5px 7px!important;font-size:12px!important;box-sizing:border-box!important;text-align:center}
 #m2CustomizeModal #m2CustomizePalletVisibility{display:flex!important;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px!important;min-height:0!important;border-radius:8px;background:#edf5f0}
 #m2CustomizePalletVisibility>div{flex:0 0 auto!important;min-width:0!important}
@@ -40,8 +44,7 @@ export function transform(html){
 #m2CustomizePalletVisibilityButton{min-width:0!important;min-height:30px!important;padding:6px 8px!important;font-size:10px!important;white-space:normal!important}
 #m2CustomizeAccessories:not(.open) #m2CustomizeCollectionV119{display:none!important}
 #m2CustomizeAccessories #m2CustomizeCollectionV119{margin:8px!important;min-width:0}
-#m2CustomizeRowGap[readonly]{background:#f0f3f1;color:#53645a;cursor:default;appearance:textfield}
-#m2CustomizeRowGap[readonly]::-webkit-inner-spin-button{display:none}
+#m2CustomizeRowGap[readonly]{background:#f0f3f1;color:#53645a;cursor:default}
 #rafexEditLevelsV178{padding:10px!important;border:1px solid #9fbca9!important;background:#eaf3ed!important;color:#174a35!important;border-radius:8px!important;font-weight:700!important}
 </style>`;
  const runtime='<script>'+arrangeCustomize.toString()+`;(()=>{
