@@ -1,94 +1,49 @@
 (()=>{
- const ns='http://www.w3.org/2000/svg';let svg=null,observer=null,resize=null,viewportTimer=0,rendering=false,visible=null,signature='',scene=null,full=0,finishing=false,viewportOnly=false;
+ const ns='http://www.w3.org/2000/svg';let svg=null,observer=null,resize=null,viewportTimer=0,rendering=false,visible=null,scene=null,full=0,finishing=false,viewportOnly=false;
  let pointerMatrix=null;
  const oldPoint=m2SvgPoint;m2SvgPoint=function(event){const drag=state()?.drag,node=document.getElementById('m2LayoutSvg');if(!drag||!node)return oldPoint.apply(this,arguments);const box=node.getAttribute('viewBox');if(!pointerMatrix||pointerMatrix.drag!==drag||pointerMatrix.node!==node||pointerMatrix.box!==box){const matrix=node.getScreenCTM();if(!matrix)return oldPoint.apply(this,arguments);pointerMatrix={drag,node,box,inverse:matrix.inverse()};}const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(pointerMatrix.inverse);return{x:p.x,y:p.y};};
  const invalidatePointer=()=>{pointerMatrix=null;};window.addEventListener('scroll',()=>{invalidatePointer();if(svg&&state()?.racks.length>=80)schedule();},{capture:true,passive:true});window.addEventListener('resize',invalidatePointer,{passive:true});
  const state=()=>typeof m2LayoutState==='undefined'?null:m2LayoutState;
  function compute(){
   const s=state(),node=document.getElementById('m2LayoutSvg');if(full||!s||!node||s.racks.length<80)return null;
-  const rect=node.getBoundingClientRect(),matrix=node.getScreenCTM();if(!matrix||rect.width<2||rect.height<2)return null;
-  const left=Math.max(0,rect.left),top=Math.max(0,rect.top),right=Math.min(innerWidth,rect.right),bottom=Math.min(innerHeight,rect.bottom);
-  let a,b;
-  if(right>left&&bottom>top){
-   const inv=matrix.inverse();
-   a=new DOMPoint(left,top).matrixTransform(inv);
-   b=new DOMPoint(right,bottom).matrixTransform(inv);
-  }else{
-   // Opening an area above its canvas must still prepare the current drawing view.
-   const box=node.viewBox.baseVal;
-   a={x:box.x,y:box.y};
-   b={x:box.x+box.width,y:box.y+box.height};
-  }
-  const margin=Math.max(5,Math.max(b.x-a.x,b.y-a.y)*.18);
-  const selected=s.racks.find(r=>r.id===s.selected),moving=new Set((s.drag?.groupMembers||[]).map(r=>Number(r.id))),ids=new Set();if(s.drag)moving.add(Number(s.drag.id));
-  for(const r of s.racks){const box=m2RackBounds(r),keep=moving.has(Number(r.id))||r.id===s.selected||m2MultiSelect.rackIds.has(r.id)||(selected?.joinGroup&&r.joinGroup===selected.joinGroup);if(keep||!(box.right<a.x-margin||box.left>b.x+margin||box.bottom<a.y-margin||box.top>b.y+margin))ids.add(Number(r.id));}
-  // A visible child's shared frame may be painted by its preceding module.
-  const anchors=[];for(const r of s.racks)if(ids.has(Number(r.id))&&r.sharedFootWith)anchors.push(Number(r.sharedFootWith));for(const id of anchors)ids.add(id);
+  const rect=node.getBoundingClientRect(),matrix=node.getScreenCTM(),ids=new Set();if(!matrix||rect.width<2||rect.height<2)return ids;
+  const clip=node.closest('.m2-floor-canvas')?.getBoundingClientRect()||rect;
+  const left=Math.max(0,rect.left,clip.left),top=Math.max(0,rect.top,clip.top);
+  const right=Math.min(innerWidth,rect.right,clip.right),bottom=Math.min(innerHeight,rect.bottom,clip.bottom);
+  if(right<=left||bottom<=top)return ids;
+  const inv=matrix.inverse(),pad=20;
+  const a=new DOMPoint(left-pad,top-pad).matrixTransform(inv),b=new DOMPoint(right+pad,bottom+pad).matrixTransform(inv);
+  const indexed=typeof m2EditingIndexReady==='function'&&m2EditingIndexReady(s.racks);
+  const sharedFeet=new Set();
+  const include=(rack,box)=>{
+   if(box.right<a.x||box.left>b.x||box.bottom<a.y||box.top>b.y)return;
+   ids.add(Number(rack.id));
+   // The preceding rack owns the upright shared with a visible module.
+   if(rack.sharedFootWith)sharedFeet.add(Number(rack.sharedFootWith));
+  };
+  if(indexed)for(const entry of m2IndexedViewportEntries({left:a.x,top:a.y,right:b.x,bottom:b.y}))include(entry.rack,entry.hit);
+  else for(const rack of s.racks)include(rack,m2RackBounds(rack));
+  for(const id of sharedFeet)ids.add(id);
   return ids;
  }
- const key=ids=>ids?[...ids].join(','):'all';
- function prepare(){visible=compute();signature=key(visible);return visible;}
- const viewportRacks=new Map(),viewportSharedFeet=new Map();
- let viewportLayer=null,viewportSource=null,viewportRackCount=0,viewportScale=null;
- function readViewportScale(){
-  const matrix=svg?.getScreenCTM();
-  return matrix?[matrix.a,matrix.b,matrix.c,matrix.d].join(","):null;
- }
- function resetViewportNodes(){
-  for(const entries of [viewportRacks,viewportSharedFeet])for(const entry of entries.values())showViewportNode(entry,true);
-  viewportRacks.clear();viewportSharedFeet.clear();viewportLayer=null;viewportSource=null;viewportScale=null;
- }
- function refreshViewportNodes(){
-  viewportLayer=document.getElementById('m2LayoutContent');
-  if(!viewportLayer||!visible)return;
-  viewportSource=state()?.racks;viewportRackCount=viewportSource?.length||0;viewportScale=readViewportScale();
-  for(const node of viewportLayer.querySelectorAll(':scope > [data-rack]'))viewportRacks.set(Number(node.dataset.rack),{node,marker:null});
-  refreshViewportSharedFeet();
- }
- function refreshViewportSharedFeet(){
-  for(const node of svg?.querySelectorAll('.rafex-shared-foot-layer-v60 > [data-shared-foot]')||[]){
-   const [anchor,rack]=node.dataset.sharedFoot.split(':').map(Number);
-   viewportSharedFeet.set(node.dataset.sharedFoot,{node,anchor,rack,marker:null});
-  }
- }
- function showViewportNode(entry,wanted){
-  if(wanted&&entry.marker?.isConnected){
-   entry.marker.replaceWith(entry.node);entry.marker=null;return true;
-  }
-  if(!wanted&&entry.node.isConnected){
-   entry.marker=document.createComment('viewport rack');
-   entry.node.replaceWith(entry.marker);return true;
-  }
-  return false;
- }
- function updateViewport(next){
-  const layer=document.getElementById('m2LayoutContent'),racks=state()?.racks||[];
-  if(!next||!layer||layer!==viewportLayer||svg?.hasAttribute('data-canvas144')||m2VisibleRackDimensions.length.size||m2VisibleRackDimensions.depth.size)return false;
-  for(const id of next){
-   const entry=viewportRacks.get(id);
-   if(!entry||(!entry.node.isConnected&&!entry.marker?.isConnected))return false;
-  }
-  if(racks!==viewportSource||racks.length!==viewportRackCount||viewportScale===null||readViewportScale()!==viewportScale)return false;
-  refreshViewportSharedFeet();
-  let changed=0;
-  for(const [id,entry] of viewportRacks)if(showViewportNode(entry,next.has(id)))changed++;
-  for(const entry of viewportSharedFeet.values())showViewportNode(entry,next.has(entry.anchor)&&(entry.rack===undefined||next.has(entry.rack)));
-  if(changed)m2PerfRefreshLayoutDomTable(layer);
-  visible=next;signature=key(next);
-  window.rafexViewportStats={changed,visible:next.size};
+ function sameVisible(next){
+  if(next===visible)return true;
+  if(!next||!visible||next.size!==visible.size)return false;
+  for(const id of next)if(!visible.has(id))return false;
   return true;
  }
+ function prepare(){visible=compute();return visible;}
  function schedule(){
-  if(viewportTimer)clearTimeout(viewportTimer);
-  viewportTimer=setTimeout(()=>{
+  if(viewportTimer)return;
+  viewportTimer=requestAnimationFrame(()=>{
    viewportTimer=0;
    if(rendering||full||state()?.drag)return;
    restore();
    const next=compute();
-   if(key(next)===signature||updateViewport(next))return;
+   if(sameVisible(next))return;
    viewportOnly=true;
    try{m2RenderLayout();}finally{viewportOnly=false;}
-  },110);
+  });
  }
  function bind(){const next=document.getElementById('m2LayoutSvg');if(next===svg)return;observer?.disconnect();resize?.disconnect();svg=next;if(!svg)return;observer=new MutationObserver(()=>{if(scene)scene.moving.setAttribute('viewBox',svg.getAttribute('viewBox'));invalidatePointer();schedule();});observer.observe(svg,{attributes:true,attributeFilter:['viewBox']});resize=new ResizeObserver(()=>{restore();invalidatePointer();schedule();});resize.observe(svg);}
  function restore(){if(!scene)return;const old=scene;scene=null;for(const [node,base] of old.bases)node.setAttribute("transform","translate("+old.dx+" "+old.dy+") "+base);for(const item of old.items){if(item.marker.isConnected)item.marker.replaceWith(item.node);}old.moving.remove();old.svg.style.willChange=old.willChange;old.svg.style.transform=old.transform;if(old.position!==null)old.parent.style.position=old.position;}
@@ -106,7 +61,7 @@
   const rack=s.racks.find(r=>Number(r.id)===Number(drag.id)),dx=Number(rack.x)-Number(drag.originX??rack.x),dy=Number(rack.y)-Number(drag.originY??rack.y);motion.setAttribute("transform","translate("+dx+" "+dy+")");scene={drag,items,parent,position,svg:node,willChange,transform,moving:moving.root,content:moving.content,motion,bases,dx,dy};
  }
  function overlay(){if(!scene)return;const guide=m2PerfDragOverlay;if(guide?.isConnected&&guide.parentNode!==scene.content){const marker=document.createComment('drag-guide-v248');guide.before(marker);scene.items.push({node:guide,marker});scene.content.appendChild(guide);}}
- const baseRender=m2RenderLayout;m2RenderLayout=function(){restore();resetViewportNodes();rendering=true;try{return baseRender.apply(this,arguments)}finally{rendering=false;bind();refreshViewportNodes();}};
+ const baseRender=m2RenderLayout;m2RenderLayout=function(){restore();rendering=true;try{return baseRender.apply(this,arguments)}finally{rendering=false;bind();}};
  const translate=m2PerfTranslateEntry;m2PerfTranslateEntry=function(entry,dx,dy){if(scene&&scene.bases.has(entry?.node)){if(scene.dx!==dx||scene.dy!==dy){scene.dx=dx;scene.dy=dy;scene.motion.setAttribute('transform','translate('+dx+' '+dy+')');}return true;}return translate.apply(this,arguments);};
  const paint=m2PerfRenderSingleRackDragFrame;m2PerfRenderSingleRackDragFrame=function(){const result=paint.apply(this,arguments);if(result){isolate();overlay();}return result;};
  const ensureOverlay=m2PerfEnsureDragOverlay;m2PerfEnsureDragOverlay=function(layer,rackId){if(scene&&m2PerfDragOverlay?.isConnected)return m2PerfDragOverlay;return ensureOverlay.apply(this,arguments);};
@@ -118,5 +73,6 @@
  if(planRender)window.rafexRenderPlanV143=function(plan,options){const key=JSON.stringify([plan,options]);if(cache.has(key))return cache.get(key);const result=planRender(plan,options);if(cache.size>=256)cache.delete(cache.keys().next().value);cache.set(key,result);return result;};
  window.rafexLayoutBudgetV152={update:schedule,cache};
 
- document.addEventListener('pointerup',()=>{restore();schedule();},true);document.addEventListener('pointercancel',()=>{restore();schedule();},true);window.addEventListener('blur',restore);window.addEventListener('scroll',schedule,{capture:true,passive:true});window.addEventListener('resize',()=>{restore();schedule();},{passive:true});bind();
+ function releaseScene(){if(scene){restore();schedule();}}
+ document.addEventListener('pointerup',releaseScene,true);document.addEventListener('pointercancel',releaseScene,true);window.addEventListener('blur',restore);window.addEventListener('resize',()=>{restore();schedule();},{passive:true});bind();
 })();
