@@ -39,7 +39,7 @@ export function installPickingGesture(html){
   }
   window.addEventListener('pointerdown',event=>{
     const svg=event.target.closest?.('#m2LayoutSvg');
-    if(!common()||!picking||!svg||event.button!==0||event.isPrimary===false)return;
+    if(!common()||!picking||m2LayoutState.mode==='draw'||!svg||event.button!==0||event.isPrimary===false)return;
     clearPickPress();
     const node=event.target.closest('[data-rack]')||document.elementsFromPoint(event.clientX,event.clientY).map(item=>item.closest?.('#m2LayoutSvg [data-rack]')).find(Boolean);
     const rack=node?m2IndexedRackById(Number(node.dataset.rack)):null;
@@ -53,7 +53,7 @@ export function installPickingGesture(html){
   window.addEventListener('pointermove',event=>{
     const press=pickPressV267;
     if(!press||event.pointerId!==press.pointerId)return;
-    if(!picking||!common()||press.area!==racks()){clearPickPress();return;}
+    if(!picking||!common()||m2LayoutState.mode==='draw'||press.area!==racks()){clearPickPress();return;}
     if(pickDistance(press,event)>=(press.owned?pickSlop:moveSlop))press.moved=true;
     if(!press.owned)return;
     event.preventDefault();event.stopImmediatePropagation();
@@ -66,7 +66,7 @@ export function installPickingGesture(html){
     const press=pickPressV267;
     if(!press||event.pointerId!==press.pointerId||!press.owned)return;
     event.preventDefault();event.stopImmediatePropagation();
-    const valid=picking&&common()&&press.area===racks(),scan=press.moved||pickDistance(press,event)>=pickSlop;
+    const valid=picking&&common()&&m2LayoutState.mode!=='draw'&&press.area===racks(),scan=press.moved||pickDistance(press,event)>=pickSlop;
     const end=valid&&scan?m2SvgPoint(event):null;
     clearPickPress();
     if(!valid)return;
@@ -79,7 +79,7 @@ export function installPickingGesture(html){
     const press=pickPressV267;
     if(!press||event.pointerId!==press.pointerId||press.owned)return;
     clearPickPress();
-    if(picking&&common()&&press.area===racks()&&!press.moved&&pickDistance(press,event)<moveSlop){
+    if(picking&&common()&&m2LayoutState.mode!=='draw'&&press.area===racks()&&!press.moved&&pickDistance(press,event)<moveSlop){
       ids.delete(press.id);render();status(ids.size+' blok seçili. Seçili bloktan tutarak birlikte taşıyabilirsin.');
     }
   });
@@ -89,7 +89,7 @@ export function installPickingGesture(html){
   window.addEventListener('blur',clearPickPress);
 `+html.slice(end);
  return html
-  .replace('    if(!picking)return;\n    m2MultiSelect.active=false;', '    if(!picking||pickPressV267?.scanning)return;\n    m2MultiSelect.active=false;')
+  .replace('    if(!picking)return;\n    m2MultiSelect.active=false;', '    if(!picking||m2LayoutState.mode===\'draw\'||pickPressV267?.scanning)return;\n    m2MultiSelect.active=false;')
   .replace('  function stop(){\n    // Escape also cancels', '  function stop(){\n    clearPickPress();\n    // Escape also cancels')
   .replace('Tek tek seçim açık. Bloklara tıklayarak seç veya seçimden çıkar; Esc ile bitir.',
     'Tek tek seçim açık. Bloklara tıkla veya sol tuşla alan tara. Esc ile bitir.');
