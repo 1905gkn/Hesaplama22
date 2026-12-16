@@ -64,7 +64,21 @@ export function optimizeLargeLayout(html) {
   html=html.slice(0,arrayCheckStart)+'  m2WithCopyCollisionIndex(()=>{\n'+html.slice(arrayCheckStart,arrayCheckEnd)+'\n  });'+html.slice(arrayCheckEnd);
   replace('m2SyncAttachedProtections();dialog.close();m2RenderLayout();m2RefreshActiveReport();',
     'm2SyncAttachedProtections();dialog.close();m2RenderLayout();');
-  return limitLayoutClickWork(addCanvasLayoutTrial(addGroupPlacementWorker(cacheLayoutInventory(reduceFreeLayoutWork(retainSelectionPreview(retainLayoutEdits(shareLayoutPlanGeometry(removeInvisiblePlanLines(html)))))))));
+  const indexed=limitLayoutClickWork(addCanvasLayoutTrial(addGroupPlacementWorker(cacheLayoutInventory(reduceFreeLayoutWork(retainSelectionPreview(retainLayoutEdits(shareLayoutPlanGeometry(removeInvisiblePlanLines(html)))))))));
+  return restoreEnteringRackDetails(indexed);
+}
+
+export function restoreEnteringRackDetails(html){
+  if(html.includes('rafexViewportV248?.prepareDrag?.(drag)'))return html;
+  const replace=(before,after)=>{
+    if(!html.includes(before))throw Error('Rack detail restoration anchor missing: '+before);
+    html=html.replace(before,()=>after);
+  };
+  replace('drag.pendingSelectionV148=false;m2PushFastDragUndo(drag);',
+    'drag.pendingSelectionV148=false;m2PushFastDragUndo(drag);window.rafexViewportV248?.prepareDrag?.(drag);');
+  replace('if(drag)try{drag.node.releasePointerCapture(drag.id)}catch(_){}',
+    'if(drag){try{drag.node.releasePointerCapture(drag.id)}catch(_){}window.rafexViewportV248?.schedule();}');
+  return html;
 }
 
 export function limitLayoutClickWork(html){

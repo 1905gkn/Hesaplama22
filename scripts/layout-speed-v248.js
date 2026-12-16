@@ -15,14 +15,22 @@
   const a=new DOMPoint(left-pad,top-pad).matrixTransform(inv),b=new DOMPoint(right+pad,bottom+pad).matrixTransform(inv);
   const indexed=typeof m2EditingIndexReady==='function'&&m2EditingIndexReady(s.racks);
   const sharedFeet=new Set();
-  const include=(rack,box)=>{
-   if(box.right<a.x||box.left>b.x||box.bottom<a.y||box.top>b.y)return;
+  function includeRack(rack){
    ids.add(Number(rack.id));
    // The preceding rack owns the upright shared with a visible module.
    if(rack.sharedFootWith)sharedFeet.add(Number(rack.sharedFootWith));
+  }
+  const include=(rack,box)=>{
+   if(box.right<a.x||box.left>b.x||box.bottom<a.y||box.top>b.y)return;
+   includeRack(rack);
   };
   if(indexed)for(const entry of m2IndexedViewportEntries({left:a.x,top:a.y,right:b.x,bottom:b.y}))include(entry.rack,entry.hit);
   else for(const rack of s.racks)include(rack,m2RackBounds(rack));
+  // A retained SVG node can enter the viewport as its transform changes.
+  for(const id of s.drag?.viewportDetailIds||[]){
+   const rack=m2IndexedRackById(id);
+   if(rack)includeRack(rack);
+  }
   for(const id of sharedFeet)ids.add(id);
   return ids;
  }
@@ -33,6 +41,17 @@
   return true;
  }
  function prepare(){visible=compute();return visible;}
+ function hasLightweightRack(ids){
+  for(const id of ids||[])if(m2PerfRackDomTable.get(id)?.node?.hasAttribute('data-rack-viewport-body'))return true;
+  return false;
+ }
+ function prepareDrag(drag){
+  if(!visible||state()?.racks.length<80)return;
+  const ids=new Set((drag.groupMembers?.length?drag.groupMembers:[drag]).map(member=>Number(member.id)));
+  drag.viewportDetailIds=ids;
+  // Paint once at the original positions, before applying retained transforms.
+  if(hasLightweightRack(ids))m2RenderLayout();
+ }
  function schedule(){
   if(viewportTimer)return;
   viewportTimer=requestAnimationFrame(()=>{
@@ -40,12 +59,12 @@
    if(rendering||full||state()?.drag)return;
    restore();
    const next=compute();
-   if(sameVisible(next))return;
+   if(sameVisible(next)&&!hasLightweightRack(next))return;
    viewportOnly=true;
    try{m2RenderLayout();}finally{viewportOnly=false;}
   });
  }
- function bind(){const next=document.getElementById('m2LayoutSvg');if(next===svg)return;observer?.disconnect();resize?.disconnect();svg=next;if(!svg)return;observer=new MutationObserver(()=>{if(scene)scene.moving.setAttribute('viewBox',svg.getAttribute('viewBox'));invalidatePointer();schedule();});observer.observe(svg,{attributes:true,attributeFilter:['viewBox']});resize=new ResizeObserver(()=>{restore();invalidatePointer();schedule();});resize.observe(svg);}
+ function bind(){const next=document.getElementById('m2LayoutSvg');if(next===svg)return;observer?.disconnect();resize?.disconnect();svg=next;if(!svg)return;observer=new MutationObserver(()=>{if(scene)scene.moving.setAttribute('viewBox',svg.getAttribute('viewBox'));invalidatePointer();schedule();});observer.observe(svg,{attributes:true,attributeFilter:['viewBox']});resize=new ResizeObserver(()=>{restore();invalidatePointer();schedule();});resize.observe(svg);const clip=svg.closest('.m2-floor-canvas');if(clip)resize.observe(clip);}
  function restore(){if(!scene)return;const old=scene;scene=null;for(const [node,base] of old.bases)node.setAttribute("transform","translate("+old.dx+" "+old.dy+") "+base);for(const item of old.items){if(item.marker.isConnected)item.marker.replaceWith(item.node);}old.moving.remove();old.svg.style.willChange=old.willChange;old.svg.style.transform=old.transform;if(old.position!==null)old.parent.style.position=old.position;}
  function isolate(){
   const s=state(),drag=s?.drag,node=document.getElementById('m2LayoutSvg');if(full||finishing||!drag||!node||s.racks.length<80)return;
@@ -68,11 +87,11 @@
  const finish=m2FinishRetainedDragV107;m2FinishRetainedDragV107=function(){finishing=true;restore();try{return finish.apply(this,arguments)}finally{finishing=false;schedule();}};
  const shared=m2PerfTranslateSharedFeet;m2PerfTranslateSharedFeet=function(drag,ids,dx,dy){if(!drag.perfSharedFootEntries){drag.perfSharedFootEntries=Array.from(document.querySelectorAll('#m2LayoutSvg .rafex-shared-foot-layer-v60 [data-shared-foot]')).map(node=>({node,ids:String(node.dataset.sharedFoot).split(':').map(Number),baseTransform:node.getAttribute('transform')||''})).filter(e=>e.ids.some(id=>ids.has(id)));}return shared.apply(this,arguments);};
  function withFull(fn){restore();full++;try{m2RenderLayout();return fn();}finally{full--;if(!full)m2RenderLayout();}}
- window.rafexViewportV248={prepare,visible:()=>visible,withFull,get exporting(){return full>0},get viewportOnly(){return viewportOnly&&full===0},restore,schedule,get scene(){return !!scene;}};
+ window.rafexViewportV248={prepare,prepareDrag,visible:()=>visible,withFull,get exporting(){return full>0},get viewportOnly(){return viewportOnly&&full===0},restore,schedule,get scene(){return !!scene;}};
  const cache=new Map(),planRender=window.rafexRenderPlanV143;
  if(planRender)window.rafexRenderPlanV143=function(plan,options){const key=JSON.stringify([plan,options]);if(cache.has(key))return cache.get(key);const result=planRender(plan,options);if(cache.size>=256)cache.delete(cache.keys().next().value);cache.set(key,result);return result;};
  window.rafexLayoutBudgetV152={update:schedule,cache};
 
- function releaseScene(){if(scene){restore();schedule();}}
+ function releaseScene(){if(scene||state()?.drag?.viewportDetailIds){restore();schedule();}}
  document.addEventListener('pointerup',releaseScene,true);document.addEventListener('pointercancel',releaseScene,true);window.addEventListener('blur',restore);window.addEventListener('resize',()=>{restore();schedule();},{passive:true});bind();
 })();
