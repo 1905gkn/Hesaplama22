@@ -1,9 +1,15 @@
 export function manualPalletWeightsV398(rows,count){
-  const divisor=Math.max(1,Number(count)||1);
   return (rows||[]).map(row=>{
+    const divisor=Math.max(1,Number(row?.palletCount)||Number(count)||1);
     const value=row?.palletWeight!=null?Number(row.palletWeight):row?.weight!=null?Number(row.weight)/divisor:NaN;
     return Number.isFinite(value)&&value>=0?value:null;
   });
+}
+
+export function recountManualPalletRowsV398(rows,previousCount,nextCount=previousCount){
+  if(!Array.isArray(rows))return rows;
+  const count=Math.max(1,Number(nextCount)||1),weights=manualPalletWeightsV398(rows,previousCount);
+  return rows.map((row,i)=>weights[i]==null?{...row}:{...row,palletWeight:weights[i],palletCount:count,weight:weights[i]*count});
 }
 
 export function namePalletVariantsV398(rows){
@@ -19,7 +25,7 @@ export function namePalletVariantsV398(rows){
 export function transform(html){
   if(html.includes('data-manual-pallet-weight="v398"'))return transformVisibleWeightsV400(transformPerPalletInputV399(html));
   const replace=(a,b)=>{if(html.split(a).length!==2)throw Error('v398 HTML anchor '+a.slice(0,100));html=html.replace(a,b);};
-  const helper='<script data-manual-pallet-weight="v398">window.rafexManualPalletWeightsV398='+manualPalletWeightsV398.toString()+';window.rafexNamePalletVariantsV398='+namePalletVariantsV398.toString()+';</script>';
+  const helper='<script data-manual-pallet-weight="v398">(()=>{const manualPalletWeightsV398='+manualPalletWeightsV398.toString()+';window.rafexManualPalletWeightsV398=manualPalletWeightsV398;window.rafexRecountManualPalletRowsV398='+recountManualPalletRowsV398.toString()+';window.rafexNamePalletVariantsV398='+namePalletVariantsV398.toString()+';})();</script>';
   html=html.replace('</head>',helper+'</head>');
   replace('return {...o,traverseBottoms:[],traverseHeights:[],palletHeights:[],levelClearances:[],','return {...o,palletWeights:[],traverseBottoms:[],traverseHeights:[],palletHeights:[],levelClearances:[],');
   replace('const selected=rows.slice(0,o.levels);','const selected=rows.slice(0,o.levels);\n  o.palletWeights=window.rafexManualPalletWeightsV398(selected,o.palletCount);');
@@ -50,8 +56,8 @@ export function transformPerPalletInputV399(html){
   replace(" dialog.innerHTML='<h3>'+ (kind==='tunnel'", " dialog.dataset.palletCount=String(o.palletCount);\n dialog.innerHTML='<h3>'+ (kind==='tunnel'");
   replace('Kat ağırlığı bir sıradaki katın toplam yüküdür.','Her kata palet başına ağırlık girin (kg/palet).');
   replace("+levelName+' ağırlığı (kg)<input data-weight", "+levelName+' palet ağırlığı (kg/palet)<input data-weight");
-  replace("(r.weight??weight)","(r.palletWeight??(r.weight!=null?Number(r.weight)/Math.max(1,Number(o.palletCount)||1):weight))");
-  const from="weight:Number(row.querySelector('[data-weight]').value),palletHeight:",to="weight:Number(row.querySelector('[data-weight]').value)*Math.max(1,Number(o.palletCount)||1),palletHeight:";
+  replace("(r.weight??weight)","(window.rafexManualPalletWeightsV398([r],o.palletCount)[0]??weight)");
+  const from="weight:Number(row.querySelector('[data-weight]').value),palletHeight:",to="weight:Number(row.querySelector('[data-weight]').value)*Math.max(1,Number(o.palletCount)||1),palletWeight:Number(row.querySelector('[data-weight]').value),palletCount:Math.max(1,Number(o.palletCount)||1),palletHeight:";
   if(html.split(from).length!==3)throw Error('v399 manual collectors must include save and height preview');html=html.replaceAll(from,to);
   replace("load=Number(loadRow?.querySelector('[data-weight]')?.value)||0;const found=choices('normal',width,load)","load=(Number(loadRow?.querySelector('[data-weight]')?.value)||0)*Math.max(1,Number(dialog.dataset.palletCount)||1);const found=choices('normal',width,load)");
   return html.replace('</head>','<meta data-per-pallet-input="v399" name="rafex-manual-weight-unit" content="kg/palet"></head>');
