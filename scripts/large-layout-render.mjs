@@ -87,14 +87,74 @@ export function nearestRackCenter(points, source) {
   return nearest;
 }
 
+export function obstacleEdgeDistance(origin,direction,a,b) {
+  const dx=b.x-a.x,dy=b.y-a.y,ox=a.x-origin.x,oy=a.y-origin.y;
+  const cross=direction.x*dy-direction.y*dx;
+  if(Math.abs(cross)<1e-9){
+    if(Math.abs(ox*direction.y-oy*direction.x)>1e-8)return Infinity;
+    const first=ox*direction.x+oy*direction.y;
+    const last=first+dx*direction.x+dy*direction.y;
+    return Math.max(first,last)<0?Infinity:Math.max(0,Math.min(first,last));
+  }
+  const along=(ox*dy-oy*dx)/cross,edge=(ox*direction.y-oy*direction.x)/cross;
+  return edge>=-1e-9&&edge<=1+1e-9&&along>=-1e-9?Math.max(0,along):Infinity;
+}
+
+export function obstacleRectDistance(origin,direction,rect,overhang=0) {
+  const cx=Number(rect.x)+Number(rect.w)/2,cy=Number(rect.y)+Number(rect.h)/2,angle=(Number(rect.angle)||0)*Math.PI/180;
+  const cos=Math.cos(angle),sin=Math.sin(angle),ox=origin.x-cx,oy=origin.y-cy;
+  const axes=[
+    [ox*cos+oy*sin,direction.x*cos+direction.y*sin,Number(rect.w)/2+overhang],
+    [-ox*sin+oy*cos,-direction.x*sin+direction.y*cos,Number(rect.h)/2]
+  ];
+  let near=0,far=Infinity;
+  for(const [pos,speed,half] of axes){
+    if(!(half>0)||!Number.isFinite(pos))return Infinity;
+    if(Math.abs(speed)<1e-9){
+      if(Math.abs(pos)>half+1e-9)return Infinity;
+      continue;
+    }
+    const a=(-half-pos)/speed,b=(half-pos)/speed;
+    near=Math.max(near,Math.min(a,b));
+    far=Math.min(far,Math.max(a,b));
+    if(near>far+1e-9)return Infinity;
+  }
+  return near;
+}
+
 export function addRackCenterGuide(html) {
   if(html.includes('function m2PaintRackCenterGuide('))return html;
   const replace=(before,after)=>{
     if(!html.includes(before))throw Error('Rack center guide anchor missing: '+before);
     html=html.replace(before,()=>after);
   };
-  replace('      function m2PaintSelectionV148(rackId){',nearestRackCenter.toString()+`
-      let m2CenterGuide=null,m2CenterRackRevision=-1,m2RackCenters=[];
+  replace('      function m2PaintSelectionV148(rackId){',[nearestRackCenter,obstacleEdgeDistance,obstacleRectDistance].map(fn=>fn.toString()).join('\n')+`
+      let m2CenterGuide=null,m2CenterRackRevision=-1,m2RackCenters=[],m2GuideObstacles=[];
+      function m2FirstGuideObstacle(origin,direction,limit,walls){
+        let distance=Infinity;
+        const consider=value=>{if(value<=limit+1e-8&&value<distance)distance=value;};
+        for(const {a,b} of walls.segments)consider(obstacleEdgeDistance(origin,direction,a,b));
+        for(const obstacle of m2GuideObstacles){
+          if(obstacle.rackId!=null&&Number(obstacle.rackId)===origin.id)continue;
+          const polygon=obstacle.cadImported&&window.rafexCadGeometryV362?.points(obstacle);
+          if(polygon?.length>=3){
+            for(let i=0;i<polygon.length;i++)consider(obstacleEdgeDistance(origin,direction,polygon[i],polygon[(i+1)%polygon.length]));
+          }else consider(obstacleRectDistance(origin,direction,obstacle));
+        }
+        if(Number.isFinite(limit)&&distance!==0){
+          const stop=Math.min(limit,distance),endX=origin.x+stop*direction.x,endY=origin.y+stop*direction.y;
+          const cellSize=m2PerfSpatialTable.cellSize;
+          const cellCount=(Math.abs(endX-origin.x)/cellSize+2)*(Math.abs(endY-origin.y)/cellSize+2);
+          const candidates=cellCount>m2EditingIndex.records.size?m2EditingIndex.records.values():
+            m2IndexedViewportEntries({left:Math.min(origin.x,endX)-.001,right:Math.max(origin.x,endX)+.001,
+              top:Math.min(origin.y,endY)-.001,bottom:Math.max(origin.y,endY)+.001});
+          for(const {rack} of candidates){
+            if(Number(rack.id)===origin.id||rack.staged)continue;
+            consider(obstacleRectDistance(origin,direction,rack,m2RackVisualSideOverhang(rack)));
+          }
+        }
+        return Number.isFinite(distance)?{x:origin.x+distance*direction.x,y:origin.y+distance*direction.y,distance}:null;
+      }
       function m2PaintRackCenterGuide(layer,id){
         function clear(){m2CenterGuide?.remove();m2CenterGuide=null;}
         const state=m2LayoutState,drag=state.drag,scale=Number(state.scale);
@@ -108,6 +168,7 @@ export function addRackCenterGuide(html) {
           m2RackCenters=Array.from(m2EditingIndex.records.values(),record=>record.rack)
             .filter(rack=>!rack.staged).map(center).filter(point=>Number.isFinite(point.x)&&Number.isFinite(point.y))
             .sort((a,b)=>a.x-b.x||a.id-b.id);
+          m2GuideObstacles=m2LayoutSymbols.filter(symbol=>symbol.type==='column'||symbol.type==='barrier'||symbol.blocking);
           m2CenterRackRevision=revision;
         }
         const a=center(source);
@@ -115,15 +176,27 @@ export function addRackCenterGuide(html) {
         const ids=m2MultiSelect.rackIds;
         const otherId=ids.size===2&&ids.has(source.id)?[...ids].find(value=>value!==source.id):null;
         const other=otherId==null?null:m2IndexedRackById(otherId);
-        const b=other?center(other):nearestRackCenter(m2RackCenters,a);
-        if(!b||!Number.isFinite(b.x)||!Number.isFinite(b.y)){clear();return;}
-        const key=[revision,scale,a.id,b.id].join(':');
+        const target=other?center(other):nearestRackCenter(m2RackCenters,a);
+        const walls=m2PerfWallGeometryTable(),key=[revision,walls.version,scale,a.id,target?.id].join(':');
         if(m2CenterGuide?.parentNode===layer&&m2CenterGuide.dataset.signature===key)return;
+        let b=null;
+        if(target){
+          const dx=target.x-a.x,dy=target.y-a.y,limit=Math.hypot(dx,dy);
+          if(limit>0)b=m2FirstGuideObstacle(a,{x:dx/limit,y:dy/limit},limit,walls);
+          else if(limit===0)b={...a,distance:0};
+        }else{
+          const angle=(Number(source.angle)||0)*Math.PI/180,cos=Math.cos(angle),sin=Math.sin(angle);
+          for(const direction of [{x:cos,y:sin},{x:-cos,y:-sin},{x:-sin,y:cos},{x:sin,y:-cos}]){
+            const hit=m2FirstGuideObstacle(a,direction,Infinity,walls);
+            if(hit&&(!b||hit.distance<b.distance))b=hit;
+          }
+        }
         clear();
+        if(!b)return;
         const g=document.createElementNS('http://www.w3.org/2000/svg','g');
-        const mm=Math.round(Math.hypot(b.x-a.x,b.y-a.y)/scale),label='Merkezden merkeze · '+fmt(mm)+' mm';
-        g.dataset.signature=key;g.dataset.rackCenterDistance=String(mm);g.dataset.rackCenterFrom=String(a.id);g.dataset.rackCenterTo=String(b.id);
-        g.setAttribute('pointer-events','none');g.setAttribute('role','img');g.setAttribute('aria-label',label);
+        const mm=Math.round(b.distance/scale),label=fmt(mm)+' mm';
+        g.dataset.signature=key;g.dataset.rackCenterDistance=String(mm);g.dataset.rackCenterFrom=String(a.id);
+        g.setAttribute('pointer-events','none');g.setAttribute('role','img');g.setAttribute('aria-label','İlk engele olan mesafe '+label);
         g.innerHTML='<line x1="'+a.x+'" y1="'+a.y+'" x2="'+b.x+'" y2="'+b.y+'" stroke="#1064a5" stroke-width="2" stroke-dasharray="5 3" vector-effect="non-scaling-stroke"/>'
           +'<circle cx="'+a.x+'" cy="'+a.y+'" r="3" fill="#1064a5" stroke="#fff" vector-effect="non-scaling-stroke"/>'
           +'<circle cx="'+b.x+'" cy="'+b.y+'" r="3" fill="#1064a5" stroke="#fff" vector-effect="non-scaling-stroke"/>'
@@ -725,8 +798,9 @@ export function retainLayoutEdits(html) {
         const bounds=add?m2RackBounds(rack):m2EditingIndex.records.get(id).bounds;
         const gap=add?m2GapBoundsV346(rack):m2EditingIndex.records.get(id).gap;
         const angle=(Number(rack.angle)||0)*Math.PI/180;
-        const halfW=(Math.abs(Math.cos(angle))*rack.w+Math.abs(Math.sin(angle))*rack.h)/2;
-        const halfH=(Math.abs(Math.sin(angle))*rack.w+Math.abs(Math.cos(angle))*rack.h)/2;
+        const width=rack.w+2*m2RackVisualSideOverhang(rack);
+        const halfW=(Math.abs(Math.cos(angle))*width+Math.abs(Math.sin(angle))*rack.h)/2;
+        const halfH=(Math.abs(Math.sin(angle))*width+Math.abs(Math.cos(angle))*rack.h)/2;
         const hit=add?{left:Math.min(bounds.left,bounds.cx-halfW),right:Math.max(bounds.right,bounds.cx+halfW),
           top:Math.min(bounds.top,bounds.cy-halfH),bottom:Math.max(bounds.bottom,bounds.cy+halfH)}:m2EditingIndex.records.get(id).hit;
         const cell=table.cellSize;
@@ -779,7 +853,9 @@ export function retainLayoutEdits(html) {
         m2EditingIndex.racks=racks;
         racks.forEach((rack,order)=>{live.add(rack.id);m2UpdateIndexedRack(rack);m2EditingIndex.records.get(rack.id).order=order;});
         for(const [id,record] of m2EditingIndex.records)if(!live.has(id)){m2IndexRack(record.rack,false);m2EditingIndex.revision++;}
-        const symbolRevision=JSON.stringify(m2LayoutSymbols.map(s=>[s.id,s.type,s.x,s.y,s.w,s.h,s.angle,s.blocking]));
+        const symbolRevision=JSON.stringify(m2LayoutSymbols.map(s=>[
+          s.id,s.type,s.x,s.y,s.w,s.h,s.angle,s.blocking,s.rackId,s.cadImported,s.cadElement?.points
+        ]));
         if(symbolRevision!==m2EditingIndex.symbolRevision){
           m2EditingIndex.symbolRevision=symbolRevision;
           m2EditingIndex.revision++;
