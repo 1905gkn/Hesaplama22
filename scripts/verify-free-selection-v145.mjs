@@ -47,6 +47,9 @@ const result=c.separate(joined,[2]);assert.equal(result.count,1);assert.equal(jo
 assert.equal(joined[1].freePlacement,true);assert.equal(joined[1].locked,false);assert.equal(joined[0].joinGroup,'group');
 assert.equal(joined[1].typeName,'A','separation must not rename the type');
 assert.equal(c.separate(joined,[2]).count,0,'separation is idempotent');
+const legacy=[{id:11,sharedFootWith:'12'},{id:12}];
+assert.equal(c.separate(legacy,[11,12]).count,2,'Resolve both ends before changing a legacy shared-foot link');
+assert(legacy.every(rack=>rack.independentBlock&&rack.sharedFootWith==null));
 // A click selection remains enabled until Escape; clicking twice toggles just one id.
 const listeners={},nodes=new Map(),selection={racks:[rack(1,0),rack(2,100),rack(3,200)],selected:null};
 const page={dataset:{rafexCommonActive:'1'},classList:{contains:()=>false}};
@@ -55,7 +58,7 @@ let renders=0,undo=0,frames=0,observe,observedRoot;
 const runtime=vm.createContext({window:null,document:doc,MutationObserver:class{
   constructor(callback){observe=callback;}
   observe(root){observedRoot=root;}
-},requestAnimationFrame:fn=>{frames++;fn();},queueMicrotask:fn=>fn(),m2LayoutState:selection,m2MultiSelect:{rackIds:new Set(),symbolIds:new Set()},m2RenderLayout:()=>renders++,m2ClearAllSelections(){runtime.m2MultiSelect.rackIds.clear();selection.selected=null},m2PushUndo:()=>undo++,m2NormalizeJoinComponents(){},m2OpenCustomizeModal(){},m2ApplyRackCustomization(){}});
+},requestAnimationFrame:fn=>{frames++;fn();},queueMicrotask:fn=>fn(),m2LayoutState:selection,m2MultiSelect:{rackIds:new Set(),symbolIds:new Set()},m2RenderLayout:()=>renders++,m2RenderLayoutProductList(){},m2ClearAllSelections(){runtime.m2MultiSelect.rackIds.clear();selection.selected=null},m2PushUndo:()=>undo++,m2NormalizeJoinComponents(){},m2OpenCustomizeModal(){},m2ApplyRackCustomization(){}});
 runtime.window=runtime;runtime.RafexSelectionCoreV145=c;
 runtime.addEventListener=(name,fn)=>listeners[name]=fn;
 vm.runInContext(fs.readFileSync(new URL('free-selection-runtime-v145.js',import.meta.url),'utf8'),runtime);
@@ -72,4 +75,11 @@ key('q');click(1);click(3);assert.deepEqual([...runtime.m2MultiSelect.rackIds],[
 click(1);assert.deepEqual([...runtime.m2MultiSelect.rackIds],[3]);click(2);assert.deepEqual([...runtime.m2MultiSelect.rackIds],[3,2]);
 key('Escape');assert.equal(runtime.m2MultiSelect.rackIds.size,0);click(1);assert.equal(runtime.m2MultiSelect.rackIds.size,0);
 assert(renders>0);assert.equal(undo,0,'selection alone must not alter undo history');
+const separateButton={disabled:true};nodes.set('m2SeparateRackButton',separateButton);
+selection.selected=2;runtime.rafexSyncSeparateButtonV145();
+assert.equal(separateButton.disabled,false,'Fast selection enables Ayır for a joined rack');
+const beforeSeparate=renders;runtime.m2SeparateSelectedRack();
+assert.equal(undo,1);
+assert.equal(renders,beforeSeparate+1,'Ayır repaints changed geometry and shared feet');
+assert.equal(separateButton.disabled,true);
 console.log('PASS: five-system selected-only updates, identity isolation, deep copies, separation, Ctrl+Q click toggle and Escape.');

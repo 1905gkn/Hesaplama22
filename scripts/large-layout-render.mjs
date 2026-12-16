@@ -65,7 +65,81 @@ export function optimizeLargeLayout(html) {
   replace('m2SyncAttachedProtections();dialog.close();m2RenderLayout();m2RefreshActiveReport();',
     'm2SyncAttachedProtections();dialog.close();m2RenderLayout();');
   const indexed=limitLayoutClickWork(addCanvasLayoutTrial(addGroupPlacementWorker(cacheLayoutInventory(reduceFreeLayoutWork(retainSelectionPreview(retainLayoutEdits(shareLayoutPlanGeometry(removeInvisiblePlanLines(html)))))))));
-  return restoreEnteringRackDetails(indexed);
+  return addRackCenterGuide(restoreEnteringRackDetails(indexed));
+}
+
+export function nearestRackCenter(points, source) {
+  let lower=0,upper=points.length;
+  while(lower<upper){
+    const mid=(lower+upper)>>>1;
+    if(points[mid].x<source.x)lower=mid+1;else upper=mid;
+  }
+  let left=lower-1,right=lower,nearest=null,best=Infinity;
+  while(left>=0||right<points.length){
+    const before=left>=0?source.x-points[left].x:Infinity;
+    const after=right<points.length?points[right].x-source.x:Infinity;
+    if(Math.min(before,after)**2>best)break;
+    const point=before<=after?points[left--]:points[right++];
+    if(point.id===source.id)continue;
+    const squared=(point.x-source.x)**2+(point.y-source.y)**2;
+    if(squared<best||(squared===best&&point.id<nearest?.id)){best=squared;nearest=point;}
+  }
+  return nearest;
+}
+
+export function addRackCenterGuide(html) {
+  if(html.includes('function m2PaintRackCenterGuide('))return html;
+  const replace=(before,after)=>{
+    if(!html.includes(before))throw Error('Rack center guide anchor missing: '+before);
+    html=html.replace(before,()=>after);
+  };
+  replace('      function m2PaintSelectionV148(rackId){',nearestRackCenter.toString()+`
+      let m2CenterGuide=null,m2CenterRackRevision=-1,m2RackCenters=[];
+      function m2PaintRackCenterGuide(layer,id){
+        function clear(){m2CenterGuide?.remove();m2CenterGuide=null;}
+        const state=m2LayoutState,drag=state.drag,scale=Number(state.scale);
+        if(!layer||id==null||!(scale>0)||drag&&!drag.pendingSelectionV148||window.rafexViewportV248?.exporting){clear();return;}
+        if(!m2EditingIndexReady(state.racks)){clear();return;}
+        const source=m2IndexedRackById(id);
+        if(!source){clear();return;}
+        const center=rack=>({id:Number(rack.id),x:Number(rack.x)+Number(rack.w)/2,y:Number(rack.y)+Number(rack.h)/2});
+        const revision=m2EditingIndex.revision;
+        if(m2CenterRackRevision!==revision){
+          m2RackCenters=Array.from(m2EditingIndex.records.values(),record=>record.rack)
+            .filter(rack=>!rack.staged).map(center).filter(point=>Number.isFinite(point.x)&&Number.isFinite(point.y))
+            .sort((a,b)=>a.x-b.x||a.id-b.id);
+          m2CenterRackRevision=revision;
+        }
+        const a=center(source);
+        if(!Number.isFinite(a.x)||!Number.isFinite(a.y)){clear();return;}
+        const ids=m2MultiSelect.rackIds;
+        const otherId=ids.size===2&&ids.has(source.id)?[...ids].find(value=>value!==source.id):null;
+        const other=otherId==null?null:m2IndexedRackById(otherId);
+        const b=other?center(other):nearestRackCenter(m2RackCenters,a);
+        if(!b||!Number.isFinite(b.x)||!Number.isFinite(b.y)){clear();return;}
+        const key=[revision,scale,a.id,b.id].join(':');
+        if(m2CenterGuide?.parentNode===layer&&m2CenterGuide.dataset.signature===key)return;
+        clear();
+        const g=document.createElementNS('http://www.w3.org/2000/svg','g');
+        const mm=Math.round(Math.hypot(b.x-a.x,b.y-a.y)/scale),label='Merkezden merkeze · '+fmt(mm)+' mm';
+        g.dataset.signature=key;g.dataset.rackCenterDistance=String(mm);g.dataset.rackCenterFrom=String(a.id);g.dataset.rackCenterTo=String(b.id);
+        g.setAttribute('pointer-events','none');g.setAttribute('role','img');g.setAttribute('aria-label',label);
+        g.innerHTML='<line x1="'+a.x+'" y1="'+a.y+'" x2="'+b.x+'" y2="'+b.y+'" stroke="#1064a5" stroke-width="2" stroke-dasharray="5 3" vector-effect="non-scaling-stroke"/>'
+          +'<circle cx="'+a.x+'" cy="'+a.y+'" r="3" fill="#1064a5" stroke="#fff" vector-effect="non-scaling-stroke"/>'
+          +'<circle cx="'+b.x+'" cy="'+b.y+'" r="3" fill="#1064a5" stroke="#fff" vector-effect="non-scaling-stroke"/>'
+          +'<text x="'+((a.x+b.x)/2)+'" y="'+((a.y+b.y)/2-9)+'" text-anchor="middle" font-size="12" font-weight="800" fill="#104875" stroke="#fff" stroke-width="4" paint-order="stroke" stroke-linejoin="round">'+label+'</text>';
+        layer.appendChild(g);m2CenterGuide=g;
+      }
+      function m2PaintSelectionV148(rackId){`);
+  replace('window.rafexFitNameplatesV136?.(Array.from(changedV148));}',
+    'window.rafexFitNameplatesV136?.(Array.from(changedV148));} window.rafexSyncSeparateButtonV145?.();m2PaintRackCenterGuide(layer,rackId);');
+  replace('m2PerfRefreshLayoutDomTable(layer);\n        const symbolsV135=',
+    'm2PerfRefreshLayoutDomTable(layer);\n        window.rafexSyncSeparateButtonV145?.();\n        const symbolsV135=');
+  replace('window.rafexDimensionLayoutV499?.(layer);\n        const areaDimsButton',
+    'window.rafexDimensionLayoutV499?.(layer);\n        m2PaintRackCenterGuide(layer,m2LayoutState.selected);\n        const areaDimsButton');
+  replace('drag.pendingSelectionV148=false;m2PushFastDragUndo(drag);',
+    'drag.pendingSelectionV148=false;m2PaintRackCenterGuide(null,null);m2PushFastDragUndo(drag);');
+  return html;
 }
 
 export function restoreEnteringRackDetails(html){

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {runtime as historyPaint} from './patch-history-open-v271.mjs';
+import {nearestRackCenter} from './large-layout-render.mjs';
 
 const source = fs.readFileSync(new URL('./large-layout-render.mjs', import.meta.url), 'utf8');
 const start = source.indexOf('const m2EditingIndex={');
@@ -10,6 +11,15 @@ assert(start >= 0 && end > start);
 const racks = Array.from({ length: 1216 }, (_, id) => ({
   id: id + 1, x: id % 32 * 32, y: Math.floor(id / 32) * 20, w: 12, h: 8, angle: 0
 }));
+const centers=racks.map(rack=>({id:rack.id,x:rack.x+rack.w/2,y:rack.y+rack.h/2})).sort((a,b)=>a.x-b.x);
+const distance=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2;
+for(const point of centers.filter((_,i)=>i%19===0)){
+  const expected=centers.filter(other=>other!==point).sort((a,b)=>distance(a,point)-distance(b,point)||a.id-b.id)[0];
+  assert.equal(nearestRackCenter(centers,point),expected);
+}
+const offset=[{id:2,x:10,y:12},{id:3,x:20,y:0}];
+assert.equal(nearestRackCenter(offset,{id:1,x:0,y:0}),offset[0],'Nearest comparison includes diagonal centers');
+assert.equal(nearestRackCenter([offset[0]],offset[0]),null,'A rack never measures to itself');
 let geometryReads = 0;
 const context = vm.createContext({
   m2LayoutState: { racks }, m2LayoutSymbols: [],
