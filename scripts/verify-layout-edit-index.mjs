@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {runtime as historyPaint} from './patch-history-open-v271.mjs';
-import {nearestRackCenter} from './large-layout-render.mjs';
+import {nearestRackCenter,obstacleEdgeDistance,obstacleRectDistance} from './large-layout-render.mjs';
 
 const source = fs.readFileSync(new URL('./large-layout-render.mjs', import.meta.url), 'utf8');
 const start = source.indexOf('const m2EditingIndex={');
@@ -20,11 +20,20 @@ for(const point of centers.filter((_,i)=>i%19===0)){
 const offset=[{id:2,x:10,y:12},{id:3,x:20,y:0}];
 assert.equal(nearestRackCenter(offset,{id:1,x:0,y:0}),offset[0],'Nearest comparison includes diagonal centers');
 assert.equal(nearestRackCenter([offset[0]],offset[0]),null,'A rack never measures to itself');
+const origin={x:0,y:0},right={x:1,y:0};
+assert.equal(obstacleRectDistance(origin,right,{x:12,y:-2,w:8,h:4}),12,'Measure to the front edge of a rack');
+assert.equal(obstacleRectDistance(origin,right,{x:12,y:3,w:8,h:4}),Infinity,'Ignore an obstacle outside the measurement line');
+const tilted=obstacleRectDistance(origin,right,{x:12,y:-2,w:8,h:4,angle:45});
+assert(Math.abs(tilted-(16-2*Math.SQRT2))<1e-8,'Use the real rotated edge');
+assert.equal(obstacleEdgeDistance(origin,right,{x:6,y:-2},{x:10,y:2}),8,'Intersect a diagonal CAD wall');
+assert.equal(obstacleEdgeDistance(origin,right,{x:3,y:0},{x:6,y:0}),3,'Measure to the start of a wall along the ray');
+assert.equal(obstacleEdgeDistance(origin,right,{x:-5,y:-2},{x:-5,y:2}),Infinity,'Ignore a wall behind the selected block');
 let geometryReads = 0;
 const context = vm.createContext({
   m2LayoutState: { racks }, m2LayoutSymbols: [],
   m2PerfSpatialTable: { grid: new Map(), rackById: new Map(), cellSize: 120 },
   m2PerfDistanceIndex: { cellSize: 50 },
+  m2RackVisualSideOverhang: () => 0,
   m2PerfRackGeometryKey: rack => [rack.x, rack.y, rack.w, rack.h, rack.angle].join('|'),
   m2PerfDistanceCellKey: (x, y) => x + ':' + y,
   m2RackBounds(rack) {
