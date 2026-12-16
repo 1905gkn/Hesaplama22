@@ -71,8 +71,9 @@
   function open(id){
     const rack=racks().find(r=>Number(r.id)===Number(id));if(!rack)return;
     const selected=chosen(),targets=selected.length>1 && selected.some(r=>r.id===rack.id)?selected:[rack];
-    if(targets.length>1 && !targets.every(r=>core.sameType(rack,r))){status('Toplu özelleştirme için aynı raf tipindeki blokları seç.');return;}
-    batch={sourceId:rack.id,ids:targets.map(r=>r.id),before:core.clone(racks())};
+    const mixedTypes=targets.some(r=>!core.sameType(rack,r));
+    if(mixedTypes && !targets.every(r=>core.system(r)==='b2b')){status('Toplu özelleştirme için aynı raf tipindeki blokları seç.');return;}
+    batch={sourceId:rack.id,ids:targets.map(r=>r.id),before:core.clone(racks()),mixedTypes};
     document.querySelectorAll('.rafex-mr-batch-fields').forEach(node=>node.remove());
     const result=baseOpen.call(this,id);
     if(core.system(rack)==='mr' && targets.length>1)setupMrBatch(rack);
@@ -80,7 +81,7 @@
     if(modal){
       let note=modal.querySelector('.rafex-batch-note-v145');
       if(!note){note=document.createElement('p');note.className='rafex-batch-note-v145';(modal.querySelector('aside,.rsv115-fields')||modal.firstElementChild).prepend(note);}
-      note.textContent=targets.length>1?targets.length+' seçili blok düzenleniyor. Değişiklikler yalnızca bu bloklara uygulanır.':'Yalnızca seçilen blok düzenleniyor.';
+      note.textContent=mixedTypes?targets.length+' blok seçili. Ortak bir kayıtlı raf tipi seç.':targets.length>1?targets.length+' seçili blok düzenleniyor. Değişiklikler yalnızca bu bloklara uygulanır.':'Yalnızca seçilen blok düzenleniyor.';
     }
     return result;
   }
@@ -99,8 +100,13 @@
     if(picking)ids=new Set(context.ids);
     render();status(context.ids.length+' seçili blok güncellendi. Seçilmeyen blok ölçüleri ve ortak ayak/tünel hizası korunuyor.');
   }
+  window.rafexCustomizeTargetsV145=sourceId=>batch?.sourceId===sourceId?batch.ids.slice():[sourceId];
+  window.rafexCompleteTypeChangeV145=()=>{batch=null;syncSelection();syncUi();};
   const baseApply=window.m2ApplyRackCustomization;
-  function apply(){const result=baseApply.apply(this,arguments);finish(byId('m2CustomizeModal'));return result;}
+  function apply(){
+    if(batch?.mixedTypes){alert('Seçili bloklar için Tipini Değiştir alanından bir raf tipi seç.');return;}
+    const result=baseApply.apply(this,arguments);finish(byId('m2CustomizeModal'));return result;
+  }
   const baseExtend=window.m2CommitAutoFillGuide;
   function extend(){
     let draft=null,before=null;try{draft=m2AutoFillDraft?{sourceId:m2AutoFillDraft.rackId,direction:m2AutoFillDraft.direction||1}:null;before=draft?core.clone(racks()):null;}catch(_){}
