@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {createGroupSolver} from '../client/group-placement-worker.mjs';
-import {wallCuts559} from './target-placement-v559.mjs';
+import {wallCuts559,wallCutSegment559} from './target-placement-v559.mjs';
 
 export function optimizeLargeLayout(html) {
   const replace=(before,after)=>{
@@ -490,7 +490,7 @@ export function addGroupPlacementWorker(html){
 }
 
 export function groupPlacementWorkerSource(){
-  return createGroupSolver.toString()+'\n'+wallCuts559.toString()+`
+  return createGroupSolver.toString()+'\n'+wallCutSegment559.toString()+'\n'+wallCuts559.toString()+`
 let solver;
 self.onmessage=({data})=>{
  if(data.geometry){solver=createGroupSolver(data.geometry,wallCuts559);return;}

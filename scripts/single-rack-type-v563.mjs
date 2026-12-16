@@ -26,11 +26,16 @@ export function transform(html){
       return replacement;
     });
     if(changed.size)reflowJoinedArea(area,previous,changed);
-    validateReplacementArea(area,previous,new Set([...ids,...changed]),true);
+    const wallWarnings=validateReplacementArea(area,previous,new Set([...ids,...changed]),true,true);
     const history=m2UndoHistory.slice(),undo={label:'Blok tipini '+source.name+' yap',replaceTypeV319:{owner,areas:oldAreas,types:clone(types),excluded:clone(window.rafexProjectIdentityV133?.excludedRackTypes||[])}};
     window.rafexReplaceAreaDocumentV319(next,owner);m2UndoHistory=[...history,undo].slice(-30);m2UpdateUndoButton();
     m2LayoutState.selected=rackId;window.rafexCompleteTypeChangeV145?.();window.__rafexFreeOutputDirty=true;m2RenderLayout();m2RefreshActiveReport?.();
-    status(ids.size+' seçili blok '+source.name+' tipine dönüştürüldü.');return area.layout.racks.find(r=>r.id===rackId);
+    if(wallWarnings.length){
+      const selectedId=m2LayoutState.selected;
+      m2LayoutState.selected=wallWarnings[0];window.rafexFocusSelectedRackV126?.();m2LayoutState.selected=selectedId;
+      status(ids.size+' blok '+source.name+' tipine dönüştürüldü. '+wallWarnings.length+' blokta duvar uyarısı planda kırmızıyla gösteriliyor.');
+    }else status(ids.size+' seçili blok '+source.name+' tipine dönüştürüldü.');
+    return area.layout.racks.find(r=>r.id===rackId);
   };
 `+anchor);
  const code=`/* single-rack-type-v563 */(()=>{
