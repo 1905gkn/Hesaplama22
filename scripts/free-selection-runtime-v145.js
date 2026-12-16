@@ -51,8 +51,6 @@
     syncSeparateButton();
     const report=byId('m2ReportType');if(report){report.value='corporate';report.closest('label')?.setAttribute('hidden','');}
     const hint=byId('rafexProjectGateHintV134');if(hint?.textContent.includes('aşağıdaki Kayıtlı Projeler'))hint.textContent='Başlamak için proje adını yazıp Yeni proje aç düğmesine bas. Kayıtlı projelerini Proje Geçmişi düğmesinden açabilirsin.';
-    const svg=byId('m2LayoutSvg');
-    if(picking && svg)svg.querySelectorAll('[data-rack] > .m2-layout-rack').forEach(rect=>rect.classList.toggle('selected',ids.has(Number(rect.parentElement.dataset.rack))));
   }
   function schedule(){if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;syncUi();});}
   function separate(){

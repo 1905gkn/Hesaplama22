@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
+import {installPickingGesture} from './patch-selection-motion-v267.mjs';
 const context=vm.createContext({});
 vm.runInContext(fs.readFileSync(new URL('free-selection-core-v145.js',import.meta.url),'utf8'),context);
 const c=context.RafexSelectionCoreV145;
@@ -53,15 +54,23 @@ assert(legacy.every(rack=>rack.independentBlock&&rack.sharedFootWith==null));
 // A click selection remains enabled until Escape; clicking twice toggles just one id.
 const listeners={},nodes=new Map(),selection={racks:[rack(1,0),rack(2,100),rack(3,200)],selected:null};
 const page={dataset:{rafexCommonActive:'1'},classList:{contains:()=>false}};
-const doc={body:{},getElementById:id=>id==='page'?page:nodes.get(id),querySelector:()=>null,querySelectorAll:()=>[],addEventListener:(name,fn)=>listeners[name]=fn};
+const svg={};
+const doc={body:{},getElementById:id=>id==='page'?page:nodes.get(id),querySelector:()=>null,querySelectorAll:()=>[],elementsFromPoint:()=>[],addEventListener:(name,fn)=>listeners[name]=fn};
 let renders=0,undo=0,frames=0,observe,observedRoot;
 const runtime=vm.createContext({window:null,document:doc,MutationObserver:class{
   constructor(callback){observe=callback;}
   observe(root){observedRoot=root;}
 },requestAnimationFrame:fn=>{frames++;fn();},queueMicrotask:fn=>fn(),m2LayoutState:selection,m2MultiSelect:{rackIds:new Set(),symbolIds:new Set()},m2RenderLayout:()=>renders++,m2RenderLayoutProductList(){},m2ClearAllSelections(){runtime.m2MultiSelect.rackIds.clear();selection.selected=null},m2PushUndo:()=>undo++,m2NormalizeJoinComponents(){},m2OpenCustomizeModal(){},m2ApplyRackCustomization(){}});
 runtime.window=runtime;runtime.RafexSelectionCoreV145=c;
-runtime.addEventListener=(name,fn)=>listeners[name]=fn;
-vm.runInContext(fs.readFileSync(new URL('free-selection-runtime-v145.js',import.meta.url),'utf8'),runtime);
+runtime.addEventListener=(name,fn,capture)=>listeners[name+(capture?':capture':'')]=fn;
+runtime.m2SvgPoint=event=>({x:event.clientX,y:event.clientY});
+runtime.m2IndexedRackById=id=>selection.racks.find(rack=>rack.id===id);
+runtime.m2EditingIndexReady=()=>true;
+runtime.m2IndexedViewportEntries=()=>selection.racks.map(rack=>({rack}));
+runtime.m2QueueSelectionPreview=()=>{};
+const script=fs.readFileSync(new URL('free-selection-runtime-v145.js',import.meta.url),'utf8').replaceAll('\r\n','\n')
+  .replace('batch=null,scheduled=false;','batch=null,scheduled=false,pickPressV267=null;');
+vm.runInContext(installPickingGesture(script),runtime);
 assert.equal(observedRoot,page);
 observe([{addedNodes:[{nodeType:1,namespaceURI:'http://www.w3.org/2000/svg'},{nodeType:3}]}]);
 assert.equal(frames,0,'SVG rack redraws must not schedule toolbar work');
@@ -70,9 +79,26 @@ assert.equal(frames,0,'Unrelated page changes must not schedule toolbar work');
 observe([{addedNodes:[{nodeType:1,matches:selector=>selector.includes('.rack-tools') }]}]);
 assert.equal(frames,1,'Toolbar remount still schedules control synchronization');
 const key=k=>listeners.keydown({ctrlKey:k==='q',key:k,preventDefault(){},stopImmediatePropagation(){}});
-const click=id=>listeners.pointerdown({button:0,target:{closest:s=>s==='#m2LayoutSvg'?{}:{dataset:{rack:String(id)}}},preventDefault(){},stopImmediatePropagation(){}});
+function pointer(name,id,x=0,y=0){
+  let stopped=false;
+  const event={button:0,pointerId:1,clientX:x,clientY:y,
+    target:{closest:s=>s==='#m2LayoutSvg'?svg:id==null?null:{dataset:{rack:String(id)}}},
+    preventDefault(){},stopImmediatePropagation(){stopped=true;}};
+  listeners[name+':capture']?.(event);if(!stopped)listeners[name]?.(event);
+}
+const click=id=>{pointer('pointerdown',id);pointer('pointerup',id);};
 key('q');click(1);click(3);assert.deepEqual([...runtime.m2MultiSelect.rackIds],[1,3]);
 click(1);assert.deepEqual([...runtime.m2MultiSelect.rackIds],[3]);click(2);assert.deepEqual([...runtime.m2MultiSelect.rackIds],[3,2]);
+pointer('pointerdown',2);pointer('pointermove',2,4);pointer('pointerup',2,4);
+assert.deepEqual([...runtime.m2MultiSelect.rackIds],[3,2],'Short native drag must preserve selection');
+pointer('pointerdown',null,0,0);pointer('pointermove',null,65,50);
+assert(runtime.m2MultiSelect.active&&runtime.m2MultiSelect.start,'Dragging the background starts the scan');
+assert.deepEqual([...runtime.m2MultiSelect.rackIds],[3,2],'The box does not change selection while dragging');
+pointer('pointerup',null,65,50);
+assert.deepEqual([...runtime.m2MultiSelect.rackIds],[3,2,1],'The box adds each covered block to the current selection');
+assert.equal(runtime.m2MultiSelect.start,null);
+pointer('pointerdown',null,0,0);pointer('pointermove',null,90,90);pointer('pointercancel',null);
+assert.equal(runtime.m2MultiSelect.active,false);
 key('Escape');assert.equal(runtime.m2MultiSelect.rackIds.size,0);click(1);assert.equal(runtime.m2MultiSelect.rackIds.size,0);
 assert(renders>0);assert.equal(undo,0,'selection alone must not alter undo history');
 const separateButton={disabled:true};nodes.set('m2SeparateRackButton',separateButton);
@@ -82,4 +108,4 @@ const beforeSeparate=renders;runtime.m2SeparateSelectedRack();
 assert.equal(undo,1);
 assert.equal(renders,beforeSeparate+1,'Ayır repaints changed geometry and shared feet');
 assert.equal(separateButton.disabled,true);
-console.log('PASS: five-system selected-only updates, identity isolation, deep copies, separation, Ctrl+Q click toggle and Escape.');
+console.log('PASS: five-system selected-only updates, identity isolation, deep copies, separation, click toggle, box add, native drag and cancellation.');
