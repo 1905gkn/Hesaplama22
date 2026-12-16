@@ -676,7 +676,7 @@ export function retainLayoutEdits(html) {
         if(add){
           table.rackById.set(id,rack);
           m2EditingIndex.distanceBounds.set(distanceId,bounds);
-          m2EditingIndex.records.set(id,{rack,bounds,gap,hit,key:m2EditingRackKey(rack)});
+          m2EditingIndex.records.set(id,{rack,bounds,gap,hit,key:m2EditingRackKey(rack),topDetail:rack.rackDetail?.views?.top});
         }else{
           table.rackById.delete(id);
           m2EditingIndex.distanceBounds.delete(distanceId);
@@ -686,11 +686,14 @@ export function retainLayoutEdits(html) {
       function m2EditingRackKey(rack){
         const layout=rack.b2bLayout;
         return [m2PerfRackGeometryKey(rack),rack.staged,rack.joinGroup,m2LayoutState.rackGapBasis,
-          rack.railLength,layout?.rowCount,layout?.palletOverhang,layout?.frameDepth,layout?.palletDepth,layout?.rowGap].join('|');
+          rack.railLength,layout?.rowCount,layout?.palletOverhang,layout?.frameDepth,layout?.palletDepth,layout?.rowGap,
+          layout?.sectionWidth,rack.rafexMrRowCount,rack.footType,rack.footProfileKey,rack.footProfile,rack.typeName,rack.bays,
+          rack.widthMm,rack.hasExtra,rack.sharedFootWith,rack.sharedFootSide,rack.plan?.braces?.join(','),
+          rack.konsol?.spacing,rack.konsol?.count,rack.konsol?.side,rack.konsol?.doubleSided].join('|');
       }
       function m2UpdateIndexedRack(rack){
         const previous=m2EditingIndex.records.get(rack.id);
-        if(previous?.rack===rack&&previous.key===m2EditingRackKey(rack))return false;
+        if(previous?.rack===rack&&previous.topDetail===rack.rackDetail?.views?.top&&previous.key===m2EditingRackKey(rack))return false;
         if(previous)m2IndexRack(previous.rack,false);
         m2IndexRack(rack,true);
         m2EditingIndex.records.get(rack.id).order=previous?.order;
@@ -847,15 +850,15 @@ export function retainLayoutEdits(html) {
     'if(!indexed)(m2LayoutState.racks||[]).forEach((rack)=>{const box=m2RackBounds(rack);bounds.set(Number(rack.id),box);');
   replace('function refreshV428(){\n  refreshFrameV428=0;syncV428();m2RenderLayoutProductList();draw();',
     'let refreshedRevision=m2EditingIndex.revision;\n function refreshV428(){\n  refreshFrameV428=0;const revision=m2EditingIndex.revision;if(revision===refreshedRevision)return;refreshedRevision=revision;syncV428();m2RenderLayoutProductList();draw();');
-  replace('refs=m2LayoutState.racks.filter(r=>!ids.has(Number(r.id))&&!r.staged).flatMap(r=>rackEnds556(r));return drag.endpointsV556={origins,anchors,index:{x:index(refs,\'x\'),y:index(refs,\'y\')},x:null,y:null,version};',
-    `refs=()=>Array.from(m2EditingIndex.records.values(),entry=>entry.rack).filter(r=>!r.staged).flatMap(r=>rackEnds556(r));
+  replace('refs=m2LayoutState.racks.filter(r=>!ids.has(Number(r.id))&&!r.staged).flatMap(r=>physicalFootPoints556(r));return drag.endpointsV556={origins,anchors,index:{x:index(refs,\'x\'),y:index(refs,\'y\')},x:null,y:null,version};',
+    `refs=()=>Array.from(m2EditingIndex.records.values(),entry=>entry.rack).filter(r=>!r.staged).flatMap(r=>physicalFootPoints556(r));
     m2PerfBuildSpatialTable();
-    if(endpointIndexRevision!==m2EditingIndex.revision){
-      const points=refs();endpointIndex={x:index(points,'x'),y:index(points,'y')};endpointIndexRevision=m2EditingIndex.revision;
+    if(endpointIndexRevision!==m2EditingIndex.revision||endpointIndexCatalog!==m2SavedRackTypes){
+      const points=refs();endpointIndex={x:index(points,'x'),y:index(points,'y')};endpointIndexRevision=m2EditingIndex.revision;endpointIndexCatalog=m2SavedRackTypes;
     }
     return drag.endpointsV556={origins,anchors,index:endpointIndex,ids,x:null,y:null,version};`);
   replace(' function context(drag,rack){if(drag.endpointsV556)',
-    ' let endpointIndexRevision=-1,endpointIndex=null;\n function context(drag,rack){if(drag.endpointsV556)');
+    ' let endpointIndexRevision=-1,endpointIndexCatalog=null,endpointIndex=null;\n function context(drag,rack){if(drag.endpointsV556)');
   replace("nearestEnds556(ctx.index.x,ctx.anchors,raw,'x',scale,ctx.x,nearest),y=nearestEnds556(ctx.index.y,ctx.anchors,raw,'y',scale,ctx.y,nearest)",
     "nearestEnds556(ctx.index.x,ctx.anchors,raw,'x',scale,ctx.x,(g,p,a,s)=>nearest(g,p,a,s,null,ctx.ids)),y=nearestEnds556(ctx.index.y,ctx.anchors,raw,'y',scale,ctx.y,(g,p,a,s)=>nearest(g,p,a,s,null,ctx.ids))");
   replace('function nearest(groups,p,axis,scale,old){const cross=',
