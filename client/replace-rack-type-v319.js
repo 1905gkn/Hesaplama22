@@ -9,6 +9,7 @@
   };
   const compatible = (target, source) => system(target) === system(source) && rowCount(target) === rowCount(source);
   const key = entry => system(entry) + ':' + entry.id;
+  const wallReviewMarkup = new WeakMap();
   const status = text => { const node = document.getElementById('m2FloorStatus'); if (node) node.textContent = text; };
   function replaceRack(rack, drawing, target, scale) {
     const context = {};
@@ -165,7 +166,10 @@
       overlay.setAttribute('fill','none');
       layer.appendChild(overlay);
     }
-    if (overlay.innerHTML!==svg) overlay.innerHTML=svg;
+    if (wallReviewMarkup.get(overlay)!==svg) {
+      overlay.innerHTML=svg;
+      wallReviewMarkup.set(overlay,svg);
+    }
   }
 
   // Validate detached area copies before committing any catalog or layout changes.
