@@ -32,11 +32,20 @@ export function transform(html){
  if(!html.includes(same))throw Error('v178 customization comparison missing');
  html=html.replace(same,'const sameCustom=JSON.stringify(custom)===JSON.stringify(oldCustom)&&JSON.stringify(window.rafexManualCustomizeRowsV178?.()||[])===JSON.stringify(rack.b2b?.manualLevelSpecs||[]);');
  html=html.replace('String(rack.b2bLayout?.rowGap||200)','String(rack.b2bLayout?.rowGap??200)');
- const numberFields=':is(#m2CustomizeModal, #rafexManualHeightV121, #rafexLaneCustomizeV115, #deepLevels598, #rafexKonsolCustomizeV114) input[type="number"]';
+ const numberEditorIds=[
+  'm2CustomizeModal','rafexManualHeightV121','rafexLaneCustomizeV115','deepLevels598',
+  'rafexKonsolCustomizeV114','konsolLevelsDialog','rafexImportTypeEditorV198','rafexMrExtensionModal',
+ ];
+ const numberFields=[
+  `:is(${numberEditorIds.map(id=>'#'+id).join(', ')}) input[type="number"]`,
+  'input#b2bFloorPitchV242[type="number"]',
+ ];
+ const numberSpinners=numberFields.flatMap(selector=>['inner','outer'].map(part=>
+  `${selector}::-webkit-${part}-spin-button`
+ ));
  const css=`<style data-customize-ui="v178">
-${numberFields}{appearance:textfield}
-${numberFields}::-webkit-inner-spin-button,
-${numberFields}::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+${numberFields.join(',\n')}{appearance:textfield}
+${numberSpinners.join(',\n')}{-webkit-appearance:none;margin:0}
 #page #rafexTypeLetterScaleInputV65,#page #rafexTypeLetterContrastInputV65{width:70px!important;min-width:70px!important;flex:0 0 70px!important;padding:5px 7px!important;font-size:12px!important;box-sizing:border-box!important;text-align:center}
 #m2CustomizeModal #m2CustomizePalletVisibility{display:flex!important;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px!important;min-height:0!important;border-radius:8px;background:#edf5f0}
 #m2CustomizePalletVisibility>div{flex:0 0 auto!important;min-width:0!important}
