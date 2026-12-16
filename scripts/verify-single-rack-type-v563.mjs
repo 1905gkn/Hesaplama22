@@ -21,6 +21,11 @@ assert.equal(JSON.stringify(doc.areas[0].layout.racks[1]),unselected);
 const saved=JSON.stringify(doc),undoCount=c.m2UndoHistory.length;
 assert.throws(()=>c.window.rafexReplaceSingleRack563(1,'b2b:11',[1,4]),/çakışıyor/);
 assert.equal(JSON.stringify(doc),saved);assert.equal(c.m2UndoHistory.length,undoCount);
+doc=JSON.parse(saved);
+doc.areas[0].layout.racks[0].joinGroup='joined-row';
+doc.areas[0].layout.racks[0].footType=90;
+c.m2B2BFootWidth=r=>r.footType??100;
+assert.throws(()=>c.window.rafexReplaceSingleRack563(1,'b2b:12'),/çakışıyor/,'A changed upright profile must still be checked on joined racks');
 denied=true;assert.throws(()=>c.window.rafexReplaceSingleRack563(1,'b2b:11'),/değiştirilemiyor/);assert.equal(transform(html),html);
 console.log('PASS single and non-contiguous batch replacement; identical footprints bypass placement checks; real collision rolls back the full batch; undo, read-only and syntax');
 

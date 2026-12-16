@@ -19,8 +19,10 @@ export function transform(html){
       if(!ids.has(rack.id))return rack;
       const replacement=replaceRack(rack,drawing,source,scale);replacement.blockName='';
       const a=m2RackBounds(rack),b=m2RackBounds(replacement);
+      const joinedProfileChanged=(rack.joinGroup||rack.sharedFootWith!=null)&&
+        Math.abs(m2B2BFootWidth(rack)-m2B2BFootWidth(replacement))*scale>=.001;
       if(['left','right','top','bottom'].some(edge=>Math.abs(a[edge]-b[edge])>=.001)||
-        !samePoints(m2RackFootPoints(rack),m2RackFootPoints(replacement)))changed.add(rack.id);
+        joinedProfileChanged||!samePoints(m2RackFootPoints(rack),m2RackFootPoints(replacement)))changed.add(rack.id);
       return replacement;
     });
     if(changed.size){reflowJoinedArea(area,previous,changed);validateReplacementArea(area,previous,changed);}
