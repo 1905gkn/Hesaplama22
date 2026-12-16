@@ -1,5 +1,5 @@
 import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';import{transform}from './single-rack-type-v563.mjs';
-import {wallCuts559} from './target-placement-v559.mjs';
+import {wallCuts559,wallCutSegment559} from './target-placement-v559.mjs';
 const html=transform(fs.readFileSync(process.argv[2]||'tmp/features-v555/preview562.html','utf8'));
 for(const m of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(m[1].trim())new vm.Script(m[1]);
 const start=html.indexOf('  const clone =',html.indexOf('data-rafex-replace-type="v319"')),end=html.indexOf('  function applyReplacement(target, source)',start),code=html.slice(start,end);
@@ -8,7 +8,7 @@ const drawing={rafexSystem:'b2b',totalWidth:1200,railLength:600,b2b:{rowType:'si
 let doc={activeAreaId:'a',areas:[{id:'a',name:'Alan',layout:{scale:.1,racks:[rack,peer],symbols:[],points:[],closed:false}},{id:'b',layout:{scale:.1,racks:[{...structuredClone(rack),id:3}],symbols:[]}}]};
 const catalog=[{id:10,name:'B',__rafexSystem:'b2b',drawing:structuredClone(rack)},{id:11,name:'C',__rafexSystem:'b2b',drawing}],original=structuredClone(doc),typesBefore=JSON.stringify(catalog);
 let denied=false,blocked=false;const c={window:{rafexProjectTypesV133:catalog,rafexProjectIdentityV133:{uuid:'owner'},rafexAreaDocument:()=>structuredClone(doc),rafexCanEditProjectV134:()=>!denied,rafexReplaceAreaDocumentV319:next=>{doc=next;}},document:{getElementById:()=>null},m2SavedRackTypes:catalog,m2B2BRecordV108:x=>x,m2TypeColor:()=> '#123',m2LayoutState:doc.areas[0].layout,m2LayoutSymbols:[],m2UndoHistory:[],m2UpdateUndoButton(){},m2RenderLayout(){},m2RefreshActiveReport(){},m2RackLocalPoint:(r,x,y)=>({x:r.x+r.w/2+x,y:r.y+r.h/2+y}),m2RackBounds:r=>({left:r.x,right:r.x+r.w,top:r.y,bottom:r.y+r.h}),m2RackInsideArea:()=>!blocked,m2PerfCollisionCandidates:()=>[],m2RackFootPoints:()=>[]};
-vm.runInNewContext(code,c);const result=c.window.rafexReplaceSingleRack563(1,'b2b:11');assert.equal(result.typeName,'C');assert.equal(result.id,1);assert.equal(result.w,120);assert.equal(result.levels,6);assert.equal(result.b2b.accessories[0].type,'tray');assert.deepEqual(JSON.parse(JSON.stringify(doc.areas[0].layout.racks[1])),original.areas[0].layout.racks[1]);assert.equal(JSON.stringify(doc.areas[1]),JSON.stringify(original.areas[1]));assert.equal(JSON.stringify(catalog),typesBefore);assert.equal(c.m2UndoHistory.length,1);assert.equal(JSON.stringify(c.m2UndoHistory[0].replaceTypeV319.areas),JSON.stringify(original));
+vm.runInNewContext(code+'\nwindow.drawWallReview=renderWallReview;',c);const result=c.window.rafexReplaceSingleRack563(1,'b2b:11');assert.equal(result.typeName,'C');assert.equal(result.id,1);assert.equal(result.w,120);assert.equal(result.levels,6);assert.equal(result.b2b.accessories[0].type,'tray');assert.deepEqual(JSON.parse(JSON.stringify(doc.areas[0].layout.racks[1])),original.areas[0].layout.racks[1]);assert.equal(JSON.stringify(doc.areas[1]),JSON.stringify(original.areas[1]));assert.equal(JSON.stringify(catalog),typesBefore);assert.equal(c.m2UndoHistory.length,1);assert.equal(JSON.stringify(c.m2UndoHistory[0].replaceTypeV319.areas),JSON.stringify(original));
 doc=structuredClone(original);
 const layout=doc.areas[0].layout;
 layout.racks[0].typeName='E';
@@ -52,7 +52,38 @@ assert.throws(()=>c.window.rafexReplaceSingleRack563(1,'b2b:13',[1,4]),/125 mm/)
 assert.equal(JSON.stringify(doc),wallState);
 assert.equal(c.m2MultiSelect.rackIds,rackIds);
 assert.equal(c.m2WallAccessoryIndexV503,accessoryIndex);
+c.window.rafexWallCutSegment559=wallCutSegment559;
+c.window.rafexReplaceSingleRack563(1,'b2b:11',[1,4]);
+const crossed=doc.areas[0].layout.racks.find(r=>r.id===1);
+assert.equal(crossed.typeName,'C');
+assert.equal(crossed.rafexReviewWallConflict,true);
+assert(!doc.areas[0].layout.racks.find(r=>r.id===4).rafexReviewWallConflict);
+let overlay;
+c.m2LayoutState=doc.areas[0].layout;
+c.m2AccessoryWallClearanceValidV503=()=>true;
+c.document.getElementById=id=>id==='m2LayoutContent'?{querySelector:()=>overlay,appendChild:node=>overlay=node}:null;
+c.document.createElementNS=()=>({setAttribute(){},remove(){overlay=null}});
+c.window.drawWallReview();
+assert.match(overlay.innerHTML,/Duvar çakışması/);
+assert.match(overlay.innerHTML,/<line x1="100"/);
+crossed.x=10-crossed.w;
+c.window.drawWallReview();
+assert.equal(overlay,null,'Moving the rack clear removes the marker');
+c.m2AccessoryWallClearanceValidV503=r=>!c.m2AccessoryWallMinimumV503(r);
+doc=JSON.parse(wallState);
+c.m2LayoutState=doc.areas[0].layout;
+c.m2LayoutState.racks[0].x=-5;
+c.window.rafexReplaceSingleRack563(1,'b2b:13',[1,4]);
+assert.equal(doc.areas[0].layout.racks[0].rafexReviewWallConflict,true,'An accessory clearance warning also permits the change');
+assert.equal(doc.areas[0].layout.racks[0].typeName,'D');
+doc=JSON.parse(wallState);
+c.m2LayoutState=doc.areas[0].layout;
+c.m2SymbolBounds=c.m2RackBounds;
+c.m2LayoutState.symbols.push({blocking:true,x:102,y:0,w:10,h:50});
+const columnState=JSON.stringify(doc);
+assert.throws(()=>c.window.rafexReplaceSingleRack563(1,'b2b:11',[1,4]),/kolon/);
+assert.equal(JSON.stringify(doc),columnState,'A separate column conflict still blocks the whole change');
 denied=true;assert.throws(()=>c.window.rafexReplaceSingleRack563(1,'b2b:11'),/değiştirilemiyor/);assert.equal(transform(html),html);
-console.log('PASS single and non-contiguous batch replacement; identical footprints bypass placement checks; real collision rolls back the full batch; undo, read-only and syntax');
+console.log('PASS single and non-contiguous batch replacement; wall warnings allow changes and highlight clipped conflicts; the marker clears after movement; column collision remains atomic; undo, read-only and syntax');
 
 

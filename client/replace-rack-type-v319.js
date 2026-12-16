@@ -9,6 +9,7 @@
   };
   const compatible = (target, source) => system(target) === system(source) && rowCount(target) === rowCount(source);
   const key = entry => system(entry) + ':' + entry.id;
+  const wallReviewMarkup = new WeakMap();
   const status = text => { const node = document.getElementById('m2FloorStatus'); if (node) node.textContent = text; };
   function replaceRack(rack, drawing, target, scale) {
     const context = {};
@@ -111,9 +112,70 @@
     }
   }
 
+  function wallReviewCorners(rack) {
+    const inset=m2WallMeasurementInset, side=m2RackVisualSideOverhang(rack)+inset;
+    return [[-rack.w/2-side,-rack.h/2-inset],[rack.w/2+side,-rack.h/2-inset],[rack.w/2+side,rack.h/2+inset],[-rack.w/2-side,rack.h/2+inset]].map(([x,y])=>m2RackLocalPoint(rack,x,y));
+  }
+  function rackWallReview(rack,segments) {
+    const corners=wallReviewCorners(rack);
+    const clearance=typeof m2AccessoryWallClearanceValidV503==='function' &&
+      !m2AccessoryWallClearanceValidV503(rack,rack.x,rack.y,rack.angle,segments,'joined');
+    let clearanceCorners;
+    if (clearance) {
+      const {left,right,top,bottom}=m2GapBoundsV346(rack);
+      const pad=m2AccessoryWallMinimumV503(rack,'joined')*m2LayoutState.scale+m2WallMeasurementInset;
+      clearanceCorners=[{x:left-pad,y:top-pad},{x:right+pad,y:top-pad},{x:right+pad,y:bottom+pad},{x:left-pad,y:bottom+pad}];
+    }
+    const hits=[];
+    for (const {a,b} of segments) {
+      const crossing=window.rafexWallCutSegment559(a,b,corners);
+      if (crossing) hits.push({...crossing,kind:'wall'});
+      else if (clearance) {
+        const nearby=window.rafexWallCutSegment559(a,b,clearanceCorners);
+        if (nearby && !m2AccessoryWallClearanceValidV503(rack,rack.x,rack.y,rack.angle,[{a,b}],'joined')) hits.push({...nearby,kind:'clearance'});
+      }
+    }
+    return {corners,hits};
+  }
+  function renderWallReview() {
+    const layer=document.getElementById('m2LayoutContent');
+    if (!layer) return;
+    const old=layer.querySelector('[data-rack-wall-review]');
+    const racks=m2LayoutState.racks.filter(rack=>rack.rafexReviewWallConflict&&!rack.staged);
+    if (!racks.length || !window.rafexWallCutSegment559) {old?.remove();return;}
+    const segments=m2PerfWallGeometryTable().segments||[];
+    const marks=racks.map(rack=>rackWallReview(rack,segments)).filter(mark=>mark.hits.length);
+    const svg=marks.map(({corners,hits})=>{
+      const outline=corners.map(p=>p.x+','+p.y).join(' ');
+      const walls=hits.map(({a,b,kind})=>{
+        const label=kind==='wall'?'Duvar çakışması':'Aksesuar boşluğu yetersiz';
+        const x=(a.x+b.x)/2,y=(a.y+b.y)/2;
+        return '<line x1="'+a.x+'" y1="'+a.y+'" x2="'+b.x+'" y2="'+b.y+'" stroke-width="6" stroke-linecap="round" vector-effect="non-scaling-stroke"/>'+
+          '<circle cx="'+x+'" cy="'+y+'" r="4" fill="#fff" stroke-width="2" vector-effect="non-scaling-stroke"/>'+
+          '<text x="'+x+'" y="'+(y-8)+'" text-anchor="middle" font-size="12" font-weight="700" fill="#a81826" stroke="#fff" stroke-width="2" paint-order="stroke">'+label+'</text>';
+      }).join('');
+      return '<polygon points="'+outline+'" fill="#d82234" fill-opacity=".12" stroke-width="2" stroke-dasharray="5 3" vector-effect="non-scaling-stroke"/>'+walls;
+    }).join('');
+    if (!svg) {old?.remove();return;}
+    const overlay=old||document.createElementNS('http://www.w3.org/2000/svg','g');
+    if (!old) {
+      overlay.setAttribute('data-rack-wall-review','');
+      overlay.setAttribute('aria-label','Duvar ve aksesuar boşluğu uyarıları');
+      overlay.setAttribute('pointer-events','none');
+      overlay.setAttribute('stroke','#d82234');
+      overlay.setAttribute('fill','none');
+      layer.appendChild(overlay);
+    }
+    if (wallReviewMarkup.get(overlay)!==svg) {
+      overlay.innerHTML=svg;
+      wallReviewMarkup.set(overlay,svg);
+    }
+  }
+
   // Validate detached area copies before committing any catalog or layout changes.
-  function validateReplacementArea(area, previous, changedIds, preserveExistingFootprint=false) {
-    if (!changedIds.size) return;
+  function validateReplacementArea(area, previous, changedIds, preserveExistingFootprint=false, warnAtWalls=false) {
+    const warnings = [];
+    if (!changedIds.size) return warnings;
     const savedLayout = m2LayoutState, savedSymbols = m2LayoutSymbols;
     const selection = typeof m2MultiSelect !== 'undefined' ? m2MultiSelect : null;
     const savedSelection = selection?.rackIds;
@@ -162,7 +224,12 @@
         const bounds = boundsById.get(rack.id);
         const original = before.get(rack.id);
         const originalBounds = original && m2RackBounds(original);
-        if (wallSegments && preserveExistingFootprint) {
+        const reviewWalls = warnAtWalls && wallSegments && typeof window.rafexWallCutSegment559==='function';
+        if (reviewWalls) {
+          const {hits}=rackWallReview(rack,wallSegments);
+          delete rack.rafexReviewWallConflict;
+          if (hits.length) {rack.rafexReviewWallConflict=true;warnings.push(rack.id);}
+        } else if (wallSegments && preserveExistingFootprint) {
           const prior = oldClearance.get(rack.id);
           if (hasAccessoryCheck && !(prior && m2AccessoryWallMinimumV503(rack,true)<=prior.minimum &&
             contained(m2GapBoundsV346(rack),prior.bounds)) &&
@@ -172,9 +239,8 @@
         } else if (!keepsFootprint && !m2RackInsideArea(rack)) {
           fail(rack,'Yeni kesit alan sınırını aşıyor veya duvarla çakışıyor.');
         }
-        if (!keepsFootprint && (wallSegments || area.layout.closed)) {
-          const inset = m2WallMeasurementInset, side = m2RackVisualSideOverhang(rack) + inset;
-          const corners = [[-rack.w/2-side,-rack.h/2-inset],[rack.w/2+side,-rack.h/2-inset],[rack.w/2+side,rack.h/2+inset],[-rack.w/2-side,rack.h/2+inset]].map(([dx,dy])=>m2RackLocalPoint(rack,dx,dy));
+        if (!reviewWalls && !keepsFootprint && (wallSegments || area.layout.closed)) {
+          const corners = wallReviewCorners(rack);
           const points = area.layout.points || [];
           const crosses = wallSegments
             ? wallSegments.some(({a,b})=>window.rafexWallCuts559(a,b,corners))
@@ -202,6 +268,7 @@
       if (selection) selection.rackIds = savedSelection;
       if (hasAccessoryCheck) m2WallAccessoryIndexV503 = savedAccessoryIndex;
     }
+    return warnings;
   }
   function applyReplacement(target, source) {
     if (key(target) === key(source) || !compatible(target, source)) throw Error('Aynı sistemde ve aynı sıra tipinde farklı bir kesit seçin. Tek sıra çift sıraya, çift sıra tek sıraya dönüştürülemez.');
@@ -304,6 +371,7 @@
       remove.before(button);
     });
   }
+  m2RenderLayout=window.m2RenderLayout=m2AppendLayoutRenderHook(m2RenderLayout,renderWallReview);
   const style = document.createElement('style');
   style.textContent = '#m2SavedTypeList .m2-saved-type-row{grid-template-columns:minmax(0,1fr) 34px 34px auto 30px!important}.rafex-replace-type-v319{font-size:11px!important;padding:5px 8px!important;min-width:0!important;border:1px solid #b9cec0!important;border-radius:7px!important;background:#f1f7f3!important;color:#173c2d!important}#rafexReplaceTypeV319{width:min(440px,90vw);border:1px solid #cddcd2;border-radius:12px;padding:20px;color:#173c2d}#rafexReplaceTypeV319::backdrop{background:#07150e88}#rafexReplaceTypeV319 label{display:grid;gap:8px;font-weight:bold}#rafexReplaceTypeV319 select{width:100%;padding:10px}#rafexReplaceTypeV319 p{font-size:13px;line-height:1.5}#rafexReplaceTypeV319 footer{display:flex;justify-content:flex-end;gap:8px}#rafexReplaceTypeV319 [data-error]{color:#a21d2b}';
   document.head.appendChild(style);

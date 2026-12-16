@@ -14,14 +14,14 @@ function m2WallAccessoryIdsV503(){
  return m2WallAccessoryIndexV503=ids;
 }
 function m2AccessoryWallMinimumV503(rack,group=false){
- const ids=m2WallAccessoryIdsV503();if(!ids.size)return 0;const members=group?m2MovementMembersV267(rack):[rack];
+ const ids=m2WallAccessoryIdsV503();if(!ids.size)return 0;const members=group==='joined'?m2JoinedRackMembers(rack):group?m2MovementMembersV267(rack):[rack];
  return members.some(r=>ids.has(Number(r?.id)))?125:0;
 }
-function m2AccessoryWallClearanceValidV503(rack,x,y,angle){
- const minimum=m2AccessoryWallMinimumV503(rack,true)*m2LayoutState.scale;
+function m2AccessoryWallClearanceValidV503(rack,x,y,angle,segments,group=true){
+ const minimum=m2AccessoryWallMinimumV503(rack,group)*m2LayoutState.scale;
  if(!(minimum>0))return true;
  const box=m2GapBoundsV346({...rack,x,y,angle}),pad=minimum+m2WallMeasurementInset;
- const edges=m2PerfWallGeometryTable().segments||[];
+ const edges=segments??m2PerfWallGeometryTable().segments??[];
  const corners=[{x:box.left,y:box.top},{x:box.right,y:box.top},{x:box.right,y:box.bottom},{x:box.left,y:box.bottom}];
  const distance=(p,a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy);};
  const pointBox=p=>Math.hypot(Math.max(box.left-p.x,0,p.x-box.right),Math.max(box.top-p.y,0,p.y-box.bottom));
