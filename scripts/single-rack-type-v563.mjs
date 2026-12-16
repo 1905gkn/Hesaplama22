@@ -25,7 +25,8 @@ export function transform(html){
         joinedProfileChanged||!samePoints(m2RackFootPoints(rack),m2RackFootPoints(replacement)))changed.add(rack.id);
       return replacement;
     });
-    if(changed.size){reflowJoinedArea(area,previous,changed);validateReplacementArea(area,previous,changed);}
+    if(changed.size)reflowJoinedArea(area,previous,changed);
+    validateReplacementArea(area,previous,new Set([...ids,...changed]),true);
     const history=m2UndoHistory.slice(),undo={label:'Blok tipini '+source.name+' yap',replaceTypeV319:{owner,areas:oldAreas,types:clone(types),excluded:clone(window.rafexProjectIdentityV133?.excludedRackTypes||[])}};
     window.rafexReplaceAreaDocumentV319(next,owner);m2UndoHistory=[...history,undo].slice(-30);m2UpdateUndoButton();
     m2LayoutState.selected=rackId;window.rafexCompleteTypeChangeV145?.();window.__rafexFreeOutputDirty=true;m2RenderLayout();m2RefreshActiveReport?.();
