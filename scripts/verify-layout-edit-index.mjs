@@ -54,6 +54,13 @@ assert(!context.index.distanceGrid.get('39:0')?.has(moved.id));
 assert(!context.index.distanceBounds.has(moved.id));
 assert.equal(context.index.distanceBounds.size, 1215);
 console.log('PASS: 1,216 indexed racks, zero unchanged bounds rebuilt, one rack recalculated after movement, removed rack evicted.');
+const profileRack=racks[10],beforeProfile=context.index.revision;
+profileRack.footProfile='HR127.105.2,0';
+assert.equal(context.m2UpdateIndexedRack(profileRack),true);
+assert.equal(context.index.revision,beforeProfile+1,'Changing only the upright profile invalidates alignment geometry');
+profileRack.rackDetail={views:{top:{sequence:[{kind:'feet',y:0,length:1200}]}}};
+assert.equal(context.m2UpdateIndexedRack(profileRack),true);
+assert.equal(context.index.revision,beforeProfile+2,'Replacing the plan snapshot invalidates cached foot centers');
 
 const lookupStart = source.indexOf('function m2EditingIndexReady(racks){');
 const lookupEnd = source.indexOf('function m2IndexedGapCandidates(bounds,racks){', lookupStart);

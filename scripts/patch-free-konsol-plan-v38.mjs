@@ -83,16 +83,12 @@ const runtime=String.raw`
     try{const b=group.getBBox();if(Number.isFinite(b.x)&&Number.isFinite(b.y)&&b.width>0&&b.height>0)return b}catch{}
     return null;
   }
-  function drawPlan(group,rack){
-    if(!group)return;
-    if(group.dataset.rafexKonsolPlan==='v38'&&group.querySelector('.rafex-konsol-plan-steel'))return;
+  function planGeometry(rack){
     const box={x:Number(rack.x),y:Number(rack.y),width:Number(rack.w),height:Number(rack.h)};
     if(!Object.values(box).every(Number.isFinite))return;
     const wide=box.width>=box.height,w=box.width,h=box.height;
     if(w<1||h<1)return;
     const count=countOf(rack),side=sideOf(rack);
-    const frag=document.createDocumentFragment();
-    const shell=node('g',{'class':'rafex-konsol-plan-footprint','pointer-events':'none'});
     const saved=savedFor(rack),d=rack.drawing||saved?.drawing||{};
     const spec={...(d.spec||{}),...(d.konsol||{}),...(rack.spec||{}),...(rack.konsol||{})};
     const length=wide?w:h,depth=wide?h:w;
@@ -101,11 +97,25 @@ const runtime=String.raw`
     const foot=Math.min(depth*.15,130*scale),armWidth=Math.min(depth*.06,70*scale);
     const span=Math.min(length-foot,(count-1)*num(spec.spacing,1500)*scale);
     const first=(length-span)/2,axis=side==='double'?depth/2:foot/2;
+    const stations=Array.from({length:count},(_,i)=>first+span*i/(count-1));
+    return {box,wide,w,h,side,saved,spec,length,depth,widthMm,scale,foot,armWidth,axis,stations};
+  }
+  window.rafexKonsolFootCentersV556=rack=>{
+    if(!isKonsol(rack))return null;
+    const shape=planGeometry(rack);
+    return shape?shape.stations.map(x=>shape.wide?[x,shape.axis]:[shape.axis,x]):[];
+  };
+  function drawPlan(group,rack){
+    if(!group)return;
+    if(group.dataset.rafexKonsolPlan==='v38'&&group.querySelector('.rafex-konsol-plan-steel'))return;
+    const shape=planGeometry(rack);if(!shape)return;
+    const {box,wide,w,h,side,saved,spec,length,depth,widthMm,scale,foot,armWidth,axis,stations}=shape;
+    const frag=document.createDocumentFragment();
+    const shell=node('g',{'class':'rafex-konsol-plan-footprint','pointer-events':'none'});
     const steel=node('g',{'class':'rafex-konsol-plan-steel',transform:wide?'translate('+box.x+' '+box.y+')':'translate('+box.x+' '+box.y+') matrix(0 1 1 0 0 0)'});
     shell.appendChild(steel);
     // Uprights meet the arms directly; no decorative longitudinal back strip.
-    for(let i=0;i<count;i++){
-      const x=first+span*i/(count-1);
+    for(const x of stations){
       steel.appendChild(node('rect',{x:x-armWidth/2,y:side==='double'?0:axis,width:armWidth,height:side==='double'?depth:depth-axis,fill:spec.armColor==='ral2004'?'#E25303':'#E1A100'}));
       steel.appendChild(node('rect',{x:x-foot/2,y:axis-foot/2,width:foot,height:foot,fill:'#005387'}));
     }
