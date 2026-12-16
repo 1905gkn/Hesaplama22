@@ -98,17 +98,18 @@
     });
     return [group];
   }
-  function linked(rack,racks) {return !!rack && (!!rack.joinGroup || rack.sharedFootWith!=null || racks.some(r=>r.sharedFootWith===rack.id));}
+  function linked(rack,racks) {return !!rack && (!!rack.joinGroup || rack.sharedFootWith!=null || racks.some(r=>r.sharedFootWith!=null&&String(r.sharedFootWith)===String(rack.id)));}
   function separate(racks,ids) {
-    const selected=new Set(ids),groups=new Set(); let count=0;
-    for(const rack of racks) if(selected.has(rack.id) && linked(rack,racks)) {
+    const selected=new Set(ids.map(String)),groups=new Set();
+    const targets=racks.filter(rack=>selected.has(String(rack.id))&&linked(rack,racks));
+    for(const rack of targets) {
       if(rack.joinGroup) groups.add(rack.joinGroup);
       rack.joinGroup=null; rack.sharedFootWith=null; rack.sharedFootSide=null;
       rack.independentBlock=true; rack.independentBlockId='independent-'+rack.id;
-      rack.freePlacement=true; rack.staged=true; rack.locked=false; count++;
+      rack.freePlacement=true; rack.staged=true; rack.locked=false;
     }
-    for(const rack of racks) if(selected.has(rack.sharedFootWith)) {rack.sharedFootWith=null;rack.sharedFootSide=null;}
-    return {count,groups:[...groups]};
+    for(const rack of racks) if(rack.sharedFootWith!=null&&selected.has(String(rack.sharedFootWith))) {rack.sharedFootWith=null;rack.sharedFootSide=null;}
+    return {count:targets.length,groups:[...groups]};
   }
   root.RafexSelectionCoreV145={clone,system,sameType,changes,applyChanges,commit,reflow,alignExtension,linked,separate};
 })(globalThis);

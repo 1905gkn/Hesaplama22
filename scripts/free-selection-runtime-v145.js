@@ -33,6 +33,11 @@
     const konsol=byId('rafexKonsolCustomizeV114');if(konsol&&!konsol.hidden)konsol.querySelector('[data-rkc-cancel]')?.click();
     picking=false;ids.clear();batch=null;m2ClearAllSelections('Tek tek seçim kapatıldı.');syncUi();
   }
+  function syncSeparateButton(){
+    const button=byId('m2SeparateRackButton');
+    if(button&&common())button.disabled=!chosen().some(rack=>core.linked(rack,racks()));
+  }
+  window.rafexSyncSeparateButtonV145=syncSeparateButton;
   function syncUi(){
     if(!common())return;
     syncSelection();
@@ -43,7 +48,7 @@
     }
     const pick=byId('rafexPickBlocksV145');
     if(pick){const text=picking?'Tek tek seç · '+ids.size+' seçili · Esc':'Tek tek seç (Ctrl+Q)';if(pick.textContent!==text)pick.textContent=text;pick.classList.toggle('active',picking);pick.setAttribute('aria-pressed',String(picking));}
-    const separate=byId('m2SeparateRackButton');if(separate)separate.disabled=!chosen().some(r=>core.linked(r,racks()));
+    syncSeparateButton();
     const report=byId('m2ReportType');if(report){report.value='corporate';report.closest('label')?.setAttribute('hidden','');}
     const hint=byId('rafexProjectGateHintV134');if(hint?.textContent.includes('aşağıdaki Kayıtlı Projeler'))hint.textContent='Başlamak için proje adını yazıp Yeni proje aç düğmesine bas. Kayıtlı projelerini Proje Geçmişi düğmesinden açabilirsin.';
     const svg=byId('m2LayoutSvg');
@@ -58,7 +63,11 @@
     for(const rack of selection){
       if(typeof m2PinnedDimensionsByRack!=='undefined')delete m2PinnedDimensionsByRack[String(rack.id)];
     }
-    render();status(result.count+' blok ortak ayak bağlantılarından ayrıldı. Bağımsız olarak taşıyabilirsin.');
+    syncSelection();
+    m2RenderLayout();
+    m2RenderLayoutProductList();
+    syncUi();
+    status(result.count+' blok ortak ayak bağlantılarından ayrıldı. Bağımsız olarak taşıyabilirsin.');
   }
   const baseOpen=window.m2OpenCustomizeModal;
   function open(id){
