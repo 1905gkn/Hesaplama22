@@ -27,8 +27,8 @@ export function layoutSnapshot(state,optionsFor=()=>({})){
   if(system==='mekik2'||system==='mr')height=Math.ceil(height*1000/50)*50/1000;
   const floors=[],beamYs=[],heights=[];
   if(system==='b2b'){
-   const first=o.firstPalletPosition||b.manualLevelSpecs?.[0]?.firstPalletPosition||b.firstPalletPosition||'ground';
-   const savedHeights=b.manualLevelSpecs?.length?b.manualLevelSpecs.map(row=>row.palletHeight):b.customLevels?.map(row=>row.palletHeight);
+   const first=o.firstPalletPosition||b.manualLevelSpecs?.[0]?.firstPalletPosition||b.firstPalletPosition||r.b2bViewerOptions?.firstPalletPosition||'ground';
+   const savedHeights=b.manualLevelSpecs?.length?b.manualLevelSpecs.map(row=>row.palletHeight):b.customLevels?.length?b.customLevels.map(row=>row.palletHeight):null;
    const slotHeights=(o.palletHeights?.length?o.palletHeights:savedHeights||r.b2bViewerOptions?.palletHeights||b.palletHeights)?.map((value,i)=>
      first==='ground'&&i===0&&(value===0||value==='0')?0:pos(value,palletHeight*1000));
    const clearances=o.levelClearances?.length?o.levelClearances:b.customLevels?.map((item,i)=>Math.max(0,Number(item.interval)-(Number(o.palletHeights?.[i]??item.palletHeight)||palletHeight*1000)-beam*1000));

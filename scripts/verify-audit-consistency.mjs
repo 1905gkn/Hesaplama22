@@ -29,6 +29,15 @@ assert.equal(drawn(),6);
 rack.b2b.firstPalletPosition='traverse';
 assert.equal(ctx.rafexPalletCapacity(rack),12);
 assert.equal(drawn(),12);
+rack.b2bLayout.rowCount=1;
+rack.b2b={customLevels:[]};
+rack.b2bViewerOptions={palletHeights:[0,1200],firstPalletPosition:'ground'};
+assert.equal(drawn(),3);
+assert.equal(ctx.rafexPalletCapacity(rack),3);
+rack.b2bViewerOptions.firstPalletPosition='traverse';
+assert.equal(drawn(),6);
+assert.equal(ctx.rafexPalletCapacity(rack),6);
+rack.b2bLayout.rowCount=2;
 assert.equal(ctx.rafexPalletCapacity({...rack,b2b:{}}),12);
 
 const deep={bays:2,levels:3,depth:10,palW:1200,palD:800,footType:100,totalWidth:2800,
