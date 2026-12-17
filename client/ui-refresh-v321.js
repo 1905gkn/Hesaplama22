@@ -28,7 +28,8 @@
     }
   }
   const observer = new MutationObserver(records => {
-    pending.push(...records.filter(structural));
+    // Large output passes can exceed the engine's argument limit.
+    for (const record of records) if (record.target.isConnected !== false && structural(record)) pending.push(record);
     if (pending.length && !frame) frame = requestAnimationFrame(flush);
   });
   observer.observe(document.body || document.documentElement, {subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','hidden','lang','data-m2-module','data-rafex-common-active','data-rafex-common-system','data-rafex-free-context-system','data-rafex-workflow-screen']});

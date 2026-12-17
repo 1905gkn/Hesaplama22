@@ -1,3 +1,4 @@
+import {ensureOutputConsistency} from './output-consistency.mjs';
 import fs from 'node:fs';
 import {optimizeWorkspace} from './workspace-performance.mjs';
 import {createHash} from 'node:crypto';
@@ -56,7 +57,7 @@ for (const match of footerStyles.reverse()) {
   if (match.index === lastFooterByRule.get(match[3])) continue;
   workspace = workspace.slice(0, match.index) + workspace.slice(match.index + match[0].length);
 }
-const {html,assets}=splitWorkspaceAssets(optimizeWorkspace(workspace));
+const {html,assets}=splitWorkspaceAssets(ensureOutputConsistency(optimizeWorkspace(workspace)));
 for(const [path,script] of assets)fs.writeFileSync('dist'+path,script);
 fs.writeFileSync('dist/workspace.html',html);
 fs.writeFileSync(appPath,login);
