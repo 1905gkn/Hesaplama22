@@ -8,7 +8,7 @@ export function transform(html){
   replace('layout.frameDepth,state.rowType,','layout.frameDepth,layout.rowGap,state.rowGap,state.footDepth,state.rowType,');
   replace("item&&item.type==='uakz';}).length;", "item&&(item.type==='uakz'||item.type==='uaz');}).length;");
   replace("var barriers=new Map();\n    all.filter(function(item){return item&&item.type==='barrier';}).forEach(function(item){var length=n(item.widthMm),key=(length?textNumber(length)+' mm':'Özel ölçü');barriers.set(key,(barriers.get(key)||0)+1);});",
-    "var barriers=window.rafexProductCodeRulesV322.groupBarriers(all,allRacksV179(),textNumber);");
+    "var barriers=all.length?window.rafexProductCodeRulesV322.groupBarriers(all,allRacksV179(),textNumber):new Map();");
   replace('Object.entries(names).forEach(([type,name])=>add(name,m2LayoutSymbols.filter((symbol)=>symbol.type===type).length));',
     'Object.entries(names).forEach(([type,name])=>add(name,m2LayoutSymbols.filter((symbol)=>symbol.type===type||(type==="uakz"&&symbol.type==="uaz")).length,window.rafexProductCodeRulesV322.codeFor(name)));');
   replace('const barriers=new Map();\n        m2LayoutSymbols.filter((symbol)=>symbol.type==="barrier").forEach((symbol)=>{const length=Math.round(Number(symbol.widthMm)||0),key=`${fmt(length)} mm`;barriers.set(key,(barriers.get(key)||0)+1);});',
