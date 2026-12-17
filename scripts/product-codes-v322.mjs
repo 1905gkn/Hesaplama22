@@ -8,6 +8,9 @@ export function transform(html){
   replace('  function rows(targetSystem){','  function rows(targetSystem){\n    var productRackV322=null;');
   replace('      var system=rackSystem(rack);','      productRackV322=rack;\n      var system=rackSystem(rack);');
   replace('      if(targetSystem&&system!==targetSystem)return;',`      if(targetSystem&&system!==targetSystem)return;
+      if(system==='mekik2'&&typeof inventoryWarnings!=='undefined'&&inventoryWarnings&&!['fifo','filo'].includes(String(rack.systemType||'fifo').trim().replace(/[İı]/g,'i').toLowerCase())){
+        inventoryWarnings.add('Mekik '+(rack.typeName||rack.id)+' için FIFO veya FILO seçimini kontrol edin.');
+      }
       if(system==='mekik2'&&!rack.mekikCustomizationV514){
         window.rafexProductCodeRulesV322?.mekikRailExtensionRows?.(rack,undefined,recommendedRailThickness(rack)).forEach(row=>add(row.name,row.qty,row.spec,row.unit));
       }`);
@@ -31,12 +34,16 @@ export function transform(html){
           }
         }
       }
-      var productCodeV322=window.rafexProductCodeRulesV322.codeFor(name,spec,productSystemV322,productRackV322);
+      var gaugeV322=String(productRackV322?.railThickness??'').trim();
+      var badGaugeV322=name==='Ray'&&['drive','mekik2'].includes(productSystemV322)&&gaugeV322&&!([2,2.5,3].includes(Number(gaugeV322.replace(',','.'))));
+      if(badGaugeV322)spec='Kalınlık geçersiz · '+spec.replace(/^[^·]+mm kalınlık\s*·\s*/i,'');
+      var productCodeV322=badGaugeV322?'':window.rafexProductCodeRulesV322.codeFor(name,spec,productSystemV322,productRackV322);
       if(productCodeV322){
         if(productCodeV322.startsWith('LPHR')&&rackSystem(productRackV322)==='drive')name='L PARÇASI HR'+productCodeV322.slice(4);
         spec=productCodeV322+' · '+spec;
-      }else if(typeof inventoryWarnings!=='undefined'&&inventoryWarnings&&productSystemV322==='b2b'&&name==='Travers'){
-        inventoryWarnings.add('Ürün kodu bulunamadı. Travers '+spec+' için profil ve kalınlığı kontrol edin.');
+      }else if(typeof inventoryWarnings!=='undefined'&&inventoryWarnings&&!window.rafexProductCodeRulesV322.split?.(spec)?.code){
+        var hint=name==='Travers'?' Profil ve kalınlığı kontrol edin.':name==='Ray'?' Palet tipi, derinlik ve kalınlığı kontrol edin.':'';
+        inventoryWarnings.add('Ürün kodu bulunamadı. '+name+' '+spec+hint);
       }`);
   replace("add('Ayak pabucu',profileQty,'Kaynaklı');","add('Ayak pabucu',profileQty,'Kaynaklı · '+profile);");
   replace("add('Şim',profileQty,'');","add('Şim',profileQty,profile);");
