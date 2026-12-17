@@ -26,7 +26,7 @@ const context=vm.createContext({fmt:String,m2B2BEffectiveFootHeight:rack=>rack.s
 const start=runtime.indexOf('  function esc('),end=runtime.indexOf('  function schedule(',start);
 vm.runInContext(baseline.slice(baseline.indexOf('      function b2bStraightTieCount'),baseline.indexOf('      function m2LevelDetail')),context);
 vm.runInContext(runtime.slice(start,end),context);
-for(const [systemType,hasExtra,braces,expected] of [['fifo',false,[500],12],['filo',true,[500],24],['fifo',false,[0],6]]){
+for(const [systemType,hasExtra,braces,expected] of [['fifo',false,[500],12],[' FIFO ',false,[500],12],['FİFO',false,[500],12],['FİLO',true,[500],24],['filo',true,[500],24],['fifo',false,[0],6]]){
  const rack={id:81,rafexSystem:'mekik2',systemType,hasExtra,bays:2,levels:3,depth:3,palW:1200,palD:800,railLength:3000,widthMm:2800,w:2800,h:3000,x:0,y:0,angle:0,plan:{feet:[1000,1000],braces}};
  state.racks=[rack];
  const model=layoutSnapshot({racks:[rack],scale:1}).racks[0];
@@ -58,6 +58,7 @@ for(const system of ['b2b','mekik2','drive','mr','konsol','unknown']){
  assert.notEqual(expected,'[]',system+' needs its own rows');
  state.racks=all;
  assert.equal(JSON.stringify(context.rows(system)),expected,system+' must ignore every other system');
+ assert.equal(JSON.stringify(context.rows(null,new Map()).get(system)),expected,system+' grouped rows must match individual rows');
 }
 context.render(true);
 const b2b=state.racks[0];

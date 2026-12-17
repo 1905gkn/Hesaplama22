@@ -70,6 +70,9 @@
     const width=Number(rack?.palW??rack?.palletWidth),depth=Number(rack?.palD??rack?.palletDepth);
     return width===1200?(depth===800?'E':depth===1000?'A':''):'';
   }
+  function mekikFlow(rack){
+    return String(rack?.systemType||'fifo').trim().toUpperCase().replaceAll('İ','I');
+  }
   function mekikPalletType(rack){
     return drivePalletType(rack)||drivePalletType({palW:rack?.palD??rack?.palletDepth,palD:rack?.palW??rack?.palletWidth});
   }
@@ -82,7 +85,7 @@
     const levels=Number(rack?.levels),bays=Number(rack?.bays);
     const height=Number(rack?.railHeight??150);
     const gauge=thickness(railThickness);
-    const type=mekikPalletType(rack),mode=String(rack?.systemType||'fifo').toUpperCase().replaceAll('İ','I');
+    const type=mekikPalletType(rack),mode=mekikFlow(rack);
     if(!Number.isInteger(levels)||levels<1||levels>15||!Number.isInteger(bays)||bays<1||!type||![150,170].includes(height)||!['200','250','300'].includes(gauge))return [];
     const pieces=(length,depth)=>{
       const standard=mekikStandardRailLength(depth,type,mode);
@@ -203,7 +206,7 @@
       }
       if(name==='yatay çapraz seti'){
         const type=mekikPalletType(rack);
-        const depth=Number(rack?.depth??rack?.depthPallets),mode=String(rack?.systemType||'fifo').toUpperCase().replaceAll('İ','I');
+        const depth=Number(rack?.depth??rack?.depthPallets),mode=mekikFlow(rack);
         return type&&Number.isInteger(depth)&&depth>=1&&depth<=60&&['FIFO','FILO'].includes(mode)?'YCS'+depth+'D'+type+mode:'';
       }
     }
@@ -211,7 +214,7 @@
       const count=Number(text.match(/(?:^|·)\s*(\d+)\s+derinlik\s*$/i)?.[1]);
       const height=text.match(/(?:^|·)\s*H\s+(150|170)\s*mm\b/i)?.[1];
       const gauge=thickness(text.match(/(?:^|·)\s*(\d+(?:[,.]\d+)?)\s*mm\s+kalınlık/i)?.[1]);
-      const type=mekikPalletType(rack),mode=String(rack?.systemType||'fifo').trim().toUpperCase().replaceAll('İ','I');
+      const type=mekikPalletType(rack),mode=mekikFlow(rack);
       return Number.isInteger(count)&&count>=5&&count<=30&&height&&type&&['FIFO','FILO'].includes(mode)&&['200','250','300'].includes(gauge)
         ? 'MER'+count+'D'+type+height+mode+gauge : '';
     }

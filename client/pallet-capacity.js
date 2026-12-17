@@ -7,7 +7,7 @@ function rafexPalletCapacity(drawing){
   if(!(Number(b.tunnelHeight)>0||Number(drawing.b2bViewerOptions?.tunnelHeight)>0)){
     // A zero-height ground slot is empty. Do not remove a raised first pallet.
     const first=b.manualLevelSpecs?.[0]?.palletHeight??b.customLevels?.[0]?.palletHeight??drawing.b2bViewerOptions?.palletHeights?.[0]??b.palletHeights?.[0];
-    const position=b.firstPalletPosition??drawing.b2bViewerOptions?.firstPalletPosition;
+    const position=b.manualLevelSpecs?.[0]?.firstPalletPosition??b.firstPalletPosition??drawing.b2bViewerOptions?.firstPalletPosition;
     return position!=='traverse'&&(first===0||first==='0')
       ?Math.max(0,ordinary-(Number(layout.palletCount)||0)*(Number(layout.rowCount)||1)):ordinary;
   }
