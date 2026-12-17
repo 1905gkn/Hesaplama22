@@ -5,6 +5,17 @@ export function transform(html){
   function replace(from,to){if(!html.includes(from))throw Error('Product codes missing anchor: '+from.slice(0,90));html=html.replace(from,to);}
   replace('      function m2B2BFootProductData(drawing){','/* product-codes-v322 */\n'+runtime+'\n      function m2B2BFootProductData(drawing){');
   replace('return{profile,width,family,height,depth,thickness,code:`${family}${heightCode}${depth}${thicknessCode}`,shoeCode:`APK${family}`,shimCode:shim};','return{profile,width,family,height,depth,thickness,code:window.rafexProductCodeRulesV322.frame(`HR${width}.80.${thickness}`,height,depth),shoeCode:window.rafexProductCodeRulesV322.weldedShoe(width),shimCode:window.rafexProductCodeRulesV322.shim(width)};');
+  replace('layout.frameDepth,state.rowType,','layout.frameDepth,layout.rowGap,state.rowGap,state.footDepth,state.rowType,');
+  replace("item&&item.type==='uakz';}).length;", "item&&(item.type==='uakz'||item.type==='uaz');}).length;");
+  replace("var barriers=new Map();\n    all.filter(function(item){return item&&item.type==='barrier';}).forEach(function(item){var length=n(item.widthMm),key=(length?textNumber(length)+' mm':'Özel ölçü');barriers.set(key,(barriers.get(key)||0)+1);});",
+    "var barriers=all.length?window.rafexProductCodeRulesV322.groupBarriers(all,allRacksV179(),textNumber):new Map();");
+  replace('Object.entries(names).forEach(([type,name])=>add(name,m2LayoutSymbols.filter((symbol)=>symbol.type===type).length));',
+    'Object.entries(names).forEach(([type,name])=>add(name,m2LayoutSymbols.filter((symbol)=>symbol.type===type||(type==="uakz"&&symbol.type==="uaz")).length,window.rafexProductCodeRulesV322.codeFor(name)));');
+  replace('const barriers=new Map();\n        m2LayoutSymbols.filter((symbol)=>symbol.type==="barrier").forEach((symbol)=>{const length=Math.round(Number(symbol.widthMm)||0),key=`${fmt(length)} mm`;barriers.set(key,(barriers.get(key)||0)+1);});',
+    'const barriers=window.rafexProductCodeRulesV322.groupBarriers(m2LayoutSymbols,m2LayoutState.racks,fmt);');
+  for(const code of ['UAKS','UAKZ']){
+    replace(`add("${code} ayak koruma","Bu raf tipine bağlı",`,`add("${code} ayak koruma","${code} · Bu raf tipine bağlı",`);
+  }
   replace('  function rows(targetSystem){','  function rows(targetSystem){\n    var productRackV322=null;');
   replace('      var system=rackSystem(rack);','      productRackV322=rack;\n      var system=rackSystem(rack);');
   replace('      if(targetSystem&&system!==targetSystem)return;',`      if(targetSystem&&system!==targetSystem)return;
@@ -40,7 +51,7 @@ export function transform(html){
       var productCodeV322=badGaugeV322?'':window.rafexProductCodeRulesV322.codeFor(name,spec,productSystemV322,productRackV322);
       if(productCodeV322){
         if(productCodeV322.startsWith('LPHR')&&rackSystem(productRackV322)==='drive')name='L PARÇASI HR'+productCodeV322.slice(4);
-        spec=productCodeV322+' · '+spec;
+        spec=!spec&&/^UAK[ZS]$/.test(productCodeV322)?productCodeV322:productCodeV322+' · '+spec;
       }else if(typeof inventoryWarnings!=='undefined'&&inventoryWarnings&&!window.rafexProductCodeRulesV322.split?.(spec)?.code){
         var hint=name==='Travers'?' Profil ve kalınlığı kontrol edin.':name==='Ray'?' Palet tipi, derinlik ve kalınlığı kontrol edin.':'';
         inventoryWarnings.add('Ürün kodu bulunamadı. '+name+' '+spec+hint);

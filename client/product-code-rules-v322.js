@@ -123,9 +123,42 @@
     const width=profileData(rack?.footProfile)?.width??profileData(rack?.footProfileKey)?.width??Number(rack?.footType);
     return [90,100,120,127,140].includes(width)?fixed(width,3):'';
   }
+  function barrierCode(rack){
+    const layout=rack?.b2bLayout,settings=rack?.b2b;
+    const depth=fixed(layout?.frameDepth??settings?.footDepth,4);
+    if(depth.length!==4)return '';
+    const rows=Number(layout?.rowCount??(settings?.rowType==='double'?2:settings?.rowType==='single'?1:0));
+    if(rows===1)return 'TBK'+depth;
+    if(rows!==2)return '';
+    const gap=layout?.rowGap??settings?.rowGap;
+    if(!/^\d{1,4}$/.test(String(gap)))return '';
+    return 'CBK'+depth+String(gap).padStart(4,'0');
+  }
+  // The same overall width can represent different frame depths and ties.
+  // Resolve the host in the current area before grouping, even for a region export.
+  function groupBarriers(symbols,racks,format){
+    const groups=new Map();
+    let byId;
+    for(const item of symbols){
+      if(item?.type!=='barrier')continue;
+      let code='';
+      if(item.rackId!=null){
+        byId??=new Map(racks.filter(r=>r?.id!=null).map(r=>[String(r.id),r]));
+        code=barrierCode(byId.get(String(item.rackId)));
+      }
+      const width=Math.round(Number(item.widthMm));
+      const label=width>0?format(width)+' mm':'Özel ölçü';
+      const key=code?code+' · '+label:label;
+      groups.set(key,(groups.get(key)||0)+1);
+    }
+    return groups;
+  }
   function codeFor(item,spec,system,rack){
     const text=String(spec||''),name=String(item||'').toLocaleLowerCase('tr-TR');
     const layout=rack?.b2bLayout;
+    if(name==='uakz ayak koruma'||name==='uaz ayak koruma')return 'UAKZ';
+    if(name==='uaks ayak koruma')return 'UAKS';
+    if(name==='bariyer koruma')return barrierCode(rack);
     if(name==='h travers'){
       const length=fixed(layout?.sectionWidth||rack?.widthMm,4),depth=fixed(layout?.frameDepth||rack?.b2b?.footDepth,4);
       return length&&depth?'HTCC50'+length+depth+'80402':'';
@@ -234,10 +267,12 @@
     return '';
   }
   function split(spec){
+    const protection=/^(UAK[ZS]|TBK\d{4}|CBK\d{8})(?:\s*·\s*([\s\S]*))?$/.exec(String(spec||'').trim());
+    if(protection)return {code:protection[1],description:protection[2]||''};
     if(String(spec||'').trim()==='EPHR')return {code:'EPHR',description:''};
     const text=String(spec||''),match=text.match(/^((?:PYL1200|FS0600|GKTHR|ASSAC185|MRUP(?:(?:0[1-9]|1[0-5])(?:150|170)(?:200|250|300)?|1[0-5]|[1-9])|KIDM12120|YCS\d{1,2}D[EA](?:FIFO|FILO)|MR060\d{11}|HR\d+|HTCC50\d{8}80402|PDP\d{4}HR(?:090|100|120)|CCT\d+|APKHR\d+|SIMK?\d+|KLDM(?:12110|08075)|EPHR|EPMR|YDS\d+|HRKT\d+|MRKT\d+|MT\d{13}|MDAB\d+K|ZTmR\d+|ZTHR\d+|TCC\d+|TZS\d+|DP\d{1,2}D[EA]\d+|MER\d{1,2}D[EA](?:150|170)(?:FIFO|FILO)(?:200|250|300)|DR\d{2}[EA](?:200|250|300)|DPR[EA]?\d{2}|KR\d{2}D[EA]ST|UTTC90\d+200H|PDTDH\d+|TYKHR120|LPHR(?:090|100|120|127|140)|ACP3000|ACP2500040060200E|ACSKZ\d+(?:090|100|120|127|140)150|DAB90\d+))\s*·\s*([\s\S]*)$/);
     return match?{code:match[1],description:match[2]}:{code:'',description:text};
   }
-  root.rafexProductCodeRulesV322=Object.freeze({dimension,thickness,shim,weldedShoe,profileData,frame,ccBeam,boxBeam,zsBeam,tray,yds,driveRail,driveDepthProfile,driveGuideRail,mekikStandardRailLength,mekikRailExtensionRows,codeFor,split,anchor:'KIDM12120',safetyPin:'EPHR'});
+  root.rafexProductCodeRulesV322=Object.freeze({dimension,thickness,shim,weldedShoe,profileData,frame,ccBeam,boxBeam,zsBeam,tray,yds,driveRail,driveDepthProfile,driveGuideRail,mekikStandardRailLength,mekikRailExtensionRows,groupBarriers,codeFor,split,anchor:'KIDM12120',safetyPin:'EPHR'});
 })(typeof window==='undefined'?globalThis:window);
 
