@@ -9,7 +9,8 @@ assert.deepEqual(after.palletHeights,[0,1200]);assert.deepEqual(after.traverseBo
 const viewer=fs.readFileSync('client/b2b-viewer.entry.js','utf8');
 const method=viewer.match(/  addLoads\(section, sectionScale\) \{[\s\S]*?\n  \}/)[0];
 const addLoads=vm.runInNewContext('({'+method+'}).addLoads');
-const fake={options:{levels:1,palletCount:3,sectionWidth:2700,palletWidth:800,firstPalletPosition:'ground',palletHeights:[0]},loadBottom(){throw Error('visible pallet path');}};
+const hasPalletAt=vm.runInNewContext('({'+viewer.match(/  hasPalletAt\(level\) \{[\s\S]*?\n  \}/)[0]+'}).hasPalletAt');
+const fake={hasPalletAt,options:{levels:1,palletCount:3,sectionWidth:2700,palletWidth:800,firstPalletPosition:'ground',palletHeights:[0]},loadBottom(){throw Error('visible pallet path');}};
 assert.doesNotThrow(()=>addLoads.call(fake,{},1));
 fake.options.palletHeights=[500];assert.throws(()=>addLoads.call(fake,{},1),/visible pallet path/);
 console.log('PASS: zero ground height removes load geometry; 500 restores visible path; beam elevations unchanged.');

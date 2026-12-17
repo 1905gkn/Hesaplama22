@@ -9,6 +9,12 @@ const shuttleExtension={palW:1200,palD:800,systemType:'fifo',depth:16,railLength
 assert.equal(rules.mekikStandardRailLength(16,'E','FIFO'),13850);
 assert.equal(rules.mekikStandardRailLength(13,'A','FILO'),13750);
 const [extension]=rules.mekikRailExtensionRows(shuttleExtension);
+for(const systemType of [' FIFO ','FİFO','fıfo']){
+  const imported={...shuttleExtension,systemType};
+  assert.equal(rules.mekikRailExtensionRows(imported)[0].qty,20);
+  assert.equal(rules.codeFor('Yatay çapraz seti','','mekik2',imported),'YCS16DEFIFO');
+  assert.equal(rules.codeFor('Ray','2 mm kalınlık · H 150 mm · 16 derinlik','mekik2',imported),'MER16DE150FIFO200');
+}
 assert.equal(extension.qty,20);
 assert.equal(rules.codeFor(extension.name,extension.spec,'mekik2'),'MRUP04150250');
 assert.equal(rules.split('MRUP4 · 4 kat · 50 mm').code,'MRUP4');

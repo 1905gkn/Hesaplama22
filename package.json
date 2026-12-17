@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "bash scripts/vercel-git-build.sh && bash scripts/vercel-post-build.sh",
+    "build": "node scripts/build-isolated.mjs",
     "validate": "node scripts/validate-artifact.mjs && node scripts/verify-mekik2.mjs",
     "verify:mekik2": "node scripts/verify-mekik2.mjs"
   },

@@ -362,8 +362,15 @@ const inventoryRuntime = `
     }
     return out;
   }
+  var inventoryWarnings=null;
   function rows(targetSystem){
     var map=new Map();
+    var groups=arguments[1];
+    function useGroup(key){
+      if(!groups)return;
+      if(!groups.has(key))groups.set(key,new Map());
+      map=groups.get(key);
+    }
     ${driveRearBracePlan.toString()}
     ${depthFootStations.toString()}
     ${mekikLegacyStations.toString()}
@@ -379,6 +386,11 @@ const inventoryRuntime = `
     }
     racks().forEach(function(rack){
       var system=rackSystem(rack);
+      useGroup(system);
+      if(system==='drive'&&typeof inventoryWarnings!=='undefined'&&inventoryWarnings){
+        var missing=driveRearBracePlan(rack.bays).unassignedBays;
+        if(missing.length)inventoryWarnings.add('Drive-In '+(rack.typeName||rack.id)+' için arka çapraz planında açık kalan göz '+missing.join(', ')+'.');
+      }
       if(targetSystem&&system!==targetSystem)return;
       if(system==='unknown'){add('Sistem bilgisi eksik blok',1,String(rack.typeName||''));return;}
       if(system==='konsol'){
@@ -430,7 +442,7 @@ const inventoryRuntime = `
       var braces=rack&&rack.plan&&Array.isArray(rack.plan.braces)?rack.plan.braces:[];
       grouped(feet).forEach(function(count,length){add('Ayak takımı',count*columnCount,(rack.footProfile?String(rack.footProfile)+' · ':'')+'Derinlik '+textNumber(length)+' mm · Yükseklik '+textNumber(rack.sideUprightHeight||rack.totalRackHeight)+' mm');});
       if(rack&&rack.hasExtra)add('Ayak Profili',columnCount,'L '+textNumber(rack.straightProfileLength||rack.sideUprightHeight)+' mm');
-      var systemType=String(rack&&rack.systemType||'fifo').toLocaleLowerCase('tr-TR');
+      var systemType=String(rack&&rack.systemType||'fifo').trim().replace(/[İı]/g,'i').toLowerCase();
       var traverseType=recommendationText(rack&&(rack.traverseRecommendation||rack.traverseType));
       var traverseWidth=mekikColumnSpacing(rack);
       var traverseSpec=(traverseType?traverseType+(traverseWidth?' · ':''):'')+(traverseWidth?textNumber(traverseWidth)+' mm':'');
@@ -478,6 +490,7 @@ const inventoryRuntime = `
       add('Yatay çapraz seti',bays*Math.floor(levels/2),'');
       grouped(braces).forEach(function(count,length){add('Düz arabağ',count*columnCount*Math.ceil(levels/2),textNumber(length)+' mm');});
     });
+    useGroup('common');
     if(!targetSystem||targetSystem==='common')accessories().forEach(function(row){add(row.name||row.item,row.qty,row.spec,row.unit);});
     var order=['Ayak takımı','Ayak Profili','Ayak profili','Ayak pabucu','Şim','Kimyasal dübel','Travers','Emniyet pimi','Düz arabağ','Tava','H Travers','Palet Dayama','Ray','Palet yastığı','Arka stoper','Forklift stoperi','Giriş konsolu','Yatay çapraz seti','Hafif deprem çaprazı','Ağır deprem çaprazı','UAKS ayak koruma','UAKZ ayak koruma','Bariyer koruma','Klipsli dübel'];
     function productOrder(row){
@@ -487,12 +500,17 @@ const inventoryRuntime = `
       if(row.name==='MR emniyet pimi')return -1;
       var index=order.indexOf(row.name);return index<0?999:index;
     }
-    return Array.from(map.values()).sort(function(a,b){return productOrder(a)-productOrder(b)||a.name.localeCompare(b.name,'tr')||a.spec.localeCompare(b.spec,'tr');});
+    function sorted(group){
+      return Array.from(group.values()).sort(function(a,b){return productOrder(a)-productOrder(b)||a.name.localeCompare(b.name,'tr')||a.spec.localeCompare(b.spec,'tr');});
+    }
+    if(!groups)return sorted(map);
+    for(const [key,group] of groups)groups.set(key,sorted(group));
+    return groups;
   }
   function inventoryPdfPages(types,labels){
-    var pages=[],systems=[['b2b','B2B ÜRÜNLERİ'],['mekik2','MEKİK ÜRÜNLERİ'],['drive','DRIVE-IN ÜRÜNLERİ'],['mr','MR ÜRÜNLERİ'],['konsol','KONSOL KOLLU ÜRÜNLERİ'],['unknown','SİSTEM BİLGİSİ EKSİK'],['common','SERBEST ALAN AKSESUARLARI']];
+    var pages=[],systems=inventorySystems(),bySystem=rows(null,new Map());
     systems.forEach(function(pair){
-      var exact=rows(pair[0]);
+      var exact=bySystem.get(pair[0])||[];
       for(var start=0;start<exact.length;start+=24){
         var slice=exact.slice(start,start+24).map(function(row){return{item:row.name,spec:row.spec,qty:row.qty,unit:row.unit}});
         var suffix=exact.length>24?' · '+(Math.floor(start/24)+1):'';
@@ -505,6 +523,7 @@ const inventoryRuntime = `
   function cleanup(){
     document.querySelectorAll('.m2-selected-rack-main b').forEach(function(node){if(/YERLEŞİM AYAK TOPLAMI/i.test(String(node.textContent||'')))node.remove();});
   }
+  function inventorySystems(){return [['b2b','B2B ÜRÜNLERİ'],['mekik2','MEKİK ÜRÜNLERİ'],['drive','DRIVE-IN ÜRÜNLERİ'],['mr','MR ÜRÜNLERİ'],['konsol','KONSOL KOLLU ÜRÜNLERİ'],['unknown','SİSTEM BİLGİSİ EKSİK'],['common','SERBEST ALAN AKSESUARLARI']];}
   function renderRow(row){
     return '<span class="m2-layout-product"><span class="rafex-product-copy"><span class="rafex-product-name">'+esc(row.name)+'</span>'+(row.spec?'<small>'+esc(row.spec)+'</small>':'')+'</span><strong class="rafex-product-qty">'+textNumber(row.qty)+' '+esc(row.unit)+'</strong></span>';
   }
@@ -516,7 +535,7 @@ const inventoryRuntime = `
   function inventorySignature(){
     var rackRows=racks().map(function(rack){
       var layout=rack&&rack.b2bLayout||{},state=rack&&rack.b2b||{},plan=rack&&rack.plan||{};
-      return [rack&&rack.id,rackSystem(rack),rack&&rack.bays,rack&&rack.levels,rack&&rack.depth,rack&&rack.loadedLevels,rack&&rack.footProfile,rack&&rack.footProfileKey,rack&&rack.footLy,rack&&rack.totalRackHeight,rack&&rack.sideUprightHeight,rack&&rack.hasExtra?1:0,rack&&rack.straightProfileLength,rack&&rack.systemType,recommendationText(rack&&(rack.traverseRecommendation||rack.traverseType)),mekikColumnSpacing(rack),rack&&rack.railThickness,rack&&rack.railHeight,rack&&(rack.railLength||rack.depthMm),rack&&rack.palletWeight,layout.rowCount,layout.sectionWidth,layout.palletCount,layout.frameDepth,state.rowType,state.levels,state.tunnelHeight,JSON.stringify(state.accessories||[]),JSON.stringify(state.collectionLevels||{}),JSON.stringify(state.customLevels||[]),JSON.stringify(plan.feet||[]),JSON.stringify(plan.braces||[]),JSON.stringify(rack&&rack.seismicBraces||[])].join('~');
+      return [rack&&rack.id,rackSystem(rack),rack&&rack.bays,rack&&rack.levels,rack&&rack.depth,rack&&rack.loadedLevels,rack&&rack.footProfile,rack&&rack.footProfileKey,rack&&rack.footLy,rack&&rack.totalRackHeight,rack&&rack.sideUprightHeight,rack&&rack.hasExtra?1:0,rack&&rack.straightProfileLength,rack&&rack.systemType,recommendationText(rack&&(rack.traverseRecommendation||rack.traverseType)),mekikColumnSpacing(rack),rack&&rack.railThickness,rack&&rack.railHeight,rack&&(rack.railLength||rack.depthMm),rack&&rack.palletWeight,rack&&rack.palW,rack&&rack.palD,rack&&rack.palletWidth,rack&&rack.palletDepth,JSON.stringify(rack.mekikCustomizationV514),JSON.stringify(rack.driveCustomizationV521),layout.rowCount,layout.sectionWidth,layout.palletCount,layout.frameDepth,state.rowType,state.levels,state.tunnelHeight,JSON.stringify(state.accessories||[]),JSON.stringify(state.collectionLevels||{}),JSON.stringify(state.customLevels||[]),JSON.stringify(plan.feet||[]),JSON.stringify(plan.braces||[]),JSON.stringify(rack&&rack.seismicBraces||[])].join('~');
     }).join('|');
     var symbolRows=symbols().map(function(item){return [item&&item.id,item&&item.type,item&&item.rackId,item&&item.widthMm].join('~');}).join('|');
     return rackRows+'#'+symbolRows+'#'+JSON.stringify(racks().map(function(rack){return rackSystem(rack)==='konsol'?konsolInventory(rack):rackSystem(rack)==='b2b'?[rack.b2b&&rack.b2b.footHeightMode,rack.b2b&&rack.b2b.footHeight,rack.b2bLayout&&rack.b2bLayout.frameDepth,rack.b2bLayout&&rack.b2bLayout.palletDepth,rack.b2bLayout&&rack.b2bLayout.palletOverhang,rack.palD]:null}));
@@ -525,19 +544,19 @@ const inventoryRuntime = `
     var host=document.getElementById('m2LayoutProductList');if(!host)return false;
     var signature=inventorySignature();
     if(force!==true&&signature===lastInventorySignature&&host.dataset.rafexInventoryStable==='v46'){cleanup();return true;}
+    var sections,warnings=new Set();
+    inventoryWarnings=warnings;
+    try{
+      sections=window.rafexRegionSectionsV179?.();
+      if(!sections){
+        var bySystem=rows(null,new Map());
+        sections=inventorySystems().map(function(pair){return renderSection(pair[0],pair[1],bySystem.get(pair[0])||[]);}).filter(Boolean);
+      }
+    }finally{inventoryWarnings=null;}
     lastInventorySignature=signature;
-    var sections=[
-      renderSection('b2b','B2B ÜRÜNLERİ',rows('b2b')),
-      renderSection('mekik2','MEKİK ÜRÜNLERİ',rows('mekik2')),
-      renderSection('drive','DRIVE-IN ÜRÜNLERİ',rows('drive')),
-      renderSection('mr','MR ÜRÜNLERİ',rows('mr')),
-      renderSection('konsol','KONSOL KOLLU ÜRÜNLERİ',rows('konsol')),
-      renderSection('unknown','SİSTEM BİLGİSİ EKSİK',rows('unknown')),
-      renderSection('common','SERBEST ALAN AKSESUARLARI',rows('common'))
-    ].filter(Boolean);
     host.classList.remove('rafex-system-product-lists');
     host.dataset.rafexInventoryStable='v46';
-    host.innerHTML='<b>ÜRÜN LİSTESİ</b>'+(sections.length?sections.join(''):'<span class="m2-layout-product"><span class="rafex-product-copy">Henüz ürün yok</span><strong class="rafex-product-qty">0 adet</strong></span>');
+    host.innerHTML='<b>ÜRÜN LİSTESİ</b>'+Array.from(warnings,function(message){return '<span role="status" style="grid-column:1/-1;color:#92400e">'+esc(message)+'</span>';}).join('')+(sections.length?sections.join(''):'<span class="m2-layout-product"><span class="rafex-product-copy">Henüz ürün yok</span><strong class="rafex-product-qty">0 adet</strong></span>');
     cleanup();return true;
   }
   function schedule(force){if(inventoryPending)return;inventoryPending=requestAnimationFrame(function(){inventoryPending=0;render(force===true);});}
@@ -606,13 +625,6 @@ const inventoryRuntime = `
   document.addEventListener('change',schedule,true);
   document.addEventListener('pointerup',schedule,true);
   window.addEventListener('load',schedule);
-  if(document.body){
-    new MutationObserver(function(){
-      var host=document.getElementById('m2LayoutProductList');
-      if(host&&(host.classList.contains('rafex-system-product-lists')||host.querySelector('details.rafex-system-product-disclosure')))setTimeout(render,0);
-      else cleanup();
-    }).observe(document.body,{subtree:true,childList:true});
-  }
   schedule();setTimeout(schedule,300);setTimeout(schedule,1200);
   window.rafexLayoutInventoryRowsV44=rows;
 })();

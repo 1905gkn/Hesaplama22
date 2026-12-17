@@ -340,7 +340,6 @@ export function transform(html){
   function accessories(){`);
  replace('    var signature=inventorySignature();','    window.rafexRegionsV179?.sync?.();\n    var signature=inventorySignature();');
  replace('var signature=inventorySignature();',"var signature=inventorySignature()+'#'+JSON.stringify([...racks(),...symbols()].map(r=>[r.rafexRegionV179||null,r.rafexUnassignedGroupNameV196||null,r.typeName,r.rafexCatalogKey]))+'#'+JSON.stringify(m2LayoutState.rafexRegionsV426||[]);");
- replace("    host.classList.remove('rafex-system-product-lists');","    sections=window.rafexRegionSectionsV179?.()||sections;\n    host.classList.remove('rafex-system-product-lists');");
  html=html.slice(0,start)+s+html.slice(end);
  const at=html.lastIndexOf('</body>');if(at<0)throw Error('Missing body');
  return html.slice(0,at)+`<style data-regions-repeat="v179">

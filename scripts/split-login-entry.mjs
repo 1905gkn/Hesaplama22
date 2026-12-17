@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
+import {splitWorkspaceAssets} from './workspace-assets.mjs';
 const appPath = 'dist/index.html';
 const source = fs.readFileSync(appPath,'utf8');
 const boot = 'async function boot() {\n        const b = await req("/api/bootstrap");';
@@ -54,5 +55,7 @@ for (const match of footerStyles.reverse()) {
   if (match.index === lastFooterByRule.get(match[3])) continue;
   workspace = workspace.slice(0, match.index) + workspace.slice(match.index + match[0].length);
 }
-fs.writeFileSync('dist/workspace.html',workspace);
+const {html,assets}=splitWorkspaceAssets(workspace);
+for(const [path,script] of assets)fs.writeFileSync('dist'+path,script);
+fs.writeFileSync('dist/workspace.html',html);
 fs.writeFileSync(appPath,login);

@@ -39,7 +39,7 @@ export function driveStepped(r){
  const tieLevels=new Map();
  const countTie=index=>tieLevels.set(index,(tieLevels.get(index)||0)+1);
  for(const floor of base.floors)for(const run of floor.runs){
-  add('Ray',bays*2,fmt(n(r.railThickness,2.5))+' mm kalınlık · H '+fmt(n(r.railHeight,150))+' mm · L '+fmt(run.end-run.start)+' mm · '+floor.positions.filter(p=>p>=run.start&&p+n(r.palD,800)<=run.end+1).length+' derinlik');
+  add('Ray',bays*2,fmt(n(String(r.railThickness??'').trim().replace(',','.'),2.5))+' mm kalınlık · H '+fmt(n(r.railHeight,150))+' mm · L '+fmt(run.end-run.start)+' mm · '+floor.positions.filter(p=>p>=run.start&&p+n(r.palD,800)<=run.end+1).length+' derinlik');
   for(let j=run.firstFrame;j<run.lastFrame;j++)countTie(j);
   if(terminalTie&&run.lastFrame===lastFrame.index)countTie(lastFrame.index);
  }
