@@ -1,3 +1,4 @@
+import {aggregateCrmOffers} from './crm-offers.mjs';
 const ERP_WORK_URL='https://erp20.rafex.com.tr/api/crmbilgileridetay';
 const clean=value=>typeof value==='string'?value.trim().replace(/\s+/g,' ').slice(0,240):'';
 const personKey=value=>clean(value).normalize('NFC').toLocaleLowerCase('tr-TR');
@@ -7,10 +8,14 @@ const rowKeys=new WeakMap();
 function assignmentKey(row){let key=rowKeys.get(row);if(key===undefined){key=personKey(row.assignee);rowKeys.set(row,key);}return key;}
 
 function readDate(value){
- const m=/^(\d{1,2})\.(\d{1,2})\.(\d{4}) (\d{2}):(\d{2}):(\d{2})$/.exec(clean(value));
- if(!m)return null;
- const [,day,month,year,hour,minute,second]=m;
- const time=Date.parse(year+'-'+month.padStart(2,'0')+'-'+day.padStart(2,'0')+'T'+hour+':'+minute+':'+second+'+03:00');
+ const raw=clean(value);
+ const tr=/^(\d{1,2})\.(\d{1,2})\.(\d{4}) (\d{2}:\d{2}:\d{2})$/.exec(raw);
+ const iso=/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d{1,7})?)?)(Z|[+-]\d{2}:\d{2})?$/.exec(raw);
+ if(!tr&&!iso)return null;
+ const day=tr?tr[3]+'-'+tr[2].padStart(2,'0')+'-'+tr[1].padStart(2,'0'):iso[1];
+ const date=new Date(day+'T00:00:00Z');
+ if(!Number.isFinite(+date)||date.toISOString().slice(0,10)!==day)return null;
+ const time=Date.parse(day+'T'+(tr?tr[4]:iso[2])+(iso?.[3]||'+03:00'));
  return Number.isFinite(time)?new Date(time).toISOString():null;
 }
 
@@ -73,7 +78,7 @@ export function crmWeeklyReport(rows,accounts,weeks,now=Date.now()){
  const current=weekStart(now),earliest=current-(weeks-1)*weekMs;
  const report=[];
  for(const account of accounts){
-  const names=new Set(account.assignees),seen=new Set(),buckets=new Map();
+  const names=new Set(account.assignees),seen=new Set(),buckets=new Map();let undated=0;
   for(let start=current;start>=earliest;start-=weekMs){
    buckets.set(start,{week:new Date(start).toISOString().slice(0,10),received:0,closed:0,open:0,totalMs:0,jobs:[]});
   }
@@ -82,6 +87,7 @@ export function crmWeeklyReport(rows,accounts,weeks,now=Date.now()){
    if((!row.manual&&!names.has(assignmentKey(row)))||seen.has(id))continue;
    seen.add(id);
    const assigned=Date.parse(row.assignedAt),bucket=buckets.get(weekStart(assigned));
+   if(!Number.isFinite(assigned)){undated++;continue;}
    if(!bucket)continue;
    bucket.received++;
    const job=Object.hasOwn(account.workflow?.jobs||{},id)?account.workflow.jobs[id]:null;
@@ -91,7 +97,7 @@ export function crmWeeklyReport(rows,accounts,weeks,now=Date.now()){
    const status=closed?'done':job?.status==='working'?'working':'waiting';
    bucket.jobs.push({bim:row.bim,title:row.title,status,durationMs,manual:row.manual===true});
   }
-  report.push({id:String(account.id),name:account.name,weeks:[...buckets.values()].map(({totalMs,timed,...bucket})=>({...bucket,averageMs:timed?Math.round(totalMs/timed):null}))});
+  report.push({id:String(account.id),name:account.name,...(undated?{undated}:{}),weeks:[...buckets.values()].map(({totalMs,timed,...bucket})=>({...bucket,averageMs:timed?Math.round(totalMs/timed):null}))});
  }
  return report;
 }
@@ -104,9 +110,7 @@ export function summarizeCrmOffers(rows){
   const value=/^\d+(?:\.\d+)?$/.test(normalized)?Math.round(Number(normalized)*100):NaN;
   return {bim:Number.isSafeInteger(row?.TeklifBimno)?String(row.TeklifBimno):clean(row?.TeklifBimno),kg:Number.isSafeInteger(value)?value/100:null};
  });
- const measured=offers.filter(offer=>offer.kg!==null);
- const total=measured.reduce((sum,offer)=>sum+Math.round(offer.kg*100),0);
- return {offers,count:offers.length,missing:offers.length-measured.length,totalKg:measured.length?total/100:null,averageKg:measured.length?Math.round(total/measured.length)/100:null};
+ return aggregateCrmOffers(offers);
 }
 
 async function readErpOffers(bim){

@@ -211,7 +211,7 @@
       const count=Number(text.match(/(?:^|·)\s*(\d+)\s+derinlik\s*$/i)?.[1]);
       const height=text.match(/(?:^|·)\s*H\s+(150|170)\s*mm\b/i)?.[1];
       const gauge=thickness(text.match(/(?:^|·)\s*(\d+(?:[,.]\d+)?)\s*mm\s+kalınlık/i)?.[1]);
-      const type=drivePalletType(rack),mode=String(rack?.systemType||'fifo').toUpperCase();
+      const type=mekikPalletType(rack),mode=String(rack?.systemType||'fifo').trim().toUpperCase().replaceAll('İ','I');
       return Number.isInteger(count)&&count>=5&&count<=30&&height&&type&&['FIFO','FILO'].includes(mode)&&['200','250','300'].includes(gauge)
         ? 'MER'+count+'D'+type+height+mode+gauge : '';
     }

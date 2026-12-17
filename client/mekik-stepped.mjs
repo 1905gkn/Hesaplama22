@@ -2,7 +2,7 @@ import {deepLevelModel598} from './deep-levels-v598.mjs';
 // Millimetres. A single source for stepped shuttle geometry, capacity and BOM.
 export function mekikStepped(r) {
  const c=r?.mekikCustomizationV514;if(!c)return null;
- const systemType=String(r.systemType||'fifo').toLowerCase();
+ const systemType=String(r.systemType||'fifo').trim().replace(/[İı]/g,'i').toLowerCase();
  if(r.systemType!==systemType)r={...r,systemType};
  const n=(v,f)=>v!==null&&v!==''&&Number.isFinite(Number(v))?Number(v):f;
  const lastFoot=(r.plan?.feet?.length||0)-1;

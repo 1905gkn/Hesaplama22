@@ -533,6 +533,9 @@ export function reduceFreeLayoutWork(html){
         return m2LayoutTotals={racks,count:racks.length,pallets,feet};
       }
       function m2RenderSelectedRackInfo() {`);
+  replace('var footTeams=Math.max(1,2*rowCount-(sharedRows(rack,m2LayoutState.racks)));',
+    'var footTeams=Math.max(1,2*rowCount-(rack.sharedFootWith==null?0:sharedRows(rack,inventoryParents??=new Map(m2LayoutState.racks.map(r=>[r.id,r])))));');
+  replace('var productRackV322=null;', 'var productRackV322=null,inventoryParents;');
   replace('const parent=racks.find(r=>r.id===rack.sharedFootWith);if(!parent)return false;',
     'const parent=racks instanceof Map?racks.get(rack.sharedFootWith):racks.find(r=>r.id===rack.sharedFootWith);if(!parent)return false;');
   replace('const layoutTotalPallets = m2LayoutState.racks.reduce((total, item) => total + rafexPalletCapacity(item), 0);',

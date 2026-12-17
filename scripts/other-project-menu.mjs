@@ -1,3 +1,4 @@
+import {aggregateCrmOffers} from './crm-offers.mjs';
 import fs from 'node:fs';
 
 function openProjectReports(){
@@ -44,9 +45,9 @@ function openProjectReports(){
     if(signal.aborted)return;
     if(!data.count){target.textContent='ERP’de teklif yok';return data;}
     target.textContent=data.count+' teklif · Toplam '+weight(data.totalKg)+' · Ortalama '+weight(data.averageKg);
-    if(data.missing)target.append(' · '+data.missing+' teklifin ağırlığı eksik');
+    if(data.missing)target.append(' · '+data.missing+' ağırlık hesaba katılmadı');
     const rows=node('ul','');
-    for(const offer of data.offers)rows.append(node('li','Teklif BIM '+(offer.bim||'—')+' · '+weight(offer.kg)));
+    for(const offer of data.offers)rows.append(node('li','Teklif BIM '+(offer.bim||'—')+' · '+(offer.conflict?'Çelişkili ağırlık':weight(offer.kg))));
     target.after(rows);
     return data;
    }catch(error){
@@ -98,23 +99,17 @@ function openProjectReports(){
      weightCell.replaceChildren(totals);
      const reports=await Promise.all(weighted.map(({bim,target})=>showProjectWeight(bim,target)));
      if(signal.aborted)return;
-     const byOffer=new Map(),unnumbered=[];
-     for(const report of reports.filter(Boolean)){
-      for(const offer of report.offers){
-       if(!offer.bim){unnumbered.push(offer);continue;}
-       if(!byOffer.has(offer.bim)||byOffer.get(offer.bim).kg==null)byOffer.set(offer.bim,offer);
-      }
-     }
-     const offers=[...byOffer.values(),...unnumbered];
-     const count=offers.length,measured=offers.filter(offer=>offer.kg!=null);
-     const centiKg=measured.reduce((sum,offer)=>sum+Math.round(offer.kg*100),0);
+     const data=aggregateCrmOffers(reports.flatMap(report=>report?.offers||[]));
      const incomplete=reports.filter(report=>!report).length;
-     totals.textContent=count+' teklif · Toplam '+weight(measured.length?centiKg/100:null)+' · Ortalama '+weight(measured.length?Math.round(centiKg/measured.length)/100:null);
+     totals.textContent=data.count+' teklif · Toplam '+weight(data.totalKg)+' · Ortalama '+weight(data.averageKg);
      if(incomplete)totals.append(' · '+incomplete+' projenin teklifleri alınamadı');
-     if(count>measured.length)totals.append(' · '+(count-measured.length)+' teklifin ağırlığı eksik');
+     if(data.missing)totals.append(' · '+data.missing+' ağırlık hesaba katılmadı');
+     if(data.conflicts)totals.append(' · '+data.conflicts+' teklifte çelişkili ağırlık');
     };
    }
-   scroll.append(table);section.append(node('h4',group.name),scroll);return section;
+   scroll.append(table);section.append(node('h4',group.name));
+   if(group.undated)section.append(node('p',group.undated+' işin tarihi okunamadı. Haftalık rapora dahil edilmedi.'));
+   section.append(scroll);return section;
   });
   results.replaceChildren(...sections);
  }
@@ -169,7 +164,7 @@ function openProjectReports(){
    table.innerHTML='<thead><tr><th>CRM BIM No</th><th>Teklif BIM No</th><th>Ağırlık</th></tr></thead><tbody></tbody>';
    for(const offer of data.offers){
     const row=table.tBodies[0].insertRow();
-    for(const value of [data.bim,offer.bim||'—',weight(offer.kg)])row.insertCell().textContent=value;
+    for(const value of [data.bim,offer.bim||'—',offer.conflict?'Çelişkili ağırlık':weight(offer.kg)])row.insertCell().textContent=value;
    }
    offerResults.append(table);
   }catch(error){if(error.name!=='AbortError'&&request===current)offerStatus.textContent=error.message;}
@@ -256,7 +251,7 @@ export function transform(html){
  .rafex-report-table ul{margin:.4rem 0;padding-left:1.2rem}
  </style>`;
  const at=html.lastIndexOf('</body>');if(at<0)throw Error('Missing body');
- return html.slice(0,at)+style+'<script>'+openProjectReports.toString()+';('+installProjectMenu.toString()+')();</script>'+html.slice(at);
+ return html.slice(0,at)+style+'<script>'+aggregateCrmOffers.toString()+';'+openProjectReports.toString()+';('+installProjectMenu.toString()+')();</script>'+html.slice(at);
 }
 
 if(/[\\/]other-project-menu\.mjs$/.test(process.argv[1]||'')){

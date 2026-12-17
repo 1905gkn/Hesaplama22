@@ -35,6 +35,8 @@ export function transform(html){
       if(productCodeV322){
         if(productCodeV322.startsWith('LPHR')&&rackSystem(productRackV322)==='drive')name='L PARÇASI HR'+productCodeV322.slice(4);
         spec=productCodeV322+' · '+spec;
+      }else if(typeof inventoryWarnings!=='undefined'&&inventoryWarnings&&productSystemV322==='b2b'&&name==='Travers'){
+        inventoryWarnings.add('Ürün kodu bulunamadı. Travers '+spec+' için profil ve kalınlığı kontrol edin.');
       }`);
   replace("add('Ayak pabucu',profileQty,'Kaynaklı');","add('Ayak pabucu',profileQty,'Kaynaklı · '+profile);");
   replace("add('Şim',profileQty,'');","add('Şim',profileQty,profile);");
