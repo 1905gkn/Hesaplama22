@@ -8,6 +8,11 @@ const root={querySelectorAll:()=>groups},ctx={window:{addEventListener(){},rafex
 for(const m of html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g))vm.runInContext(m[1],ctx);
 ctx.decorate();assert.deepEqual(order.slice(0,3),['read1','read2','read3']);assert.equal(order.filter(x=>x.startsWith('read')).length,3);assert.equal(Number(marks.get(2).children[0].attrs['font-size']),3.84);assert.equal(marks.get(3).children[1].textContent,'Drive-In');
 const baseline=[...marks.values()].map(n=>JSON.stringify(n.attrs));order.length=0;ctx.decorate();assert.equal(order.filter(x=>x==='write').length,0,'unchanged labels cause no writes');assert.deepEqual([...marks.values()].map(n=>JSON.stringify(n.attrs)),baseline);
+assert.equal(order.length,0,'unchanged labels skip matrix reads too');
+racks[0].typeName='Z';ctx.decorate();
+assert.deepEqual(order.filter(x=>x.startsWith('read')),['read1']);
+assert.equal(marks.get(1).children[0].textContent,'Z');
+racks[0].typeName='A';
 for(const angle of [90,180,270,-90,45,360,0]){
  racks[0].angle=angle;ctx.decorate();
  const mark=marks.get(1),transform=mark.getAttribute('transform');

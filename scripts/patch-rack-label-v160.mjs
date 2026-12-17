@@ -9,16 +9,14 @@ export function transform(html){
  if(start<0||end<0)throw Error('Rack label decorator missing');
  html=html.slice(0,start)+`  ${rackLabelSize554.toString()}
   window.rafexRackLabelSizeV554=rackLabelSize554;
-  let labelMatrixBatch583=null,labelRackIndex583=null;
+  let labelWrites583=null,labelRackIndex583=null;
   function decorateGroup(group){
     const rack=labelRackIndex583?.get(group.getAttribute('data-rack'))||m2LayoutState?.racks?.find(r=>String(r.id)===group.getAttribute('data-rack'));if(!rack)return;
-    group.querySelectorAll('.rafex-single-line-letter-v58').forEach(n=>n.remove());
     const system=String(rack.rafexSystem||rack.__rafexSystem||rack.systemType||'').toLowerCase();
     const names={b2b:'B2B',mr:'MR',mekik:'Mekik',mekik2:'Mekik',fifo:'Mekik',filo:'Mekik',drive:'Drive-In','drive-in':'Drive-In',drivein:'Drive-In',konsol:'Konsol Kollu'};
     const name=String(rack.rafexGlobalTypeLetter||rack.typeName||'').trim();
     const systemName=names[system]||(rack.b2b?.mr?'MR':rack.b2b?'B2B':rack.konsol?'Konsol Kollu':'Mekik');
     const label=['Drive-In','Mekik'].includes(systemName)?systemName:'';
-    const matrix=labelMatrixBatch583?.get(group)||group.getScreenCTM(),scale=Math.hypot(matrix?.a??1,matrix?.b??0)||1;
     /* rack-label-v171 */
     const ratio=Math.max(.1,Math.min(2,Number(window.rafexCommonTypeLetterScaleV65?.())||1));
     const tunnel=Number(rack.b2b?.tunnelHeight)>0;
@@ -37,6 +35,9 @@ export function transform(html){
     const signature=[name,label,color,x,y,size,ratio,tunnel,upright].join('|');
     let mark=group.querySelector('.rafex-rack-label-v160');
     if(mark?.getAttribute('data-signature')===signature)return;
+    const matrix=group.getScreenCTM(),scale=Math.hypot(matrix?.a??1,matrix?.b??0)||1;
+    const write=()=>{
+    group.querySelectorAll('.rafex-single-line-letter-v58').forEach(n=>n.remove());
     if(!mark){mark=document.createElementNS(NS,'g');mark.setAttribute('class','rafex-rack-label-v160');mark.setAttribute('pointer-events','none');group.appendChild(mark);}
     if(upright)mark.setAttribute('transform',upright);
     else if(mark.getAttribute('transform')!==null)mark.removeAttribute('transform');
@@ -47,9 +48,11 @@ export function transform(html){
       for(const [key,value] of Object.entries({x,y:baseline,'text-anchor':'middle','dominant-baseline':'central','font-family':'Arial, sans-serif','font-size':font,'font-weight':weight,fill:color,'paint-order':'stroke fill',stroke:'#fff','stroke-width':1.5*ratio/scale,'stroke-linejoin':'round'}))node.setAttribute(key,String(value));
       mark.appendChild(node);
     }
+    };
+    if(labelWrites583)labelWrites583.push(write);else write();
   }
 `+html.slice(end);
- html=html.replace('node.querySelectorAll("[data-rack]").forEach(decorateGroup);', '/* label-read-batch-v583 */ const labelGroups583=Array.from(node.querySelectorAll("[data-rack]"));labelMatrixBatch583=new WeakMap();labelRackIndex583=new Map((m2LayoutState?.racks||[]).map(r=>[String(r.id),r]));for(const group of labelGroups583)labelMatrixBatch583.set(group,group.getScreenCTM());try{labelGroups583.forEach(decorateGroup);}finally{labelMatrixBatch583=null;labelRackIndex583=null;}');
+ html=html.replace('node.querySelectorAll("[data-rack]").forEach(decorateGroup);', '/* label-read-batch-v583 */ const labelGroups583=node.querySelectorAll("[data-rack]:not([data-rack-viewport-body])");const writes=[];labelWrites583=writes;labelRackIndex583=new Map((m2LayoutState?.racks||[]).map(r=>[String(r.id),r]));try{labelGroups583.forEach(decorateGroup);}finally{labelWrites583=null;labelRackIndex583=null;}for(const write of writes)write();');
  html=html.replace('  function schedule(){clearTimeout(pending);', '  window.addEventListener("resize",()=>requestAnimationFrame(decorate));\n  function schedule(){clearTimeout(pending);');
  const css='<style data-rack-label="v164">#m2LayoutSvg [data-rack] .m2-rack-nameplate,#m2LayoutSvg [data-rack] .m2-rack-pallet-count,#m2LayoutSvg [data-rack] .m2-rack-name,#m2LayoutSvg [data-rack] .m2-b2b-plan-label,#m2LayoutSvg [data-rack] .rafex-single-line-letter-v58{display:none!important}.rafex-rack-label-v160{opacity:1!important;pointer-events:none}</style>';
  const at=html.lastIndexOf('</body>');return html.slice(0,at)+css+html.slice(at);
