@@ -48,6 +48,27 @@ assert.equal(actual.payload.productSnapshotV372.products.find(p=>p.name==='Trave
 assert.equal(actual.payload.productSnapshotV372.products.find(p=>p.name==='Ayak takımı').quantity,4);
 assert.equal(actual.payload.productSnapshotV372.products.find(p=>p.name==='Emniyet pimi').quantity,16);
 assert(actual.payload.productSnapshotV372.products.every(p=>p.code));
+// Each barrier is one product, even when it covers two frames. Two distinct
+// double-row sections can have exactly the same total width.
+const protectionLayout={
+ racks:[[900,1],[1100,1],[900,2,200],[850,2,300]].map(([frameDepth,rowCount,rowGap],i)=>({
+   ...rack,id:i+1,b2bLayout:{...rack.b2bLayout,frameDepth,rowCount,...(rowGap==null?{}:{rowGap})}
+ })),
+ symbols:[{type:'uakz'},{type:'uaz'},{type:'uaks'},...[900,1100,2000,2000,2000].map((widthMm,i)=>({
+   type:'barrier',id:100+i,rackId:String(i===4?3:i+1),widthMm,depthMm:150
+ }))]
+};
+const protections={payload:{layout:JSON.parse(JSON.stringify(protectionLayout))}};
+api.capture(protections);
+const guardProducts=protections.payload.productSnapshotV372.products;
+const guardQuantities=Object.fromEntries(guardProducts.filter(p=>p.name.endsWith('koruma')).map(p=>[p.code,p.quantity]));
+assert.deepEqual(guardQuantities,{UAKZ:2,UAKS:1,TBK0900:1,TBK1100:1,CBK09000200:2,CBK08500300:1});
+assert.equal(guardProducts.filter(p=>p.name==='Klipsli dübel').reduce((n,p)=>n+p.quantity,0),52);
+assert.equal(guardProducts.find(p=>p.code==='CBK09000200').description,'2.000 mm');
+assert.deepEqual(protections.payload.layout,protectionLayout);
+assert.equal(context.m2LayoutState,original);
+assert.equal(context.m2LayoutSymbols,symbols);
+console.log('PASS protection codes: UAKZ/UAKS, single and double rows, identical widths, quantities and saved layout.');
 if(rackRecord){
  const groundOnly={payload:{layout:{racks:[{...rack,levels:1}]}}};
  api.capture(groundOnly);
