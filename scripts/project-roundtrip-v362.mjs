@@ -19,10 +19,11 @@ export function transform(html){
  replace('if(symbol.type==="column")shape=window.rafexColumnV204.shape(symbol,selected);','if(cadShapeV362)shape=cadShapeV362;else if(symbol.type==="column")shape=window.rafexColumnV204.shape(symbol,selected);');
  // CAD IDs contain text; Number(id) turned every imported column into NaN,
  // sharing one cached bound and breaking selection/drag/undo after reopening.
- replace('m2LayoutSymbols.find((item)=>Number(item.id)===Number(origin.id))','m2LayoutSymbols.find((item)=>String(item.id)===String(origin.id))',2);
+ replace('m2LayoutSymbols.find((item)=>Number(item.id)===Number(origin.id))','m2LayoutSymbols.find((item)=>String(item.id)===String(origin.id))');
  replace('m2LayoutSymbols.find((item)=>Number(item.id)===Number(saved.id))','m2LayoutSymbols.find((item)=>String(item.id)===String(saved.id))');
  replace('item.id===Number(symbolNode.dataset.layoutSymbol)','String(item.id)===String(symbolNode.dataset.layoutSymbol)',2);
- replace('Number(symbol.id)','String(symbol.id)',6);
+ // The group drag cache already uses string IDs for both selection and lookup.
+ replace('Number(symbol.id)','String(symbol.id)',4);
  replace('m2PerfSymbolDomTable.get(Number(s.id))','m2PerfSymbolDomTable.get(String(s.id))',2);
  replace('bounds.set(Number(s.id),m2SymbolBounds(s))','bounds.set(String(s.id),m2SymbolBounds(s))',2);
  replace('const id=Number(node.dataset.layoutSymbol);if(Number.isFinite(id))m2PerfSymbolDomTable.set(id,','const id=String(node.dataset.layoutSymbol);if(id)m2PerfSymbolDomTable.set(id,');
