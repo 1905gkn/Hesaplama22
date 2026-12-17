@@ -14,6 +14,12 @@ export function transform(html){
   const low=`Math.min(...projected.map((point)=>point.${axis}))`,high=`Math.max(...projected.map((point)=>point.${axis}))`;
   code=code.replace(key+'='+expr,key+'='+expr+sign+`Math.min(.45,Math.max(0,(${high}-${low})/2))`);
  }
+ // One geometry calculation for the static drawing and a brace spanning a moving and a fixed bay.
+ const geometryStart=code.indexOf('const anchor=racks[0]'),geometryEnd=code.indexOf(',color=',geometryStart);
+ if(geometryStart<0||geometryEnd<0)throw Error('Missing seismic endpoints');
+ const geometry=code.slice(geometryStart,geometryEnd);
+ code=code.slice(0,geometryStart)+'const {a,b,c,d}=m2SeismicEndpoints(racks)'+code.slice(geometryEnd)
+   +'      function m2SeismicEndpoints(racks){\n        '+geometry+';\n        return {a,b,c,d};\n      }\n      ';
  return html.slice(0,start)+code+html.slice(end);
 }
 if(/[\\/]seismic-bounds-v589\.mjs$/.test(process.argv[1]||''))for(const file of ['dist/index.html','dist/server/index.js'])if(fs.existsSync(file)){

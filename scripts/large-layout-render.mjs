@@ -123,19 +123,33 @@ export function limitLayoutClickWork(html){
             for(const id of grid.get(x+':'+y)||[])ids.add(id);
         return Array.from(ids,id=>m2EditingIndex.records.get(id));
       }
+      function m2MovingRackIds(){
+        const drag=m2LayoutState.drag;
+        if(!drag)return null;
+        if(!drag.indexedMovingIds){
+          drag.indexedMovingIds=new Set([drag.id,...(drag.groupMembers||[]).map(m=>m.id)]);
+        }
+        return drag.indexedMovingIds;
+      }
       function m2IndexedGapBounds(rack){
         const record=m2EditingIndex.records.get(rack.id);
-        if(!m2LayoutState.drag&&m2EditingIndexReady(m2LayoutState.racks)&&record?.rack===rack&&m2EditingIndex.gapBasis===m2LayoutState.rackGapBasis)return record.gap;
+        if(!m2MovingRackIds()?.has(rack.id)&&m2EditingIndexReady(m2LayoutState.racks)&&record?.rack===rack&&m2EditingIndex.gapBasis===m2LayoutState.rackGapBasis)return record.gap;
         return m2GapBoundsV346(rack);
       }
       function m2IndexedRackBounds(rack){
         const record=m2EditingIndex.records.get(rack.id);
-        if(!m2LayoutState.drag&&m2EditingIndexReady(m2LayoutState.racks)&&record?.rack===rack)return record.bounds;
+        if(!m2MovingRackIds()?.has(rack.id)&&m2EditingIndexReady(m2LayoutState.racks)&&record?.rack===rack)return record.bounds;
         return m2RackBounds(rack);
       }
       function m2IndexedGapCandidates(bounds,racks,direction){`);
   replace('        for(let y=Math.floor(bounds.top/25);y<=Math.floor(bounds.bottom/25);y++)for(const id of m2EditingIndex.rows.get(y)||[])ids.add(id);',
     `        if(!m2EditingIndexReady(racks)||m2EditingIndex.gapBasis!==m2LayoutState.rackGapBasis)return racks;
+        // The spatial index has the starting positions until the drag commits.
+        // Include every moving member even if it has crossed into another lane.
+        for(const id of m2MovingRackIds()||[]){
+          if(!m2EditingIndex.records.has(id))return racks;
+          ids.add(id);
+        }
         if(!direction||direction==='left'||direction==='right')for(let y=Math.floor(bounds.top/25);y<=Math.floor(bounds.bottom/25);y++)for(const id of m2EditingIndex.rows.get(y)||[])ids.add(id);`);
   replace('        for(let x=Math.floor(bounds.left/25);x<=Math.floor(bounds.right/25);x++)for(const id of m2EditingIndex.columns.get(x)||[])ids.add(id);\n        if(m2EditingIndex.records.size!==racks.length)return racks;',
     `        if(!direction||direction==='top'||direction==='bottom')for(let x=Math.floor(bounds.left/25);x<=Math.floor(bounds.right/25);x++)for(const id of m2EditingIndex.columns.get(x)||[])ids.add(id);`);
@@ -143,8 +157,9 @@ export function limitLayoutClickWork(html){
   replace('m2IndexedGapCandidates(bounds,table.racks),m2GapBoundsV346,','m2IndexedGapCandidates(bounds,table.racks),m2IndexedGapBounds,');
   replace('const a=m2CombinedGapBoundsV346(rack);\n  return m2LayoutState.racks.some(other=>other.id!==rack.id&&!(rack.joinGroup&&rack.joinGroup===other.joinGroup)&&blocksWall(a,m2GapBoundsV346(other),d,item.px));',
     `const a=m2CombinedGapBoundsV346(rack),racks=m2LayoutState.racks;
-  const candidates=m2LayoutState.drag?racks:m2IndexedGapCandidates(a,racks,d);
+  const candidates=m2IndexedGapCandidates(a,racks,d);
   return candidates.some(other=>other.id!==rack.id&&!(rack.joinGroup&&rack.joinGroup===other.joinGroup)&&blocksWall(a,m2IndexedGapBounds(other),d,item.px));`);
+  replace('m2PerfLiveGapCandidate(rack,other,a,m2GapBoundsV346(other))','m2PerfLiveGapCandidate(rack,other,a,m2IndexedGapBounds(other))');
   replace('const b=m2GapBoundsV346(r);return Math.min(b.right-b.left,b.bottom-b.top)',
     'const b=m2IndexedGapBounds(r);return Math.min(b.right-b.left,b.bottom-b.top)');
   replace('boxes=(selectedMembers||m2JoinedRackMembers(rack)).map((member)=>m2RackBounds(member));',
@@ -752,9 +767,9 @@ export function retainLayoutEdits(html) {
     const racks=entries.size===m2LayoutState.racks.length&&!m2LayoutState.drag
       ? Array.from(ids||[],id=>entries.get(id)).sort((a,b)=>a.order-b.order).map(entry=>entry.rack)
       : m2LayoutState.racks;`);
-  replace('nearest=rackGapSearchV148(rack,a,table.racks,','nearest=rackGapSearchV148(rack,a,m2LayoutState.drag?table.racks:m2IndexedGapCandidates(a,table.racks),');
+  replace('nearest=rackGapSearchV148(rack,a,table.racks,','nearest=rackGapSearchV148(rack,a,m2IndexedGapCandidates(a,table.racks),');
   replace('return rackGapSearchV148(owner,m2GapBoundsV346(owner),table.racks,',
-    'const bounds=m2IndexedGapBounds(owner);return rackGapSearchV148(owner,bounds,m2LayoutState.drag?table.racks:m2IndexedGapCandidates(bounds,table.racks),');
+    'const bounds=m2IndexedGapBounds(owner);return rackGapSearchV148(owner,bounds,m2IndexedGapCandidates(bounds,table.racks),');
   replace('var A=m2GapBoundsV346(a),B=m2GapBoundsV346(b),candidates=[];',
     'var A=m2IndexedGapBounds(a),B=m2IndexedGapBounds(b),candidates=[];');
   replace('      function m2IndexedGapCandidates(bounds,racks){', `      function m2EditingIndexReady(racks){
@@ -864,7 +879,7 @@ export function retainLayoutEdits(html) {
           m2EditingIndex.distanceBounds.size===m2LayoutState.racks.length;
         const grid=indexed?m2EditingIndex.distanceGrid:new Map(),bounds=indexed?m2EditingIndex.distanceBounds:new Map(),cellSize=table.cellSize,add=(gx,gy,id)=>`);
   replace('(m2LayoutState.racks||[]).forEach((rack)=>{const box=m2RackBounds(rack);bounds.set(Number(rack.id),box);',
-    'if(!indexed)(m2LayoutState.racks||[]).forEach((rack)=>{const box=m2RackBounds(rack);bounds.set(Number(rack.id),box);');
+    'if(!indexed)(m2LayoutState.racks||[]).forEach((rack)=>{const box=m2IndexedRackBounds(rack);bounds.set(Number(rack.id),box);');
   replace('function refreshV428(){\n  refreshFrameV428=0;syncV428();m2RenderLayoutProductList();draw();',
     'let refreshedRevision=m2EditingIndex.revision;\n function refreshV428(){\n  refreshFrameV428=0;const revision=m2EditingIndex.revision;if(revision===refreshedRevision)return;refreshedRevision=revision;syncV428();m2RenderLayoutProductList();draw();');
   replace('refs=m2LayoutState.racks.filter(r=>!ids.has(Number(r.id))&&!r.staged).flatMap(r=>physicalFootPoints556(r));return drag.endpointsV556={origins,anchors,index:{x:index(refs,\'x\'),y:index(refs,\'y\')},x:null,y:null,version};',

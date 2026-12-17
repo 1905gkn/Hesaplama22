@@ -5,10 +5,9 @@ import { fileURLToPath } from 'node:url';
 export const helpers = String.raw`
       function m2RemoveMovingGuidesV107(layer,members){
         const ids=new Set(members.map(item=>Number(item.rack.id)));
-        layer.querySelectorAll('.m2-wall-guide[data-wall-rack],.m2-distance-guide[data-rack-gap],[data-dimension-key],.m2-b2b-seismic-brace[data-seismic-racks]').forEach(node=>{
+        layer.querySelectorAll('.m2-wall-guide[data-wall-rack],.m2-distance-guide[data-rack-gap],[data-dimension-key]').forEach(node=>{
           if(node.matches('.m2-distance-guide[data-rack-gap]')||node.matches('.m2-wall-guide')&&ids.has(Number(node.dataset.wallRack)))node.remove();
           else if(node.dataset.dimensionKey?.startsWith('column-gap:')&&ids.has(Number(node.dataset.dimensionKey.slice(11))))node.closest('.m2-distance-guide')?.remove();
-          else if(node.dataset.seismicRacks&&node.dataset.seismicRacks.split(',').some(id=>ids.has(Number(id))))node.remove();
         });
       }
       function m2FinishRetainedDragV107(drag){
@@ -16,7 +15,7 @@ export const helpers = String.raw`
         const byId=new Map(m2LayoutState.racks.map(r=>[Number(r.id),r]));
         const members=origins.map(o=>byId.get(Number(o.id)));
         // Keep the established full render for placement/topology/accessory edits.
-        if(!drag||drag.selectionGroup||drag.symbolMembers?.length||drag.rafexFastUndo?.racks?.some(r=>r.freePlacement||r.staged)||members.some(r=>!r||r.freePlacement||r.staged||(r.seismicBraces||[]).length)||m2LayoutSymbols.length)return false;
+        if(!drag||drag.selectionGroup||drag.symbolMembers?.length||drag.rafexFastUndo?.racks?.some(r=>r.freePlacement||r.staged)||members.some(r=>!r||r.freePlacement||r.staged)||m2LayoutSymbols.length)return false;
         const layer=$("m2LayoutContent"),rack=byId.get(Number(drag.id));
         if(!layer||members.some(r=>!m2PerfRackDomTable.get(Number(r.id))?.node?.isConnected))return false;
         if(m2LayoutRenderFrame!=null){cancelAnimationFrame(m2LayoutRenderFrame);m2LayoutRenderFrame=null;}
@@ -25,6 +24,7 @@ export const helpers = String.raw`
         const unchanged=m2FastDragUnchanged(drag);
         const rebase=entry=>{if(entry?.node?.isConnected){const m=entry.node.transform?.baseVal?.consolidate()?.matrix;entry.baseTransform=m?'matrix('+[m.a,m.b,m.c,m.d,m.e,m.f].join(' ')+')':entry.node.getAttribute('transform')||'';}};
         members.forEach(r=>{rebase(m2PerfRackDomTable.get(Number(r.id)));(m2PerfRackAuxDomTable.get(Number(r.id))||[]).forEach(rebase)});
+        (drag.perfAccessories?.rigid||[]).forEach(rebase);
         (drag.perfSharedFootEntries||[]).forEach(rebase);
         m2LayoutState.drag=null;m2DimensionDrag=null;if(unchanged)m2DiscardUndo();
         const overlay=m2PerfEnsureDragOverlay(layer,rack.id);

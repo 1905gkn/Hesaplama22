@@ -102,6 +102,52 @@ if (fs.existsSync(built)) {
   assert(entries.length < racks.length / 4);
   assert.equal(geometryReads, readsBefore);
   assert.equal(context.m2IndexedGapCandidates(gap, racks.slice(), 'right').length, racks.length);
+  const moving = racks.at(-1), peer = racks.at(-2);
+  const origin = {x:moving.x,y:moving.y};
+  context.m2LayoutState.drag = {id:peer.id,groupMembers:[peer,moving]};
+  moving.y = rack.y;
+  assert(context.m2IndexedGapCandidates(gap,racks,'right').includes(moving),'A moving peer entering the lane must be considered');
+  assert.equal(context.m2IndexedRackBounds(rack),context.index.records.get(rack.id).bounds);
+  assert.equal(context.m2IndexedGapBounds(rack),gap);
+  assert.equal(geometryReads,readsBefore,'No static geometry rebuild during drag');
+  assert.equal(context.m2IndexedRackBounds(moving).top,moving.y);
+  assert.equal(context.m2IndexedGapBounds(moving).top,moving.y);
+  Object.assign(moving,origin);
+  context.m2LayoutState.drag=null;
+  const dragStart=html.indexOf('function m2PerfMovingGroupSeismicSvg(movingIds){');
+  const frameStart=html.indexOf('function m2PerfRenderSingleRackDragFrame()',dragStart);
+  const frame=html.slice(frameStart,html.indexOf('window.rafexFreeGroupDragV68=',frameStart));
+  assert(dragStart>=0&&frameStart>dragStart);
+  assert(frame.includes('m2PerfTranslateDragSymbols(')&&frame.indexOf('m2PerfTranslateDragSymbols(')<frame.indexOf('drag.rafexGuidePaintAt'));
+  assert(!frame.includes('+m2PerfMovingGroupSeismicSvg'));
+  const light={dataset:{seismicRacks:'1'},getAttribute:()=>''};
+  const mesh={dataset:{attachmentRacks:'2'},getAttribute:()=>''};
+  const tie={dataset:{attachmentRacks:'1,2'},getAttribute:()=>''};
+  const line=()=>({setAttribute(k,v){this[k]=v;}});
+  const lines=[line(),line()];
+  const heavy={dataset:{seismicRacks:'2,3'},querySelectorAll:()=>lines};
+  const guard={},barrier={},picked={},drag={},ids=new Set([1,2]);
+  let queries=0;
+  const scene=vm.createContext({
+    $:()=>({querySelectorAll(){queries++;return [light,mesh,tie,heavy];}}),
+    m2LayoutSymbols:[{type:'uakz',rackId:1,id:11},{type:'barrier',rackId:2,barrierScan:{},id:12},{type:'uaks',rackId:3,id:13}],
+    m2PerfSymbolDomTable:new Map([['11',{node:guard}],['12',{node:barrier}],['13',{node:picked}]]),
+    m2PerfTranslateEntry({node},x,y){node.position=[x,y];},
+    m2IndexedRackById:id=>racks[id-1],
+    m2SeismicEndpoints:([a,b])=>({a,b,c:a,d:b})
+  });
+  vm.runInContext(html.slice(dragStart,frameStart),scene);
+  const baseX=rack.x;
+  for(const dx of [10,20,0]){
+    racks[1].x=baseX+dx;
+    scene.m2PerfTranslateDragSymbols(drag,ids,dx,7);
+    for(const node of [light,mesh,tie,guard,barrier])assert.deepEqual(node.position,[dx,7]);
+    assert(!picked.position);
+    assert.equal(lines[0].x1,racks[1].x);
+    assert.equal(lines[0].x2,racks[2].x);
+  }
+  assert.equal(queries,1);
+  console.log('PASS: rigid accessories move every frame, partial braces keep the fixed end and DOM lookup runs once.');
   assert.match(html, /const pendingV148=true;/);
   assert.match(html, /data-rack-viewport-body=""/);
   console.log('PASS: aligned gap lanes and viewport use neighboring buckets, preserve candidates and reuse cached bounds.');

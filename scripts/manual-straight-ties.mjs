@@ -118,10 +118,10 @@ function installManualTies(tiePoints,installedTies,pickTiePair,automaticTieSegme
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&m2LayoutTool===type){stop(e);m2SetLayoutTool(type);clear();}},true);
  window.rafexManualStraightTies={
   svg:()=>{
-   const draw=({a,b},color)=>'<line x1="'+a.x+'" y1="'+a.y+'" x2="'+b.x+'" y2="'+b.y+'" stroke="'+color+'" stroke-width="3" vector-effect="non-scaling-stroke" pointer-events="none"><title>Düz arabağ</title></line>';
+   const draw=({a,b,tie},color,rackId)=>'<line data-attachment-racks="'+(rackId==null?[Number(tie.ownerId),Number(tie.peerId)].join(","):Number(rackId))+'" x1="'+a.x+'" y1="'+a.y+'" x2="'+b.x+'" y2="'+b.y+'" stroke="'+color+'" stroke-width="3" vector-effect="non-scaling-stroke" pointer-events="none"><title>Düz arabağ</title></line>';
    const manual=all().map(item=>draw(item,"#b65714")).join("");
    if(m2LayoutTool!==type||window.rafexViewportV248?.exporting)return manual;
-   return doubleRacks().flatMap(r=>automaticTieSegments(r,m2B2BFootWidth(r),Number(m2LayoutState.scale),b2bStraightTiePlan(r),sharedRows(r,m2LayoutState.racks)===2)).map(item=>draw(item,"#138073")).join("")+manual;
+   return doubleRacks().flatMap(r=>automaticTieSegments(r,m2B2BFootWidth(r),Number(m2LayoutState.scale),b2bStraightTiePlan(r),sharedRows(r,m2LayoutState.racks)===2).map(item=>draw(item,"#138073",r.id))).join("")+manual;
   },
   rows:owners=>{
    const counts=new Map();

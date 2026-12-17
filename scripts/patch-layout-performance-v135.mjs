@@ -54,13 +54,14 @@ export function transform(html) {
   });observer.observe(document.documentElement,{childList:true,subtree:true});`);
 
   // Retain ordinary racks AND their attached upright protections on release.
-  // Topology changes, mixed selections, seismic bracing and tunnel barriers keep
+  // Topology changes, mixed selections, split braces and tunnel barriers keep
   // the established full renderer. Static columns still participate in collision
   // checks and measurement guides, exactly as during the existing fast drag.
   replace('||m2LayoutSymbols.length)return false;\n        const layer=$("m2LayoutContent"),rack=byId.get(Number(drag.id));',
     `||m2LayoutSymbols.some(s=>!['uaks','uakz','column'].includes(s.type)))return false;
         const movingV135=new Set(members.map(r=>Number(r.id)));
-        if(m2LayoutState.racks.some(r=>(r.seismicBraces||[]).some(b=>(b.rackIds||[]).some(id=>movingV135.has(Number(id))))))return false;
+        // Rigid braces travelled with the rack. Rebuild when moving just one end.
+        if(!drag.perfAccessories||drag.perfAccessories.partial.length)return false;
         if((drag.perfSharedFootEntries||[]).some(e=>e.ids.some(id=>movingV135.has(id))&&!e.ids.every(id=>movingV135.has(id))))return false;
         const attachedV135=m2LayoutSymbols.filter(s=>movingV135.has(Number(s.rackId))&&/^(uaks|uakz)$/.test(s.type));
         if(attachedV135.some(s=>!m2PerfSymbolDomTable.get(Number(s.id))?.node?.isConnected))return false;

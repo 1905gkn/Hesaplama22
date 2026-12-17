@@ -38,27 +38,55 @@ const oldRenderer = `      function m2PerfRenderSingleRackDragFrame(){
 const newRenderer = `      const m2PerfGroupDragVersion="v68";
       function m2PerfDragMembers(drag,rack){
         const origins=Array.isArray(drag?.groupMembers)&&drag.groupMembers.length?drag.groupMembers:[{id:rack.id,x:drag.originX,y:drag.originY}];
-        return origins.map((origin)=>({origin,rack:m2LayoutState.racks.find((item)=>Number(item.id)===Number(origin.id))})).filter((item)=>item.rack);
+        return origins.map((origin)=>({origin,rack:Number(origin.id)===Number(rack.id)?rack:m2LayoutState.racks.find((item)=>Number(item.id)===Number(origin.id))})).filter((item)=>item.rack);
       }
       function m2PerfEnsureRackDragEntry(layer,rack){
         let entry=m2PerfRackDomTable.get(Number(rack.id));
         if(!entry?.node?.isConnected){const node=layer.querySelector('[data-rack="'+rack.id+'"]');if(!node)return null;entry={node,baseTransform:node.getAttribute("transform")||""};m2PerfRackDomTable.set(Number(rack.id),entry);}
         return entry;
       }
-      function m2PerfTranslateDragSymbols(drag,movingIds,dx,dy){
-        m2LayoutSymbols.forEach((symbol)=>{
-          if(!movingIds.has(Number(symbol.rackId))||!/^(uaks|uakz)$/.test(symbol.type))return;
-          m2PerfTranslateEntry(m2PerfSymbolDomTable.get(Number(symbol.id)),dx,dy);
-        });
-        (drag.symbolMembers||[]).forEach((origin)=>{
-          const symbol=m2LayoutSymbols.find((item)=>Number(item.id)===Number(origin.id));if(!symbol)return;
-          m2PerfTranslateEntry(m2PerfSymbolDomTable.get(Number(symbol.id)),Number(symbol.x)-Number(origin.x),Number(symbol.y)-Number(origin.y));
-        });
-      }
       function m2PerfMovingGroupSeismicSvg(movingIds){
-        const seen=new Set(),out=[];
-        m2LayoutState.racks.forEach((owner)=>(owner.seismicBraces||[]).forEach((brace)=>{const ids=(brace.rackIds||[]).map(Number);if(!ids.some((id)=>movingIds.has(id)))return;const key=String(brace.id||ids.join("|")+":"+brace.type);if(seen.has(key))return;seen.add(key);out.push(m2SeismicBraceSvg(brace));}));
-        return out.join("");
+        const rigid=[],partial=[];
+        $("m2LayoutContent").querySelectorAll("[data-seismic-racks],[data-attachment-racks]").forEach(node=>{
+          const ids=(node.dataset.seismicRacks||node.dataset.attachmentRacks).split(",").map(Number);
+          if(!ids.some(id=>movingIds.has(id)))return;
+          if(ids.every(id=>movingIds.has(id))){
+            rigid.push({node,baseTransform:node.getAttribute("transform")||""});
+          }else if(node.dataset.seismicRacks){
+            // Only one end of a two-bay brace is moving. Use the same foot bounds as the final drawing.
+            const racks=ids.map(id=>m2IndexedRackById(id)),lines=node.querySelectorAll("line");
+            if(!racks.every(Boolean)||lines.length!==2)return;
+            const setLine=(line,a,b)=>{
+              line.setAttribute("x1",a.x);line.setAttribute("y1",a.y);
+              line.setAttribute("x2",b.x);line.setAttribute("y2",b.y);
+            };
+            partial.push(()=>{
+              const {a,b,c,d}=m2SeismicEndpoints(racks);
+              setLine(lines[0],a,b);setLine(lines[1],c,d);
+            });
+          }else{
+            const end=movingIds.has(ids[0])?"1":"2";
+            const x=Number(node.getAttribute("x"+end)),y=Number(node.getAttribute("y"+end));
+            partial.push((dx,dy)=>{
+              node.setAttribute("x"+end,x+dx);node.setAttribute("y"+end,y+dy);
+            });
+          }
+        });
+        return {rigid,partial};
+      }
+      function m2PerfTranslateDragSymbols(drag,movingIds,dx,dy){
+        if(!drag.perfAccessories){
+          const parts=m2PerfMovingGroupSeismicSvg(movingIds);
+          const selected=new Set((drag.symbolMembers||[]).map(s=>String(s.id)));
+          for(const symbol of m2LayoutSymbols){
+            if(!selected.has(String(symbol.id))&&(!movingIds.has(Number(symbol.rackId))||!/^(uaks|uakz)$/.test(symbol.type)))continue;
+            const entry=m2PerfSymbolDomTable.get(String(symbol.id));
+            if(entry)parts.rigid.push(entry);
+          }
+          drag.perfAccessories=parts;
+        }
+        for(const entry of drag.perfAccessories.rigid)m2PerfTranslateEntry(entry,dx,dy);
+        for(const update of drag.perfAccessories.partial)update(dx,dy);
       }
       function m2PerfRenderSingleRackDragFrame(){
         const drag=m2LayoutState.drag;if(!drag)return false;
@@ -75,7 +103,7 @@ const newRenderer = `      const m2PerfGroupDragVersion="v68";
         }
         m2PerfTranslateDragSymbols(drag,movingIds,dx,dy);
         if(!m2PerfPreparedDrags.has(drag)){members.forEach((item)=>m2PerfRemoveStaticMovingGuides(layer,item.rack.id));m2PerfPreparedDrags.add(drag);}
-        const overlay=m2PerfEnsureDragOverlay(layer,rack.id),showGap=!drag.selectionGroup,guideHtml=rack.freePlacement?"":m2WallDistanceGuides(rack,{left:true,right:true,top:true,bottom:true,gap:true})+(showGap?m2PerfLiveRackDistanceGuide(rack):"")+m2ColumnDistanceGuide(rack)+m2PerfMovingGroupSeismicSvg(movingIds);
+        const overlay=m2PerfEnsureDragOverlay(layer,rack.id),showGap=!drag.selectionGroup,guideHtml=rack.freePlacement?"":m2WallDistanceGuides(rack,{left:true,right:true,top:true,bottom:true,gap:true})+(showGap?m2PerfLiveRackDistanceGuide(rack):"")+m2ColumnDistanceGuide(rack);
         overlay.innerHTML=guideHtml;
         overlay.querySelectorAll("[data-dimension-key]").forEach((node)=>{const key=node.dataset.dimensionKey,size=m2DimensionFontSizes[key];if(size)node.style.fontSize=size+"px";node.classList.toggle("m2-dimension-selected",m2LayoutTool==="dimension"&&key===m2SelectedDimensionKey);});
         return true;
