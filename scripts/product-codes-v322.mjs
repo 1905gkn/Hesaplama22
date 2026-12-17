@@ -5,6 +5,7 @@ export function transform(html){
   function replace(from,to){if(!html.includes(from))throw Error('Product codes missing anchor: '+from.slice(0,90));html=html.replace(from,to);}
   replace('      function m2B2BFootProductData(drawing){','/* product-codes-v322 */\n'+runtime+'\n      function m2B2BFootProductData(drawing){');
   replace('return{profile,width,family,height,depth,thickness,code:`${family}${heightCode}${depth}${thicknessCode}`,shoeCode:`APK${family}`,shimCode:shim};','return{profile,width,family,height,depth,thickness,code:window.rafexProductCodeRulesV322.frame(`HR${width}.80.${thickness}`,height,depth),shoeCode:window.rafexProductCodeRulesV322.weldedShoe(width),shimCode:window.rafexProductCodeRulesV322.shim(width)};');
+  replace('layout.frameDepth,state.rowType,','layout.frameDepth,layout.rowGap,state.rowGap,state.footDepth,state.rowType,');
   replace("item&&item.type==='uakz';}).length;", "item&&(item.type==='uakz'||item.type==='uaz');}).length;");
   replace("var barriers=new Map();\n    all.filter(function(item){return item&&item.type==='barrier';}).forEach(function(item){var length=n(item.widthMm),key=(length?textNumber(length)+' mm':'Özel ölçü');barriers.set(key,(barriers.get(key)||0)+1);});",
     "var barriers=window.rafexProductCodeRulesV322.groupBarriers(all,allRacksV179(),textNumber);");
