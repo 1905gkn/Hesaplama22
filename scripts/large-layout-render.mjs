@@ -748,8 +748,10 @@ export function retainLayoutEdits(html) {
       ? Array.from(ids||[],id=>entries.get(id)).sort((a,b)=>a.order-b.order).map(entry=>entry.rack)
       : m2LayoutState.racks;`);
   replace('nearest=rackGapSearchV148(rack,a,table.racks,','nearest=rackGapSearchV148(rack,a,m2LayoutState.drag?table.racks:m2IndexedGapCandidates(a,table.racks),');
-  replace('return rackGapSearchV148(owner,m2CombinedGapBoundsV346(owner),table.racks,',
-    'const bounds=m2CombinedGapBoundsV346(owner);return rackGapSearchV148(owner,bounds,m2LayoutState.drag?table.racks:m2IndexedGapCandidates(bounds,table.racks),');
+  replace('return rackGapSearchV148(owner,m2GapBoundsV346(owner),table.racks,',
+    'const bounds=m2IndexedGapBounds(owner);return rackGapSearchV148(owner,bounds,m2LayoutState.drag?table.racks:m2IndexedGapCandidates(bounds,table.racks),');
+  replace('var A=m2GapBoundsV346(a),B=m2GapBoundsV346(b),candidates=[];',
+    'var A=m2IndexedGapBounds(a),B=m2IndexedGapBounds(b),candidates=[];');
   replace('      function m2IndexedGapCandidates(bounds,racks){', `      function m2EditingIndexReady(racks){
         return m2EditingIndex.racks===racks&&m2EditingIndex.records.size===racks.length;
       }

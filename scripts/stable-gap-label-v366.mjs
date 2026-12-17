@@ -11,7 +11,10 @@ export function transform(html){
  replace("key='pair-gap:'+pair.a.id+':'+pair.b.id,label=m2DimensionPosition(key,mx,my-8)","key=window.rafexStableGapLabelV366.key(pair.a.id,pair.b.id),label=window.rafexStableGapLabelV366.position(key,mx,my)");
  replace('class="m2-rack-distance-label m2-dimension-movable"','class="m2-rack-distance-label m2-dimension-movable" dominant-baseline="central"',3);
  fn('m2ClearRackGapLine','m2RackGapLineBlocked',`function m2ClearRackGapLine(rack,other,direction,from,to,laneStart,laneEnd){
-        const horizontal=direction==='left'||direction==='right',lane=(laneStart+laneEnd)/2,ax=horizontal?from:lane,ay=horizontal?lane:from,bx=horizontal?to:lane,by=horizontal?lane:to;
+        const horizontal=direction==='left'||direction==='right';
+        const center=horizontal?rack.y+rack.h/2:rack.x+rack.w/2;
+        const lane=center>laneStart&&center<laneEnd?center:(laneStart+laneEnd)/2;
+        const ax=horizontal?from:lane,ay=horizontal?lane:from,bx=horizontal?to:lane,by=horizontal?lane:to;
         if(m2RackGapLineBlocked(ax,ay,bx,by,rack.id,other.id))return null;
         return{direction,distance:Math.abs(to-from),ax,ay,bx,by};
       }`);
