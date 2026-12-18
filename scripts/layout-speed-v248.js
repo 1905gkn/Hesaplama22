@@ -4,14 +4,16 @@
  const oldPoint=m2SvgPoint;m2SvgPoint=function(event){const drag=state()?.drag,node=document.getElementById('m2LayoutSvg');if(!drag||!node)return oldPoint.apply(this,arguments);const box=node.getAttribute('viewBox');if(!pointerMatrix||pointerMatrix.drag!==drag||pointerMatrix.node!==node||pointerMatrix.box!==box){const matrix=node.getScreenCTM();if(!matrix)return oldPoint.apply(this,arguments);pointerMatrix={drag,node,box,inverse:matrix.inverse()};}const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(pointerMatrix.inverse);return{x:p.x,y:p.y};};
  const invalidatePointer=()=>{pointerMatrix=null;};window.addEventListener('scroll',()=>{invalidatePointer();if(svg&&state()?.racks.length>=80)schedule();},{capture:true,passive:true});window.addEventListener('resize',invalidatePointer,{passive:true});
  const state=()=>typeof m2LayoutState==='undefined'?null:m2LayoutState;
- function compute(){
+ let renderer=null,trimTimer=0,prefetchFrame=0;
+ const paintedNodes=new WeakSet();
+ function compute(buffered=false){
   const s=state(),node=document.getElementById('m2LayoutSvg');if(full||!s||!node||s.racks.length<80)return null;
   const rect=node.getBoundingClientRect(),matrix=node.getScreenCTM(),ids=new Set();if(!matrix||rect.width<2||rect.height<2)return ids;
   const clip=node.closest('.m2-floor-canvas')?.getBoundingClientRect()||rect;
   const left=Math.max(0,rect.left,clip.left),top=Math.max(0,rect.top,clip.top);
   const right=Math.min(innerWidth,rect.right,clip.right),bottom=Math.min(innerHeight,rect.bottom,clip.bottom);
   if(right<=left||bottom<=top)return ids;
-  const inv=matrix.inverse(),pad=20;
+  const inv=matrix.inverse(),pad=buffered?Math.max(20,Math.min(140,(right-left)*.15,(bottom-top)*.22)):20;
   const a=new DOMPoint(left-pad,top-pad).matrixTransform(inv),b=new DOMPoint(right+pad,bottom+pad).matrixTransform(inv);
   const indexed=typeof m2EditingIndexReady==='function'&&m2EditingIndexReady(s.racks);
   const sharedFeet=new Set();
@@ -31,37 +33,152 @@
    const rack=m2IndexedRackById(id);
    if(rack)includeRack(rack);
   }
+  // A length label can be far from its owning rack, in the middle of a row.
+  // Keep its owner detailed so its sibling text and drag bindings stay intact.
+  if(typeof m2VisibleRackDimensions!=='undefined'){
+   for(const dimension of [m2VisibleRackDimensions.length,m2VisibleRackDimensions.depth]){
+    for(const id of dimension||[])if(m2IndexedRackById(id))ids.add(Number(id));
+   }
+  }
   for(const id of sharedFeet)ids.add(id);
   return ids;
  }
  function sameVisible(next){
   if(next===visible)return true;
-  if(!next||!visible||next.size!==visible.size)return false;
+  if(!next||!visible||next.size>visible.size)return false;
   for(const id of next)if(!visible.has(id))return false;
   return true;
  }
- function prepare(){visible=compute();return visible;}
+ function cancelBackground(){
+  clearTimeout(trimTimer);trimTimer=0;
+  if(prefetchFrame)cancelAnimationFrame(prefetchFrame);
+  prefetchFrame=0;
+ }
+ function prepare(){
+  cancelBackground();
+  renderer=null;
+  visible=compute(true);
+  return visible;
+ }
+ function setRenderer(layer,markup){
+  const s=state();
+  renderer={layer,markup,state:s,racks:s.racks,scale:s.scale,outline:m2B2BOutline};
+ }
+ // Swap only whole, self-contained rack nodes. More complex plans, the canvas
+ // trial and exports retain their normal renderer. Validate before touching SVG.
+ function patchDetails(ids,detail){
+  if(!ids.length)return true;
+  const s=state(),context=renderer;
+  if(!context||!visible||full||scene||context.state!==s||context.racks!==s.racks||
+     context.scale!==s.scale||context.outline!==m2B2BOutline||!m2EditingIndexReady(s.racks)||
+     !context.layer.isConnected||context.layer.ownerSVGElement?.hasAttribute('data-canvas144')||
+     !window.rafexCommonSingleLineLetterV58?.decorateSubset)return false;
+  const changes=[],byId=new Map(),groups=[],removed=[];
+  for(const id of ids){
+   const record=m2EditingIndex.records.get(id),rack=record?.rack;
+   const old=m2PerfRackDomTable.get(id)?.node;
+   if(!rack||s.racks[record.order]!==rack||old?.parentNode!==context.layer)return false;
+   if(old.hasAttribute('data-rack-viewport-body')!==detail)continue;
+   if(rack.layoutView!=='b2b-top'||!rack.b2bLayout||window.rafexViewportIsKonsol(rack,old)||m2PerfRackAuxDomTable.has(id))return false;
+   changes.push({id,old,order:record.order,rack});
+  }
+  if(changes.length){
+   const buffer=document.createElementNS(ns,'g');
+   buffer.innerHTML=changes.map(c=>context.markup(c.rack,c.order,detail)).join('');
+   const nodes=Array.from(buffer.children);
+   if(nodes.length!==changes.length||nodes.some((node,i)=>node.dataset.rack!==String(changes[i].id)||
+     node.hasAttribute('data-rack-viewport-body')===detail))return false;
+   for(let i=0;i<changes.length;i++){
+    const {old,id,rack}=changes[i],node=nodes[i];
+    const entry={node,baseTransform:node.getAttribute('transform')||''};
+    old.replaceWith(node);
+    paintedNodes.add(node);
+    m2PerfRackDomTable.set(id,entry);
+    m2LayoutRuntimeCache.domNodes.set('rack:'+id,entry);
+    if(detail){groups.push(node);byId.set(id,rack);}
+    else removed.push(old);
+   }
+   window.rafexDecorateViewportRacks(groups,byId,removed);
+  }
+  for(const id of ids)if(detail)visible.add(id);else visible.delete(id);
+  return true;
+ }
+ function refreshViewport(){
+  viewportOnly=true;
+  try{m2RenderLayout();}finally{viewportOnly=false;}
+ }
+ function missing(ids){
+  return Array.from(ids).filter(id=>!visible.has(id)||m2PerfRackDomTable.get(id)?.node?.hasAttribute('data-rack-viewport-body'));
+ }
+ function idleReady(){
+  return !!renderer&&!!visible&&!rendering&&!full&&!scene&&renderer.state===state()&&!state()?.drag;
+ }
+ function warmEdges(ids){
+  // Visible details always take priority. Prepare nearby rows a few at a time.
+  if(!ids.length)return;
+  prefetchFrame=requestAnimationFrame(()=>{
+   prefetchFrame=0;
+   if(!idleReady())return;
+   if(patchDetails(ids.splice(0,24),true))warmEdges(ids);
+  });
+ }
+ function trimEdges(){
+  trimTimer=0;
+  if(!idleReady())return;
+  const keep=compute(true);
+  if(!keep)return;
+  // A fast change of direction can interrupt a warm-up partway through.
+  if(!prefetchFrame)warmEdges(missing(keep));
+  const leaving=Array.from(visible).filter(id=>!keep.has(id));
+  function trim(){
+   trimTimer=0;
+   if(!idleReady()||!leaving.length)return;
+   if(!patchDetails(leaving.splice(0,36),false)){refreshViewport();return;}
+   if(leaving.length)trimTimer=setTimeout(trim,24);
+  }
+  trim();
+ }
  function hasLightweightRack(ids){
   for(const id of ids||[])if(m2PerfRackDomTable.get(id)?.node?.hasAttribute('data-rack-viewport-body'))return true;
   return false;
  }
  function prepareDrag(drag){
   if(!visible||state()?.racks.length<80)return;
+  cancelBackground();
   const ids=new Set((drag.groupMembers?.length?drag.groupMembers:[drag]).map(member=>Number(member.id)));
   drag.viewportDetailIds=ids;
   // Paint once at the original positions, before applying retained transforms.
-  if(hasLightweightRack(ids))m2RenderLayout();
+  if(hasLightweightRack(ids)&&!patchDetails(missing(ids),true))m2RenderLayout();
  }
  function schedule(){
+  clearTimeout(trimTimer);
   if(viewportTimer)return;
   viewportTimer=requestAnimationFrame(()=>{
    viewportTimer=0;
    if(rendering||full||state()?.drag)return;
    restore();
    const next=compute();
-   if(sameVisible(next)&&!hasLightweightRack(next))return;
-   viewportOnly=true;
-   try{m2RenderLayout();}finally{viewportOnly=false;}
+   if(sameVisible(next)&&!hasLightweightRack(next)){
+    if(visible&&visible.size>next.size)trimTimer=setTimeout(trimEdges,180);
+    return;
+   }
+   cancelBackground();
+   if(!next||!visible||!patchDetails(missing(next),true)){refreshViewport();return;}
+   const nearby=compute(true);
+   if(nearby){
+    // Keep a long continuous pan bounded even if it never pauses for trimming.
+    // Retire only distant rows, with a per-frame cap to protect pointer input.
+    if(visible.size>nearby.size+Math.max(64,nearby.size*.4)){
+     const distant=[];
+     for(const id of visible){
+      if(!nearby.has(id))distant.push(id);
+      if(distant.length===36)break;
+     }
+     patchDetails(distant,false);
+    }
+    warmEdges(missing(nearby));
+   }
+   trimTimer=setTimeout(trimEdges,180);
   });
  }
  function bind(){const next=document.getElementById('m2LayoutSvg');if(next===svg)return;observer?.disconnect();resize?.disconnect();svg=next;if(!svg)return;observer=new MutationObserver(()=>{if(scene)scene.moving.setAttribute('viewBox',svg.getAttribute('viewBox'));invalidatePointer();schedule();});observer.observe(svg,{attributes:true,attributeFilter:['viewBox']});resize=new ResizeObserver(()=>{restore();invalidatePointer();schedule();});resize.observe(svg);const clip=svg.closest('.m2-floor-canvas');if(clip)resize.observe(clip);}
@@ -87,7 +204,7 @@
  const finish=m2FinishRetainedDragV107;m2FinishRetainedDragV107=function(){finishing=true;restore();try{return finish.apply(this,arguments)}finally{finishing=false;schedule();}};
  const shared=m2PerfTranslateSharedFeet;m2PerfTranslateSharedFeet=function(drag,ids,dx,dy){if(!drag.perfSharedFootEntries){drag.perfSharedFootEntries=Array.from(document.querySelectorAll('#m2LayoutSvg .rafex-shared-foot-layer-v60 [data-shared-foot]')).map(node=>({node,ids:String(node.dataset.sharedFoot).split(':').map(Number),baseTransform:node.getAttribute('transform')||''})).filter(e=>e.ids.some(id=>ids.has(id)));}return shared.apply(this,arguments);};
  function withFull(fn){restore();full++;try{m2RenderLayout();return fn();}finally{full--;if(!full)m2RenderLayout();}}
- window.rafexViewportV248={prepare,prepareDrag,visible:()=>visible,withFull,get exporting(){return full>0},get viewportOnly(){return viewportOnly&&full===0},restore,schedule,get scene(){return !!scene;}};
+ window.rafexViewportV248={prepare,prepareDrag,setRenderer,painted:node=>paintedNodes.has(node),visible:()=>visible,withFull,get exporting(){return full>0},get viewportOnly(){return viewportOnly&&full===0},restore,schedule,get scene(){return !!scene;}};
  const cache=new Map(),planRender=window.rafexRenderPlanV143;
  if(planRender)window.rafexRenderPlanV143=function(plan,options){const key=JSON.stringify([plan,options]);if(cache.has(key))return cache.get(key);const result=planRender(plan,options);if(cache.size>=256)cache.delete(cache.keys().next().value);cache.set(key,result);return result;};
  window.rafexLayoutBudgetV152={update:schedule,cache};

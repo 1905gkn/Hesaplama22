@@ -11,7 +11,7 @@ export function transform(html){
   window.rafexRackLabelSizeV554=rackLabelSize554;
   let labelWrites583=null,labelRackIndex583=null;
   function decorateGroup(group){
-    const rack=labelRackIndex583?.get(group.getAttribute('data-rack'))||m2LayoutState?.racks?.find(r=>String(r.id)===group.getAttribute('data-rack'));if(!rack)return;
+    const rack=labelRackIndex583?.get(Number(group.getAttribute('data-rack')))||m2LayoutState?.racks?.find(r=>String(r.id)===group.getAttribute('data-rack'));if(!rack)return;
     const system=String(rack.rafexSystem||rack.__rafexSystem||rack.systemType||'').toLowerCase();
     const names={b2b:'B2B',mr:'MR',mekik:'Mekik',mekik2:'Mekik',fifo:'Mekik',filo:'Mekik',drive:'Drive-In','drive-in':'Drive-In',drivein:'Drive-In',konsol:'Konsol Kollu'};
     const name=String(rack.rafexGlobalTypeLetter||rack.typeName||'').trim();
@@ -51,8 +51,22 @@ export function transform(html){
     };
     if(labelWrites583)labelWrites583.push(write);else write();
   }
+  function decorateSubset(groups,byId){
+    if(!groups.length)return;
+    const writes=[];
+    labelWrites583=writes;
+    labelRackIndex583=byId;
+    try{groups.forEach(decorateGroup);}
+    finally{labelWrites583=null;labelRackIndex583=null;}
+    for(const write of writes)write();
+  }
 `+html.slice(end);
- html=html.replace('node.querySelectorAll("[data-rack]").forEach(decorateGroup);', '/* label-read-batch-v583 */ const labelGroups583=node.querySelectorAll("[data-rack]:not([data-rack-viewport-body])");const writes=[];labelWrites583=writes;labelRackIndex583=new Map((m2LayoutState?.racks||[]).map(r=>[String(r.id),r]));try{labelGroups583.forEach(decorateGroup);}finally{labelWrites583=null;labelRackIndex583=null;}for(const write of writes)write();');
+ html=html.replace('node.querySelectorAll("[data-rack]").forEach(decorateGroup);', '/* label-read-batch-v583 */ decorateSubset(node.querySelectorAll("[data-rack]:not([data-rack-viewport-body])"),new Map((m2LayoutState?.racks||[]).map(r=>[Number(r.id),r])));');
+ html=html.replace('window.rafexCommonSingleLineLetterV58={decorate:decorate,','window.rafexCommonSingleLineLetterV58={decorateSubset,decorate:decorate,');
+ // The viewport has already labelled its inserted nodes synchronously.
+ html=html.replace('observer=new MutationObserver(schedule);if(layoutContent)',`observer=new MutationObserver(records=>{
+    if(records.some(record=>[...record.addedNodes].some(node=>!window.rafexViewportV248?.painted?.(node))))schedule();
+  });if(layoutContent)`);
  html=html.replace('  function schedule(){clearTimeout(pending);', '  window.addEventListener("resize",()=>requestAnimationFrame(decorate));\n  function schedule(){clearTimeout(pending);');
  const css='<style data-rack-label="v164">#m2LayoutSvg [data-rack] .m2-rack-nameplate,#m2LayoutSvg [data-rack] .m2-rack-pallet-count,#m2LayoutSvg [data-rack] .m2-rack-name,#m2LayoutSvg [data-rack] .m2-b2b-plan-label,#m2LayoutSvg [data-rack] .rafex-single-line-letter-v58{display:none!important}.rafex-rack-label-v160{opacity:1!important;pointer-events:none}</style>';
  const at=html.lastIndexOf('</body>');return html.slice(0,at)+css+html.slice(at);

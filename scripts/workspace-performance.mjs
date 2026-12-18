@@ -51,5 +51,79 @@ export function optimizeWorkspace(html) {
   change("name=String(name);spec=String(spec||'');unit=(function(name){const key=",
     "name=String(name);spec=String(spec||'');unit=unitsByName.get(name)|| (function(name){const key=");
   change("?'takım':'adet';})(name);\n      var productSystemV322=", "?'takım':'adet';})(name);unitsByName.set(name,unit);\n      var productSystemV322=");
+  return enableViewportUpdates(html);
+}
+
+// Reuse the assembled renderer, including the active drawing's templates, finishes,
+// label variants and shared-frame rules. Never duplicate product geometry here.
+export function enableViewportUpdates(html) {
+  const change=(from,to)=>{
+    const i=html.indexOf(from);
+    if(i<0||html.indexOf(from,i+1)>=0)throw Error('Viewport anchor: '+from.slice(0,75));
+    html=html.slice(0,i)+to+html.slice(i+from.length);
+  };
+  change(`        m2LayoutState.racks.forEach((rack,index)=>{
+          liveIdsV212.add(rack.id);
+          if(visibleV248&&!visibleV248.has(Number(rack.id))){`,
+    `        function renderRackMarkup(rack,index,detail){
+          let html="";
+          if(!detail){`);
+  change(`            return;
+          }
+          if(m2B2BOutline&&!exporting`,`            return html;
+          }
+          if(m2B2BOutline&&!exporting`);
+  change('html+=m2B2BOutlineRack(rack,index);\n            return;', 'return m2B2BOutlineRack(rack,index);');
+  change('window.rafexCommonPerfV212.hits++;return;}', 'window.rafexCommonPerfV212.hits++;return html;}');
+  change(`html+=rackHtmlV212;window.rafexCommonPerfV212.misses++;
+        });`,`window.rafexCommonPerfV212.misses++;
+          return rackHtmlV212;
+        }
+        m2LayoutState.racks.forEach((rack,index)=>{
+          liveIdsV212.add(rack.id);
+          html+=renderRackMarkup(rack,index,!visibleV248||visibleV248.has(Number(rack.id)));
+        });
+        if(visibleV248&&templateRegistry)window.rafexViewportV248.setRenderer(layer,renderRackMarkup);`);
+  change('  function decorateRacks(){var node=svg();',`  window.rafexDecorateViewportRacks=(groups,byId,removed)=>{
+    const matrix=groups.length&&svg()?.getScreenCTM(),scale=matrix?Math.hypot(matrix.a,matrix.b):1;
+    for(const group of groups){
+      const rack=byId.get(Number(group.dataset.rack));
+      decorateRack(group,scale,rack);
+      group.classList.toggle('rafex-mr-extension-ready',window.rafexViewportIsMr(rack));
+    }
+    window.rafexCommonUpright5010V57.decorate({groups,byId,removed});
+    window.rafexCommonSingleLineLetterV58.decorateSubset(groups,byId);
+  };
+  function decorateRacks(){var node=svg();`);
+  change('function renderSharedFeet(state,svg,groups){','function renderSharedFeet(state,svg,groups,delta){');
+  change('      keep.add(holder);\n      if(holder===cursor)',`      if(delta){
+        layer.appendChild(holder);
+        return;
+      }
+      keep.add(holder);
+      if(holder===cursor)`);
+  change('    for(const child of [...layer.children])if(!keep.has(child))child.remove();\n    if(!keep.size)layer.remove();',
+    `    if(!delta)for(const child of [...layer.children])if(!keep.has(child))child.remove();
+    if(!layer.childElementCount)layer.remove();`);
+  change('  function decorate(){\n    var state=rackState(),svg=document.getElementById("m2LayoutSvg");',
+    '  function decorate(delta){\n    var state=rackState(),svg=document.getElementById("m2LayoutSvg");');
+  change('    var rackMapV133=new Map(state.racks.map(function(r){return [Number(r.id),r]}));\n    const groups=svg.querySelectorAll(',
+    `    if(!delta?.byId)delta=null;
+    if(delta)for(const old of delta.removed)m2SharedFootHolders.get(old)?.holder?.remove();
+    var rackMapV133=delta?.byId||new Map(state.racks.map(function(r){return [Number(r.id),r]}));
+    const groups=delta?.groups||svg.querySelectorAll(`);
+  change('renderSharedFeet(state,svg,groups);','renderSharedFeet(state,svg,groups,delta);');
+  // The two legacy observers otherwise scan every rack after each small swap.
+  change('  window.rafexRefreshKonsolFreePlanV38=schedule;',
+    '  window.rafexViewportIsKonsol=isKonsol;\n  window.rafexRefreshKonsolFreePlanV38=schedule;');
+  change("n.nodeType===1&&(n.id==='m2LayoutContent'||n.matches?.('[data-rack]')",
+    "n.nodeType===1&&!window.rafexViewportV248?.painted(n)&&(n.id==='m2LayoutContent'||n.matches?.('[data-rack]')");
+  change('  var decorateFrameV135=0;', '  window.rafexViewportIsMr=isMr;\n  var decorateFrameV135=0;');
+  change("node.nodeType===1&&(node.matches('[data-rack],#m2LayoutSvg')",
+    "node.nodeType===1&&!window.rafexViewportV248?.painted(node)&&(node.matches('[data-rack],#m2LayoutSvg')");
+  // Only tunnel subtitles are fitted to the camera. New groups and changed
+  // label signatures still go through the regular variant-label observer.
+  change('for(const group of scene.querySelectorAll(rackSelector))dirtyGroups.add(group);',
+    "for(const label of scene.querySelectorAll('[data-variant-detail-v306]'))dirtyGroups.add(label.closest(rackSelector));");
   return html;
 }
