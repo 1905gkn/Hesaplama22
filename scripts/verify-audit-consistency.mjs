@@ -13,12 +13,23 @@ import {aggregateCrmOffers} from './crm-offers.mjs';
 const portal=process.argv[2]?fs.readFileSync(process.argv[2],'utf8'):'';
 const ctx=vm.createContext({window:{},rafexCollectionOnlyRack:r=>r});
 if(portal){
- const i=portal.indexOf('function rafexPalletCapacity(drawing){'),j=portal.indexOf('\n}',portal.indexOf('function rafexPalletCapacityBaseV504',i));
+ const i=portal.indexOf('function rafexIsMrShelf('),j=portal.indexOf('\n}',portal.indexOf('function rafexPalletCapacityBaseV504',i));
  assert(i>0&&j>i);
  vm.runInContext(portal.slice(i,j+2),ctx);
  assert(portal.includes('inventoryParents??=new Map('));
  assert(portal.includes("String(rack&&rack.systemType||'fifo').trim().replace(/[İı]/g,'i').toLowerCase()"));
 }else vm.runInContext(fs.readFileSync('client/pallet-capacity.js','utf8'),ctx);
+// 128 has 9 single and 36 double six-level MR racks alongside 1,680 B2B pallets.
+const mr=(rowCount)=>({b2b:{mr:true},b2bLayout:{rowCount,palletCount:1},levels:6});
+const b2b=(rowCount)=>({b2b:{},b2bLayout:{rowCount,palletCount:3},levels:8});
+const mixed=[...Array(9).fill(mr(1)),...Array(36).fill(mr(2)),...Array(14).fill(b2b(1)),...Array(28).fill(b2b(2))];
+assert.equal(mixed.reduce((sum,r)=>sum+ctx.rafexPalletCapacity(r),0),1680);
+for(const tag of [{rafexSystem:'mr'},{systemType:'mr'},{rackDetail:{system:'mr'}},{plan:{mr:true}},{b2bLayout:{palletType:'mr',palletCount:1,rowCount:2}}]){
+ const old={bays:2,levels:6,depth:2,palletHeight:1200,...tag};
+ assert.equal(ctx.rafexPalletCapacity(old),0);
+ assert.equal(ctx.rafexPalletReportTypes([{drawing:old},{drawing:b2b(1)}]).length,1);
+}
+assert.equal(ctx.rafexPalletReportTypes([{__rafexSystem:'mr',drawing:{palletHeight:900}}]).length,0);
 const rack={levels:2,b2bLayout:{rowCount:1,palletCount:3},b2b:{manualLevelSpecs:[{palletHeight:0}]}};
 const drawn=()=>rackParts(layoutSnapshot({racks:[{id:1,x:0,y:0,widthMm:2900,depthMm:1100,...rack}]}).racks[0]).filter(p=>p.kind==='load').length;
 assert.equal(ctx.rafexPalletCapacity(rack),3);

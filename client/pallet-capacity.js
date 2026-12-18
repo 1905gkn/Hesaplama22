@@ -1,9 +1,18 @@
 /* pallet-capacity-v280 */
+// MR uses B2B slots to lay out shelves. Those slots never represent pallets.
+function rafexIsMrShelf(rack){
+  return !!(rack?.b2b?.mr || rack?.plan?.mr || rack?.b2bLayout?.palletType==='mr' ||
+    rack?.rafexSystem==='mr' || rack?.systemType==='mr' || rack?.rackDetail?.system==='mr' ||
+    rack?.system==='mr' || rack?.__rafexSystem==='mr');
+}
+function rafexPalletReportTypes(types){
+  return Array.isArray(types)?types.filter(entry=>entry&&!rafexIsMrShelf(entry)&&!rafexIsMrShelf(entry.drawing)):[];
+}
 function rafexPalletCapacity(drawing){
-  if(!drawing)return 0;
+  if(!drawing||rafexIsMrShelf(drawing))return 0;
   const layout=drawing.b2bLayout,b=drawing.b2b||{};
   const ordinary=layout?(Number(layout.palletCount)||0)*(Number(drawing.levels)||0)*(Number(layout.rowCount)||1):(Number(drawing.bays)||0)*(Number(drawing.levels)||0)*(Number(drawing.depth)||0);
-  if(!layout||b.mr)return ordinary;
+  if(!layout)return ordinary;
   if(!(Number(b.tunnelHeight)>0||Number(drawing.b2bViewerOptions?.tunnelHeight)>0)){
     // A zero-height ground slot is empty. Do not remove a raised first pallet.
     const first=b.manualLevelSpecs?.[0]?.palletHeight??b.customLevels?.[0]?.palletHeight??drawing.b2bViewerOptions?.palletHeights?.[0]??b.palletHeights?.[0];

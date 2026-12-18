@@ -2,6 +2,8 @@ import fs from 'node:fs';
 export function transform(html){
  if(html.includes('/* pallet-capacity-v280 */'))return html;
  const exact=[
+ ['function m2RenderPalletSpec(types, palletTotal) {','function m2RenderPalletSpec(types, palletTotal) {\n        types=rafexPalletReportTypes(types);'],
+ ['function m2CorporatePalletTable(types, palletTotal, labels) {','function m2CorporatePalletTable(types, palletTotal, labels) {\n        types=rafexPalletReportTypes(types);'],
  ['(item.b2bLayout ? (Number(item.b2bLayout.palletCount) || 0) * (Number(item.levels) || 0) * (Number(item.b2bLayout.rowCount) || 1) : (Number(item.bays) || 0) * (Number(item.levels) || 0) * (Number(item.depth) || 0))','rafexPalletCapacity(item)'],
  ['(rack.b2bLayout?(Number(rack.b2bLayout.palletCount)||0)*(Number(rack.levels)||0)*(Number(rack.b2bLayout.rowCount)||1):(Number(rack.bays)||0)*(Number(rack.levels)||0)*(Number(rack.depth)||0))','rafexPalletCapacity(rack)'],
  ['(r.b2bLayout?(Number(r.b2bLayout.palletCount)||0)*(Number(r.levels)||0)*(Number(r.b2bLayout.rowCount)||1):(Number(r.bays)||0)*(Number(r.levels)||0)*(Number(r.depth)||0))','rafexPalletCapacity(r)'],
