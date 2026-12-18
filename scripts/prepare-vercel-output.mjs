@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { gunzipSync } from 'node:zlib';
 
 const output = path.resolve(process.argv[2] || 'dist');
 const workerFile = path.join(output, 'server/index.js');
@@ -37,10 +38,26 @@ if (missing.length) {
   const { default: worker } = await import(pathToFileURL(workerFile).href);
   for (const { route, file } of missing) {
     const response = await worker.fetch(new Request('https://rafex.invalid/' + route), {});
-    const bytes = Buffer.from(await response.arrayBuffer());
+    let bytes = Buffer.from(await response.arrayBuffer());
     if (!response.ok || !bytes.length) throw Error('Could not export static fallback: ' + route);
+    // Calling worker.fetch directly returns the encoded body. A static file
+    // does not inherit the worker's Content-Encoding response header.
+    const encoding = response.headers.get('content-encoding')?.trim().toLowerCase();
+    if (encoding === 'gzip') bytes = gunzipSync(bytes);
+    else if (encoding && encoding !== 'identity') throw Error('Unsupported static encoding for ' + route + ': ' + encoding);
+    if (!bytes.length) throw Error('Empty static fallback: ' + route);
     await fs.mkdir(path.dirname(file), { recursive: true });
     await fs.writeFile(file, bytes);
+  }
+}
+
+// Check the actual deliverables, including files already present in dist.
+for (const part of ['ayak', 'travers', 'palet', 'reference']) {
+  const route = 'mekik-front-' + part + '.glb';
+  const bytes = await fs.readFile(path.join(output, route));
+  if (bytes.length < 20 || bytes.toString('ascii', 0, 4) !== 'glTF' ||
+      bytes.readUInt32LE(4) !== 2 || bytes.readUInt32LE(8) !== bytes.length) {
+    throw Error('Invalid Mekik GLB in static output: ' + route);
   }
 }
 
