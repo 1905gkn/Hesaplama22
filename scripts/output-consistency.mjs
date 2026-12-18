@@ -61,5 +61,18 @@ export function ensureOutputConsistency(html) {
           if(!await window.rafexCreateFreeDrawingOutput())return;
         }else m2RenderA4Report();
         document.getElementById("m2A4PrintSheet")`);
+  // The 12s idle timer removes the corporate print DOM. Hold through both
+  // animation frames and the native dialog, releasing even after early returns.
+  replace('      async function m2PrintCorporateReport(){',
+    `      async function m2PrintCorporateReport(){
+        const releaseOutput=window.rafexHoldPdfGateV89?.();let cleanup;
+        try{`);
+  replace('let cleaned=false; const cleanup=()=>{if(cleaned)return;cleaned=true;document.documentElement.classList.remove', 'let cleaned=false; cleanup=()=>{if(cleaned)return;cleaned=true;document.documentElement.classList.remove');
+  replace('requestAnimationFrame(()=>requestAnimationFrame(()=>window.print()));\n      }\n      const m2LayoutRuntimeCache',
+    `await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        if(print.isConnected)window.print();else cleanup();
+        }catch(error){cleanup?.();throw error;}finally{releaseOutput?.();}
+      }
+      const m2LayoutRuntimeCache`);
   return html;
 }
