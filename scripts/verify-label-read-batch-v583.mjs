@@ -20,4 +20,10 @@ for(const angle of [90,180,270,-90,45,360,0]){
  assert.equal(mark.children[0].textContent,'A');
 }
 console.log('PASS upright labels through rack rotations.');
+order.length=0;
+racks[0].typeName='P';
+ctx.decorateSubset([groups[0]],new Map([[1,racks[0]]]),2);
+assert(!order.some(x=>x.startsWith('read')),'Entering racks must reuse the viewport scale');
+assert.equal(marks.get(1).children[0].textContent,'P');
+assert.equal(Number(marks.get(1).children[0].attrs['stroke-width']),.75);
 console.log('PASS label matrices read before any DOM writes; one read per rack; unchanged labels retained; MR size and system labels preserved.');

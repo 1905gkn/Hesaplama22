@@ -85,15 +85,15 @@ export function enableViewportUpdates(html) {
           html+=renderRackMarkup(rack,index,!visibleV248||visibleV248.has(Number(rack.id)));
         });
         if(visibleV248&&templateRegistry)window.rafexViewportV248.setRenderer(layer,renderRackMarkup);`);
-  change('  function decorateRacks(){var node=svg();',`  window.rafexDecorateViewportRacks=(groups,byId,removed)=>{
-    const matrix=groups.length&&svg()?.getScreenCTM(),scale=matrix?Math.hypot(matrix.a,matrix.b):1;
+  change('  function decorateRacks(){var node=svg();',`  window.rafexDecorateViewportRacks=(groups,byId,removed,viewportMatrix)=>{
+    const matrix=viewportMatrix||(groups.length&&svg()?.getScreenCTM()),scale=matrix?Math.hypot(matrix.a,matrix.b):1;
     for(const group of groups){
       const rack=byId.get(Number(group.dataset.rack));
       decorateRack(group,scale,rack);
       group.classList.toggle('rafex-mr-extension-ready',window.rafexViewportIsMr(rack));
     }
     window.rafexCommonUpright5010V57.decorate({groups,byId,removed});
-    window.rafexCommonSingleLineLetterV58.decorateSubset(groups,byId);
+    window.rafexCommonSingleLineLetterV58.decorateSubset(groups,byId,scale);
   };
   function decorateRacks(){var node=svg();`);
   change('function renderSharedFeet(state,svg,groups){','function renderSharedFeet(state,svg,groups,delta){');

@@ -925,8 +925,14 @@ export function retainLayoutEdits(html) {
   replace('function refreshV428(){\n  refreshFrameV428=0;syncV428();m2RenderLayoutProductList();draw();',
     'let refreshedRevision=m2EditingIndex.revision;\n function refreshV428(){\n  refreshFrameV428=0;const revision=m2EditingIndex.revision;if(revision===refreshedRevision)return;refreshedRevision=revision;syncV428();m2RenderLayoutProductList();draw();');
   replace('refs=m2LayoutState.racks.filter(r=>!ids.has(Number(r.id))&&!r.staged).flatMap(r=>physicalFootPoints556(r));return drag.endpointsV556={origins,anchors,index:{x:index(refs,\'x\'),y:index(refs,\'y\')},x:null,y:null,version};',
-    `refs=()=>Array.from(m2EditingIndex.records.values(),entry=>entry.rack).filter(r=>!r.staged).flatMap(r=>physicalFootPoints556(r));
+    `refs=skip=>Array.from(m2EditingIndex.records.values(),entry=>entry.rack).filter(r=>!r.staged&&!skip?.has(Number(r.id))).flatMap(r=>physicalFootPoints556(r));
     m2PerfBuildSpatialTable();
+    // Exclude the moving group once instead of testing its own feet for each
+    // anchor on every pointer move. Keep the shared index for small selections.
+    if(ids.size>=24){
+      const fixed=refs(ids);
+      return drag.endpointsV556={origins,anchors,index:{x:index(fixed,'x'),y:index(fixed,'y')},x:null,y:null,version};
+    }
     if(endpointIndexRevision!==m2EditingIndex.revision||endpointIndexCatalog!==m2SavedRackTypes){
       const points=refs();endpointIndex={x:index(points,'x'),y:index(points,'y')};endpointIndexRevision=m2EditingIndex.revision;endpointIndexCatalog=m2SavedRackTypes;
     }

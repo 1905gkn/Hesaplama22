@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const source=fs.readFileSync(new URL('./layout-speed-v248.js',import.meta.url),'utf8');
-const start=source.indexOf(' let pan=null;'),end=source.indexOf(' function schedule()',start);
+const start=source.indexOf(' let pan=null'),end=source.indexOf(' function schedule()',start);
 assert(start>=0&&end>start);
 let rect={left:30,top:1046,right:505,bottom:1975,width:475,height:929};
 const racks=Array.from({length:100},(_,i)=>({id:i+1,x:110+i,y:300+i,w:3,h:3}));
@@ -91,3 +91,31 @@ context.full=1;
 assert.equal(context.compute(),null,'Export bypasses viewport simplification');
 assert.match(source,/addEventListener\('scroll',\(\)=>\{invalidatePointer\(\);if\(svg&&state\(\)\?\.racks\.length>=80\)schedule\(\)/);
 console.log('PASS narrow viewport: offscreen canvas, visible sliver, and scroll-driven rack visibility');
+
+// Exercise the compositor preview without a browser. Idle wheel bursts must
+// settle, and switching back to the exact SVG must cancel stale callbacks.
+const style=()=>({getPropertyValue:()=>'',getPropertyPriority:()=>'',setProperty(k,v){this[k]=v;}});
+const parentElement={style:style(),classList:{contains:()=>true}};
+const surface={parentElement,isConnected:true,style:style(),hasAttribute:()=>false,
+ getBoundingClientRect:()=>({width:1000,height:500}),getScreenCTM:()=>({a:2,b:0,c:0,d:2}),
+ viewBox:{baseVal:{x:0,y:0,width:500,height:250}},querySelector:()=>null};
+let timer=null,checks=0;
+Object.assign(context,{full:0,svg:surface,visible:new Set(),getComputedStyle:()=>({transform:'none'}),
+ setTimeout:fn=>(timer=fn),clearTimeout:()=>{timer=null;},schedule:()=>checks++,cancelAnimationFrame(){}});
+context.m2EditingIndex.revision=1;
+vm.runInContext('coverage={left:0,top:0,right:500,bottom:250,revision:1};',context);
+const preview=()=>context.previewPan({node:surface},{x:50,y:25,w:400,h:200},context.stopPan);
+assert(preview());
+assert.equal(surface.style.transform,'translate3d(-125px,-62.5px,0) scale(1.25)');
+assert.equal(checks,0,'No repeated scans within the detailed region');
+context.m2EditingIndex.revision++;
+assert(preview());
+assert.equal(checks,1,'An edit invalidates the prepared region');
+timer();
+assert.equal(timer,null);
+assert.equal(surface.style.transform,'');
+assert(preview());
+assert(!context.previewPan({node:surface},{x:0,y:0,w:100,h:50}),'Large scale changes must rebase');
+context.stopPan();
+assert.equal(timer,null);
+console.log('PASS wheel burst, snapshot invalidation, scale limit and cleanup');

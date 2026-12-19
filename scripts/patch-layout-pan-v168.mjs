@@ -32,9 +32,8 @@ export const panRuntime=String.raw`
     if(!panEnabledV168&&!panDragV168)return;
     event.preventDefault();
     var delta=Number(event.deltaY)||0;if(!delta)return;
-    if(window.rafexViewportV248?.panning)apply();
     if(event.deltaMode===1)delta*=16;else if(event.deltaMode===2)delta*=node.getBoundingClientRect().height;
-    zoomAt(Math.exp(Math.max(-140,Math.min(140,delta))*.00165),point(event));
+    zoomAt(Math.exp(Math.max(-140,Math.min(140,delta))*.00165),point(event),true);
     if(panDragV168){var matrix=node.getScreenCTM();if(matrix){panDragV168.view=Object.assign({},view);panDragV168.matrix=matrix.inverse();panDragV168.x=event.clientX;panDragV168.y=event.clientY}}
   },{capture:true,passive:false});
 
@@ -119,6 +118,11 @@ export function transform(html){
  const replace=(a,b)=>{if(!runtime.includes(a))throw Error('v168 anchor missing: '+a);runtime=runtime.replace(a,b)};
  replace('return{x:w>b.w?b.x+(b.w-w)/2:Math.max(b.x,Math.min(b.x+b.w-w,Number(next.x)||0)),y:h>b.h?b.y+(b.h-h)/2:Math.max(b.y,Math.min(b.y+b.h-h,Number(next.y)||0)),w:w,h:h};','return{x:Number.isFinite(Number(next.x))?Number(next.x):0,y:Number.isFinite(Number(next.y))?Number(next.y):0,w:w,h:h};');
  replace('  function apply(){','  function apply(){\n    window.rafexViewportV248?.stopPan?.();');
+ replace('function zoomAt(factor,anchor){','function zoomAt(factor,anchor,wheel){');
+ replace('view=clamp({x:before.x-rx*nw,y:before.y-ry*nh,w:nw,h:nh});apply();return true;',
+   `view=clamp({x:before.x-rx*nw,y:before.y-ry*nh,w:nw,h:nh});
+    if(wheel&&window.rafexViewportV248?.previewPan?.({node:svg()},view,apply))return true;
+    apply();return true;`);
  replace('  function install(){',panRuntime+'\n  function install(){');
  replace('controls.appendChild(focus)}','controls.appendChild(focus)}\n    installPanV168(focus);');
  html=html.slice(0,start)+runtime+html.slice(end);

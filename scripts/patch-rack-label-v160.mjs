@@ -10,7 +10,7 @@ export function transform(html){
  html=html.slice(0,start)+`  ${rackLabelSize554.toString()}
   window.rafexRackLabelSizeV554=rackLabelSize554;
   let labelWrites583=null,labelRackIndex583=null;
-  function decorateGroup(group){
+  function decorateGroup(group,viewportScale){
     const rack=labelRackIndex583?.get(Number(group.getAttribute('data-rack')))||m2LayoutState?.racks?.find(r=>String(r.id)===group.getAttribute('data-rack'));if(!rack)return;
     const system=String(rack.rafexSystem||rack.__rafexSystem||rack.systemType||'').toLowerCase();
     const names={b2b:'B2B',mr:'MR',mekik:'Mekik',mekik2:'Mekik',fifo:'Mekik',filo:'Mekik',drive:'Drive-In','drive-in':'Drive-In',drivein:'Drive-In',konsol:'Konsol Kollu'};
@@ -35,7 +35,7 @@ export function transform(html){
     const signature=[name,label,color,x,y,size,ratio,tunnel,upright].join('|');
     let mark=group.querySelector('.rafex-rack-label-v160');
     if(mark?.getAttribute('data-signature')===signature)return;
-    const matrix=group.getScreenCTM(),scale=Math.hypot(matrix?.a??1,matrix?.b??0)||1;
+    const matrix=viewportScale?null:group.getScreenCTM(),scale=viewportScale||Math.hypot(matrix?.a??1,matrix?.b??0)||1;
     const write=()=>{
     group.querySelectorAll('.rafex-single-line-letter-v58').forEach(n=>n.remove());
     if(!mark){mark=document.createElementNS(NS,'g');mark.setAttribute('class','rafex-rack-label-v160');mark.setAttribute('pointer-events','none');group.appendChild(mark);}
@@ -51,12 +51,12 @@ export function transform(html){
     };
     if(labelWrites583)labelWrites583.push(write);else write();
   }
-  function decorateSubset(groups,byId){
+  function decorateSubset(groups,byId,viewportScale){
     if(!groups.length)return;
     const writes=[];
     labelWrites583=writes;
     labelRackIndex583=byId;
-    try{groups.forEach(decorateGroup);}
+    try{groups.forEach(group=>decorateGroup(group,viewportScale));}
     finally{labelWrites583=null;labelRackIndex583=null;}
     for(const write of writes)write();
   }

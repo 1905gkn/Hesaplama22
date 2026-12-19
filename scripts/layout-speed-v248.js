@@ -6,19 +6,20 @@
  const state=()=>typeof m2LayoutState==='undefined'?null:m2LayoutState;
  let renderer=null,trimTimer=0,prefetchFrame=0;
  const paintedNodes=new WeakSet();
- // Translate the cached SVG surface during a mouse pan. Keep the viewport
- // fixed for culling and commit the real viewBox on release or zoom.
- let pan=null;
+ // Keep the clip fixed while the compositor follows the mouse. Commit the
+ // exact vector view on release, after a wheel burst, or before another tool.
+ let pan=null,coverage=null;
  function stopPan(){
   if(!pan)return;
   const {node,parent,style,clip,grid,attrs,ruler,visibility}=pan;
+  clearTimeout(pan.settle);
   pan=null;
   for(const [name,value,priority] of style)node.style.setProperty(name,value,priority);
   for(const [name,value,priority] of clip)parent.style.setProperty(name,value,priority);
   if(grid)for(const [name,value] of attrs)if(value===null)grid.removeAttribute(name);else grid.setAttribute(name,value);
   if(ruler)ruler.style.visibility=visibility;
  }
- function previewPan(drag,view){
+ function previewPan(drag,view,commitZoom){
   const node=drag.node,parent=node.parentElement;
   if(full||scene||state()?.drag||!visible||!node.isConnected||node!==svg||
      !parent?.classList.contains('m2-floor-canvas')||node.hasAttribute('data-canvas144'))return false;
@@ -26,27 +27,44 @@
    if(parent.scrollLeft||parent.scrollTop)return false;
    const rect=node.getBoundingClientRect(),matrix=node.getScreenCTM(),box=node.viewBox.baseVal;
    if(!matrix||matrix.a<=0||matrix.d<=0||matrix.b||matrix.c||!rect.width||!rect.height||
-      Math.abs(view.w-box.width)>.01||Math.abs(view.h-box.height)>.01||getComputedStyle(node).transform!=='none')return false;
+      !box.width||!box.height||Math.abs(view.w/view.h-box.width/box.height)>.001||
+      getComputedStyle(node).transform!=='none')return false;
    const grid=node.querySelector(':scope > rect[fill="url(#m2FloorGrid)"]');
    const attrs=grid?['x','y','width','height'].map(name=>[name,grid.getAttribute(name)]):[];
    const save=(element,names)=>names.map(name=>[name,element.style.getPropertyValue(name),element.style.getPropertyPriority(name)]);
-   const style=save(node,['overflow-x','overflow-y','transform','will-change']);
+   const style=save(node,['overflow-x','overflow-y','transform','transform-origin','will-change']);
    const clip=save(parent,['overflow-x','overflow-y']);
    const ruler=node.querySelector('.m2-metre-ruler');
-   pan={node,parent,rect,matrix,x:box.x,y:box.y,style,clip,grid,attrs,ruler,visibility:ruler?.style.visibility};
+   pan={node,parent,rect,matrix,x:box.x,y:box.y,width:box.width,style,clip,grid,attrs,ruler,visibility:ruler?.style.visibility};
    parent.style.setProperty('overflow','clip','important');
    node.style.setProperty('overflow','visible','important');
    node.style.willChange='transform';
+   node.style.transformOrigin='0 0';
    if(ruler)ruler.style.visibility='hidden';
    if(grid)for(const [name,value] of Object.entries({x:box.x-box.width/2,y:box.y-box.height/2,width:box.width*2,height:box.height*2}))grid.setAttribute(name,value);
   }
-  const x=(pan.x-view.x)*pan.matrix.a,y=(pan.y-view.y)*pan.matrix.d;
-  if(Math.abs(x)>pan.rect.width*.49||Math.abs(y)>pan.rect.height*.49)return false;
-  node.style.transform='translate3d('+x+'px,'+y+'px,0)';
-  schedule();
+  const scale=Math.abs(pan.width-view.w)<.001?1:pan.width/view.w;
+  if(scale<.66||scale>1.65||pan.node!==node)return false;
+  const x=(pan.x-view.x)*pan.matrix.a*scale,y=(pan.y-view.y)*pan.matrix.d*scale;
+  // Rebase before the visible clip can run past the extended grid.
+  const fits=(d,w)=>d<=.49*w*scale&&d+1.49*w*scale>=w;
+  if(!fits(x,pan.rect.width)||!fits(y,pan.rect.height))return false;
+  node.style.transform='translate3d('+x+'px,'+y+'px,0) scale('+scale+')';
+  if(commitZoom){
+   clearTimeout(pan.settle);
+   pan.settle=setTimeout(commitZoom,110);
+  }
+  // Stay on the compositor while the whole view fits inside the detailed
+  // region. A change to the editing index invalidates this shortcut.
+  const s=state();
+  if(!coverage||!renderer||renderer.state!==s||renderer.racks!==s.racks||
+     !renderer.layer.isConnected||coverage.revision!==m2EditingIndex.revision||
+     view.x<coverage.left||view.y<coverage.top||
+     view.x+view.w>coverage.right||view.y+view.h>coverage.bottom)schedule();
+  else cancelBackground();
   return true;
  }
- function compute(buffered=false){
+ function compute(buffered=false,capture=false){
   const s=state(),node=document.getElementById('m2LayoutSvg');if(full||!s||!node||s.racks.length<80)return null;
   const rect=pan?.node===node?pan.rect:node.getBoundingClientRect(),matrix=node.getScreenCTM(),ids=new Set();if(!matrix||rect.width<2||rect.height<2)return ids;
   const clip=node.closest('.m2-floor-canvas')?.getBoundingClientRect()||rect;
@@ -54,7 +72,9 @@
   const right=Math.min(innerWidth,rect.right,clip.right),bottom=Math.min(innerHeight,rect.bottom,clip.bottom);
   if(right<=left||bottom<=top)return ids;
   const inv=matrix.inverse(),pad=buffered?Math.max(20,Math.min(140,(right-left)*.15,(bottom-top)*.22)):20;
-  const a=new DOMPoint(left-pad,top-pad).matrixTransform(inv),b=new DOMPoint(right+pad,bottom+pad).matrixTransform(inv);
+  // A wider horizontal margin takes in complete leading bays before a pan.
+  const padX=buffered&&s.racks.length>=1000?Math.max(pad,Math.min(312,(right-left)*.24)):pad;
+  const a=new DOMPoint(left-padX,top-pad).matrixTransform(inv),b=new DOMPoint(right+padX,bottom+pad).matrixTransform(inv);
   const indexed=typeof m2EditingIndexReady==='function'&&m2EditingIndexReady(s.racks);
   const sharedFeet=new Set();
   function includeRack(rack){
@@ -81,6 +101,9 @@
    }
   }
   for(const id of sharedFeet)ids.add(id);
+  if(capture&&indexed&&Number.isFinite(m2EditingIndex.revision)){
+   coverage={left:a.x,top:a.y,right:b.x,bottom:b.y,revision:m2EditingIndex.revision};
+  }
   return ids;
  }
  function sameVisible(next){
@@ -97,7 +120,8 @@
  function prepare(){
   cancelBackground();
   renderer=null;
-  visible=compute(true);
+  coverage=null;
+  visible=compute(true,true);
   return visible;
  }
  function setRenderer(layer,markup){
@@ -108,6 +132,7 @@
  // trial and exports retain their normal renderer. Validate before touching SVG.
  function patchDetails(ids,detail){
   if(!ids.length)return true;
+  if(!detail)coverage=null;
   const s=state(),context=renderer;
   if(!context||!visible||full||scene||context.state!==s||context.racks!==s.racks||
      context.scale!==s.scale||context.outline!==m2B2BOutline||!m2EditingIndexReady(s.racks)||
@@ -123,6 +148,7 @@
    changes.push({id,old,order:record.order,rack});
   }
   if(changes.length){
+   const matrix=detail&&context.layer.getScreenCTM?.();
    const buffer=document.createElementNS(ns,'g');
    buffer.innerHTML=changes.map(c=>context.markup(c.rack,c.order,detail)).join('');
    const nodes=Array.from(buffer.children);
@@ -138,7 +164,7 @@
     if(detail){groups.push(node);byId.set(id,rack);}
     else removed.push(old);
    }
-   window.rafexDecorateViewportRacks(groups,byId,removed);
+   window.rafexDecorateViewportRacks(groups,byId,removed,matrix);
   }
   for(const id of ids)if(detail)visible.add(id);else visible.delete(id);
   return true;
@@ -158,13 +184,13 @@
   if(!ids.length)return;
   prefetchFrame=requestAnimationFrame(()=>{
    prefetchFrame=0;
-   if(!idleReady())return;
+   if(!idleReady()||pan)return;
    if(patchDetails(ids.splice(0,24),true))warmEdges(ids);
   });
  }
  function trimEdges(){
   trimTimer=0;
-  if(!idleReady())return;
+  if(!idleReady()||pan)return;
   const keep=compute(true);
   if(!keep)return;
   // A fast change of direction can interrupt a warm-up partway through.
@@ -172,7 +198,7 @@
   const leaving=Array.from(visible).filter(id=>!keep.has(id));
   function trim(){
    trimTimer=0;
-   if(!idleReady()||!leaving.length)return;
+   if(!idleReady()||pan||!leaving.length)return;
    if(!patchDetails(leaving.splice(0,36),false)){refreshViewport();return;}
    if(leaving.length)trimTimer=setTimeout(trim,24);
   }
@@ -199,12 +225,12 @@
    restore();
    const next=compute();
    if(sameVisible(next)&&!hasLightweightRack(next)){
-    if(visible&&visible.size>next.size)trimTimer=setTimeout(trimEdges,180);
+    if(!pan&&visible&&visible.size>next.size)trimTimer=setTimeout(trimEdges,700);
     return;
    }
    cancelBackground();
-   if(!next||!visible||!patchDetails(missing(next),true)){refreshViewport();return;}
    const nearby=compute(true);
+   if(!next||!visible||!patchDetails(missing(next),true)){refreshViewport();return;}
    if(nearby){
     // Keep a long continuous pan bounded even if it never pauses for trimming.
     // Retire only distant rows, with a per-frame cap to protect pointer input.
@@ -216,9 +242,9 @@
      }
      patchDetails(distant,false);
     }
-    warmEdges(missing(nearby));
+    if(!pan)warmEdges(missing(nearby));
    }
-   trimTimer=setTimeout(trimEdges,180);
+   if(!pan)trimTimer=setTimeout(trimEdges,700);
   });
  }
  function bind(){const next=document.getElementById('m2LayoutSvg');if(next===svg)return;observer?.disconnect();resize?.disconnect();svg=next;if(!svg)return;observer=new MutationObserver(()=>{if(scene){scene.moving.setAttribute('viewBox',svg.getAttribute('viewBox'));if(scene.clip)restore();}invalidatePointer();schedule();});observer.observe(svg,{attributes:true,attributeFilter:['viewBox']});resize=new ResizeObserver(()=>{restore();invalidatePointer();schedule();});resize.observe(svg);const clip=svg.closest('.m2-floor-canvas');if(clip)resize.observe(clip);}
@@ -255,6 +281,9 @@
    clip.appendChild(moving.root);
    moving.root.style.cssText+=';top:0!important;left:0!important;contain:none!important;overflow:visible!important;';
    guide=make(3);
+   // The snap-line painter looks up the first drag surface. Its coordinates
+   // are already in world space and must not acquire the group translation.
+   parent.insertBefore(guide.root,clip);
   }
   function move(n,dest){const marker=document.createComment('drag-v248');n.before(marker);items.push({node:n,marker});dest.appendChild(n);}
   for(const id of ids){const n=m2PerfRackDomTable.get(id)?.node;if(n?.isConnected){const entry=m2PerfRackDomTable.get(id);bases.set(n,entry.baseTransform);if((n.getAttribute('transform')||'')!==entry.baseTransform)n.setAttribute("transform",entry.baseTransform);move(n,motion);}}
