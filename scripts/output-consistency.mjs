@@ -36,6 +36,12 @@ export function ensureOutputConsistency(html) {
     'if (!force && pending.captureSignature===signature) return pending;');
   replace('task.rafexCaptureLanguage439=captureLanguage;', 'task.captureSignature=signature;');
 
+  // The corporate output pass already awaits the selected sections. The old
+  // front/side renderer otherwise starts extra B2B WebGL jobs even for MR.
+  replace('async function ensureReportViews() {', `async function ensureReportViews() {
+    if(window.__rafexManualOutputBuild && (document.getElementById('m2ReportType')?.value || 'corporate')==='corporate'
+      && typeof window.rafexRenderSelectedB2BSections==='function')return;`);
+
   // Manual builds have a synchronous report DOM. Complete the three repairs
   // in registration order before rebuilding section cards, never on a later area.
   replace('setTimeout(postReport,0);setTimeout(postReport,120);',

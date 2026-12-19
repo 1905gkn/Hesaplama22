@@ -19,6 +19,32 @@ context.checkOutputPlan(source,plan([3,2,1]));
 assert(!html.includes('lastInventorySignature'));
 assert(html.includes('pending.captureSignature===signature'));
 
+// Corporate sections use their own viewer. Other output modes still need
+// the legacy front/side captures and combined variants.
+const beginViews=html.indexOf('async function ensureReportViews() {');
+const endViews=html.indexOf('\n  }',beginViews);
+assert(beginViews>=0&&endViews>beginViews);
+const captured=[];
+const views=vm.createContext({
+  window:{__rafexManualOutputBuild:true,rafexRenderSelectedB2BSections(){}},
+  document:{getElementById:id=>id==='m2ReportType'?{value:views.mode}:null},
+  reportCards:()=>[{card:'K'},{card:'K'},{card:'L'}],cardKey:card=>card,
+  captureDrawing:key=>captured.push(key),captureCombinedVariants:()=>captured.push('combined'),
+  captureCorporateCombinedVariants:()=>captured.push('corporate'),applyCachedViews:()=>captured.push('apply')
+});
+vm.runInContext(html.slice(beginViews,endViews+4),views);
+for(const [mode,manual,hasRenderer,skip] of [
+  ['corporate',true,true,true],['summary',true,true,false],
+  ['corporate',false,true,false],['corporate',true,false,false]
+]){
+  views.mode=mode;
+  views.window.__rafexManualOutputBuild=manual;
+  if(!hasRenderer)delete views.window.rafexRenderSelectedB2BSections;
+  captured.length=0;
+  await views.ensureReportViews();
+  assert.deepEqual(captured,skip?[]:['K','L','combined','corporate','apply']);
+}
+
 const host={dataset:{},classList:{remove(){}},innerHTML:''};
 let modules=1,revision=0,calls=0;
 const inventory=html.indexOf('let previousInventoryInputs=null');
