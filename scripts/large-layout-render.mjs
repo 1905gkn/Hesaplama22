@@ -65,7 +65,49 @@ export function optimizeLargeLayout(html) {
   replace('m2SyncAttachedProtections();dialog.close();m2RenderLayout();m2RefreshActiveReport();',
     'm2SyncAttachedProtections();dialog.close();m2RenderLayout();');
   const indexed=limitLayoutClickWork(addCanvasLayoutTrial(addGroupPlacementWorker(cacheLayoutInventory(reduceFreeLayoutWork(retainSelectionPreview(retainLayoutEdits(shareLayoutPlanGeometry(removeInvisiblePlanLines(html)))))))));
-  return refreshSeparationOnSelection(restoreEnteringRackDetails(indexed));
+  return reuseMotionGeometry(refreshSeparationOnSelection(restoreEnteringRackDetails(indexed)));
+}
+
+// A single proposed translation is synchronous. Reuse the same wall segments
+// and stationary neighbours only for that proposal, never across edits.
+export function reuseMotionGeometry(html){
+  const change=(from,to)=>{
+    if(!html.includes(from))throw Error('Group motion anchor missing: '+from);
+    html=html.replace(from,()=>to);
+  };
+  change('function m2RackInsideArea(rack, x = rack.x, y = rack.y, angle = rack.angle) {',
+    'function m2RackInsideArea(rack, x = rack.x, y = rack.y, angle = rack.angle, motionWalls) {');
+  change('if(!m2AccessoryWallClearanceValidV503(rack,x,y,angle))return false;',
+    'if(!m2AccessoryWallClearanceValidV503(rack,x,y,angle,motionWalls))return false;');
+  change('return !(m2PerfWallGeometryTable().segments||[]).some(({a,b})=>window.rafexWallCuts559(a,b,corners));',
+    'return !(motionWalls??m2PerfWallGeometryTable().segments??[]).some(({a,b})=>window.rafexWallCuts559(a,b,corners));');
+  const fallback='if(!ctx)return m2GroupTranslationValidBaseV105(origins,dx,dy);';
+  change(fallback,fallback+`
+        const motionWalls=m2PerfWallGeometryTable().segments||[];
+        const table=ctx.members.length>=24?m2PerfBuildSpatialTable():null,stationary=new Map();
+        function candidates(box){
+          if(!table)return m2PerfCollisionCandidates(box);
+          const size=table.cellSize,found=[];
+          for(let x=Math.floor(box.left/size);x<=Math.floor(box.right/size);x++){
+            for(let y=Math.floor(box.top/size);y<=Math.floor(box.bottom/size);y++){
+              const key=x+':'+y;
+              let peers=stationary.get(key);
+              if(!peers){
+                peers=[];
+                for(const id of table.grid.get(key)||[]){
+                  const other=table.rackById.get(id);
+                  if(other&&!ctx.ids.has(Number(other.id)))peers.push(other);
+                }
+                stationary.set(key,peers);
+              }
+              for(const peer of peers)found.push(peer);
+            }
+          }
+          return found;
+        }`);
+  change('if(!m2RackInsideArea(rack,x,y,rack.angle)||m2RackOverlapsBlockingSymbol(rack,x,y,rack.angle))return false;\n          const a=m2RackBounds(rack,x,y,rack.angle);\n          for(const other of m2PerfCollisionCandidates(a)){',
+    'if(!m2RackInsideArea(rack,x,y,rack.angle,motionWalls)||m2RackOverlapsBlockingSymbol(rack,x,y,rack.angle))return false;\n          const a=m2RackBounds(rack,x,y,rack.angle);\n          for(const other of candidates(a)){');
+  return html;
 }
 
 export function refreshSeparationOnSelection(html) {

@@ -6,6 +6,8 @@ export function selectedFramesV429(){
  function draw(group){
    const base=group.querySelector(':scope > .m2-layout-rack');let border=group.querySelector(':scope > [data-selected-frame-v429]');
    if(!base?.classList.contains('selected')){border?.remove();return;}
+   // Reparenting a rigid selection changes its translation, not its scale.
+   if(border&&window.rafexViewportV248?.scene&&group.closest('.rafex-drag-scene-v248'))return;
    const matrix=group.getScreenCTM(),scale=Math.max(.0001,Math.hypot(matrix?.a??1,matrix?.b??0)),pad=2/scale;
    const x=Number(base.getAttribute('x')),y=Number(base.getAttribute('y')),w=Number(base.getAttribute('width')),h=Number(base.getAttribute('height'));
    if(![x,y,w,h].every(Number.isFinite)||w<=0||h<=0){border?.remove();return;}

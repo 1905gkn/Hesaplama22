@@ -533,6 +533,7 @@ node scripts/verify-layout-edit-index.mjs
 node scripts/plan-foot-contour.mjs
 node scripts/verify-group-placement-worker.mjs
 node scripts/verify-narrow-layout-viewport.mjs
+node scripts/verify-dense-motion.mjs dist/index.html
 node scripts/other-project-menu.mjs
 node scripts/foreign-project-copy.mjs
 node scripts/verify-foreign-project-copy.mjs dist/index.html

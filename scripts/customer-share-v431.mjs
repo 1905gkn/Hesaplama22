@@ -38,6 +38,7 @@ export function areaBoundaryRuntime436(){
   const {target,type,attributeName,oldValue}=record;
   if(own(target))return false;
   if(type==='attributes'&&target===root){
+   if(attributeName==='style'&&root.id==='m2LayoutSvg'&&window.rafexViewportV248?.panning)return false;
    return attributeName!=='viewBox'||size(oldValue)!==size(root.getAttribute('viewBox'));
   }
   if(type==='characterData')return affectsGeometry(target.parentElement);
@@ -64,7 +65,7 @@ export function areaBoundaryRuntime436(){
    discover=false;
    for(const root of document.querySelectorAll(roots)){attach(root);dirty.add(root);}
   }
-  for(const root of dirty)if(root.isConnected)areaBoundaryMask436(root);
+  for(const root of dirty)if(root.isConnected&&!(root.id==='m2LayoutSvg'&&window.rafexViewportV248?.scene))areaBoundaryMask436(root);
   dirty.clear();
  }
  function request(root){

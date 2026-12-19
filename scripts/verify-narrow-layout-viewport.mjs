@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const source=fs.readFileSync(new URL('./layout-speed-v248.js',import.meta.url),'utf8');
-const start=source.indexOf(' function compute('),end=source.indexOf(' function schedule()',start);
+const start=source.indexOf(' let pan=null;'),end=source.indexOf(' function schedule()',start);
 assert(start>=0&&end>start);
 let rect={left:30,top:1046,right:505,bottom:1975,width:475,height:929};
 const racks=Array.from({length:100},(_,i)=>({id:i+1,x:110+i,y:300+i,w:3,h:3}));

@@ -36,6 +36,7 @@ export function optimizeWorkspace(html) {
     `for(const record of records){
       if(!record.target.isConnected)continue;
       const owner=record.target.closest?.(scopes);
+      if(owner?.classList.contains('rafex-drag-scene-v248')&&window.rafexViewportV248?.scene)continue;
       if(owner){dirty.set(owner,true);continue;}
       for(const node of record.addedNodes)if(node.nodeType===1&&node.isConnected)mark(node);
     }`);
