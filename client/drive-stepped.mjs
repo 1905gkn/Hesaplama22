@@ -29,7 +29,7 @@ export function driveStepped(r){
   if(f.height<f.minimum)errors.push((f.index+1)+'. Drive-In ayak boyu taşıdığı paletin üst kotu ve üst bağlantı payından kısa olamaz.');
  }
  const shared=(typeof window!=='undefined'&&window.rafexDepthSharedV524?.(r))||r.depthSharedSupport||{feet:[],braces:[],extra:false};
- const rows=[],fmt=v=>new Intl.NumberFormat('tr-TR',{maximumFractionDigits:2}).format(v);
+ const rows=[],fmt=new Intl.NumberFormat('tr-TR',{maximumFractionDigits:2}).format;
  const add=(name,qty,spec='')=>{if(qty>0)rows.push({name,qty,spec,unit:name==='Ayak takımı'?'takım':'adet'});};
  const feet=new Map();for(const f of base.frames){const key=f.depth+'|'+f.height;feet.set(key,(feet.get(key)||0)+cols-Number(shared.feet.includes(f.index)));}
  for(const [key,qty]of feet){const [d,h]=key.split('|').map(Number);add('Ayak takımı',qty,(r.footProfile?r.footProfile+' · ':'')+'Yükseklik '+fmt(h)+' mm · Derinlik '+fmt(d)+' mm');}
