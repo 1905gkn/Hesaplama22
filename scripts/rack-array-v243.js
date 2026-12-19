@@ -2,7 +2,6 @@
 (()=>{
  let scanning=false,sourceIds=[],sourceList=null;
  const el=id=>document.getElementById(id),status=text=>{const node=el('m2FloorStatus');if(node)node.textContent=text;};
- const clone=value=>JSON.parse(JSON.stringify(value));
  function reset(){scanning=false;sourceIds=[];sourceList=null;el('rafexArrayButtonV243')?.classList.remove('active');}
  window.rafexStartArrayV243=function(){
   if(scanning){m2ClearAllSelections('Fonksiyon çoğaltma iptal edildi.');return;}
@@ -22,6 +21,12 @@
   dialog.querySelector('[data-error]').textContent='';dialog.showModal();dialog.querySelector('select').focus();
  }
  function plan(sources,direction,gap,count,scale,allRacks,allSymbols){
+  // Serialize each source once, but give every copy its own editable nested data.
+  const templates=new Map();
+  function clone(value){
+   if(!templates.has(value))templates.set(value,JSON.stringify(value));
+   return JSON.parse(templates.get(value));
+  }
   if(!['down','up','left','right'].includes(direction)||!Number.isFinite(gap)||gap<0||!Number.isInteger(count)||count<1||count>100||!(scale>0)||!sources.length)throw Error('Yönü, sıfır veya daha büyük boşluğu ve 1–100 arası tam sayı tekrar adedini girin.');
   if(sources.length*count>2000)throw Error('Tek işlemde en fazla 2.000 yeni raf eklenebilir. Tekrar sayısını azaltın.');
   const boxes=sources.map(r=>m2RackBounds(r)),width=Math.max(...boxes.map(b=>b.right))-Math.min(...boxes.map(b=>b.left)),height=Math.max(...boxes.map(b=>b.bottom))-Math.min(...boxes.map(b=>b.top));
@@ -44,7 +49,7 @@
   return {racks,symbols:copies,step};
  }
  function apply(dialog,form){
-  const sources=m2LayoutState.racks.filter(r=>sourceIds.includes(r.id));
+  const selectedIds=new Set(sourceIds),sources=m2LayoutState.racks.filter(r=>selectedIds.has(r.id));
   if(sourceList!==m2LayoutState.racks||sources.length!==sourceIds.length)throw Error('Yerleşim değişti. Pencereyi kapatıp rafları yeniden tarayın.');
   const result=plan(sources,form.elements.direction.value,Number(form.elements.gap.value),Number(form.elements.count.value),m2LayoutState.scale,m2LayoutState.racks,m2LayoutSymbols);
   for(let i=0;i<result.racks.length;i++){const r=result.racks[i];if(!m2RackInsideArea(r)||m2RackOverlaps(r))throw Error((Math.floor(i/sources.length)+1)+'. tekrar duvar, kolon veya başka rafla çakışıyor ya da alan dışında kalıyor. Hiçbir kopya eklenmedi. Yönü, aralığı veya tekrar sayısını değiştirin.');}

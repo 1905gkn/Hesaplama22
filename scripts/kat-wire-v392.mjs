@@ -61,7 +61,8 @@ export function runtime(){
   try{const rack=m2LayoutState.racks.find(r=>Number(r.id)===Number(m2CustomizeRackId));if(rack?.b2b?.tunnelHeight>0&&!rack.b2b.tunnelCover){const o=window.rafexB2BDetailOptionsV117(rack),first=window.rafexPhysicalLevelsV121(o).find(f=>f.bottom>=o.tunnelHeight)?.level;out=out.map(item=>item.type==='tray'?{...item,levels:(item.levels||[]).filter(n=>n!==first)}:item).filter(item=>item.levels?.length);}}catch{}
   return out;
  };
- const fmt=n=>Number(n).toLocaleString('tr-TR',{maximumFractionDigits:2});
+ const wireFormat=new Intl.NumberFormat('tr-TR',{maximumFractionDigits:2});
+ const fmt=n=>wireFormat.format(Number(n));
  api.controls=(span,item,handler)=>{
   const standard=api.plan(span),p=api.plan(span,item.customWidth);
   let text=p.count>0?`${fmt(span)} mm travers: ${p.count} × ${fmt(p.width)} = ${fmt(p.covered)} mm · kalan ${fmt(p.gap)} mm.`:`${fmt(span)} mm travers için uygun kat teli ölçüsü girin.`;
@@ -71,9 +72,10 @@ export function runtime(){
  api.customSpan=()=>{
   try{const rack=m2LayoutState.racks.find(r=>String(r.id)===String(m2CustomizeRackId));if(!rack)return 0;const input=document.getElementById('m2CustomizePalletCount'),count=Number(input?.value)||rack.b2b?.palletCount;return b2bPalletGeometry({...rack.b2b,palletCount:count}).sectionWidth||rack.b2bLayout?.sectionWidth||0;}catch{return 0;}
  };
- api.inventory=(rack,item)=>{
+ api.inventory=(rack,item,levelOptions)=>{
   const state=rack.b2b||{},layout=rack.b2bLayout||{},p=api.plan(layout.sectionWidth,item.customWidth);if(!p.valid)return [];
-  let options;try{options=window.rafexB2BDetailOptionsV117(rack);}catch{}
+  let options=levelOptions;
+  if(!options)try{options=window.rafexB2BDetailOptionsV117(rack);}catch{}
   const maximum=options?(options.firstPalletPosition==='traverse'?options.levels:options.levels-1):(state.firstPalletPosition==='traverse'?rack.levels:rack.levels-1);
   const physical=options&&window.rafexPhysicalLevelsV121?window.rafexPhysicalLevelsV121(options):null;
   const levels=[...new Set((item.levels||[]).map(Number))].filter(level=>level>=1&&level<=maximum&&(!physical||physical.some(f=>f.level===level&&!(options.tunnelHeight>0&&f.bottom<options.tunnelHeight))));

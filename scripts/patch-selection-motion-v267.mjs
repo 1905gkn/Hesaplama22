@@ -5,7 +5,14 @@ export const motion=`      /* selection-motion-v267 */
         const selected=new Set(Array.from(m2MultiSelect.rackIds,Number));
         const roots=selected.has(Number(rack.id))?m2LayoutState.racks.filter(r=>selected.has(Number(r.id))):[rack];
         const members=new Map();
-        for(const root of roots)for(const member of m2JoinedRackMembers(root))members.set(Number(member.id),member);
+        const previous=m2MemberFrameV266;
+        if(!previous)m2MemberFrameV266=++m2MemberFrameSerialV266;
+        try{
+          for(const root of roots){
+            if(members.has(Number(root.id)))continue;
+            for(const member of m2JoinedRackMembers(root))members.set(Number(member.id),member);
+          }
+        }finally{m2MemberFrameV266=previous;}
         return [...members.values()];
       }
       function m2MoveRackOrJoinedGroup(rack,nextX,nextY){

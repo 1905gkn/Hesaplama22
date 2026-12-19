@@ -16,7 +16,11 @@ export function transform(html){
   for(const code of ['UAKS','UAKZ']){
     replace(`add("${code} ayak koruma","Bu raf tipine bağlı",`,`add("${code} ayak koruma","${code} · Bu raf tipine bağlı",`);
   }
-  replace('  function rows(targetSystem){','  function rows(targetSystem){\n    var productRackV322=null;');
+  replace('  function rows(targetSystem){',`  function rows(targetSystem){
+    var productRackV322=null;
+    // Only these B2B codes are fully described by their name and specification.
+    // Keep quantities, frame sharing and rack-dependent codes per placement.
+    const bySpecV322=new Map(['Ayak takımı','Ayak pabucu','Şim','Kimyasal dübel','Travers','Emniyet pimi','Kat Teli','Tava','Toplama Katı ZS Travers','Toplama Katı Tava','Toplama Katı Emniyet Pimi'].map(name=>[name,new Map()]));`);
   replace('      var system=rackSystem(rack);','      productRackV322=rack;\n      var system=rackSystem(rack);');
   replace('      if(targetSystem&&system!==targetSystem)return;',`      if(targetSystem&&system!==targetSystem)return;
       if(system==='mekik2'&&typeof inventoryWarnings!=='undefined'&&inventoryWarnings&&!['fifo','filo'].includes(String(rack.systemType||'fifo').trim().replace(/[İı]/g,'i').toLowerCase())){
@@ -48,7 +52,12 @@ export function transform(html){
       var gaugeV322=String(productRackV322?.railThickness??'').trim();
       var badGaugeV322=name==='Ray'&&['drive','mekik2'].includes(productSystemV322)&&gaugeV322&&!([2,2.5,3].includes(Number(gaugeV322.replace(',','.'))));
       if(badGaugeV322)spec='Kalınlık geçersiz · '+spec.replace(/^[^·]+mm kalınlık\s*·\s*/i,'');
-      var productCodeV322=badGaugeV322?'':window.rafexProductCodeRulesV322.codeFor(name,spec,productSystemV322,productRackV322);
+      const codes=productSystemV322==='b2b'?bySpecV322.get(name):null;
+      var productCodeV322=codes?.get(spec);
+      if(productCodeV322===undefined){
+        productCodeV322=badGaugeV322?'':window.rafexProductCodeRulesV322.codeFor(name,spec,productSystemV322,productRackV322);
+        if(codes)codes.set(spec,productCodeV322);
+      }
       if(productCodeV322){
         if(productCodeV322.startsWith('LPHR')&&rackSystem(productRackV322)==='drive')name='L PARÇASI HR'+productCodeV322.slice(4);
         spec=!spec&&/^UAK[ZS]$/.test(productCodeV322)?productCodeV322:productCodeV322+' · '+spec;

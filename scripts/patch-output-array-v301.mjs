@@ -12,7 +12,10 @@ export function transform(html){
   const chosenRacks=new Set(m2MultiSelect.rackIds||[]),chosenSymbols=new Set(m2MultiSelect.symbolIds||[]);
   if(!chosenRacks.size&&m2LayoutState.selected!=null)chosenRacks.add(m2LayoutState.selected);
   if(!chosenSymbols.size&&m2SelectedSymbolId!=null)chosenSymbols.add(m2SelectedSymbolId);
-  for(const r of m2LayoutState.racks)if(chosenRacks.has(r.id)&&r.joinGroup)for(const member of m2JoinedRackMembers(r))chosenRacks.add(member.id);
+  const expanded=new Set();
+  for(const r of m2LayoutState.racks)if(chosenRacks.has(r.id)&&r.joinGroup&&!expanded.has(r.id)){
+   for(const member of m2JoinedRackMembers(r)){chosenRacks.add(member.id);expanded.add(member.id);}
+  }
   if(chosenRacks.size||chosenSymbols.size){
    const rackIds=[...chosenRacks],symbolIds=[...chosenSymbols];m2ClearAllSelections();
    sourceIds=rackIds;sourceSymbolIds=symbolIds;sourceList=m2LayoutState.racks;sourceSymbolList=m2LayoutSymbols;show();return;
@@ -32,11 +35,7 @@ export function transform(html){
  rep('c.rackId=idMap.get(s.rackId);','c.rackId=idMap.get(s.rackId)??null;');
  rep("if(sourceList!==m2LayoutState.racks||sources.length!==sourceIds.length)throw Error", "const selectedSymbols=m2LayoutSymbols.filter(s=>sourceSymbolIds.includes(s.id));\n  if(sourceList!==m2LayoutState.racks||sourceSymbolList!==m2LayoutSymbols||sources.length!==sourceIds.length||selectedSymbols.length!==sourceSymbolIds.length)throw Error");
  rep('m2LayoutState.scale,m2LayoutState.racks,m2LayoutSymbols);','m2LayoutState.scale,m2LayoutState.racks,m2LayoutSymbols,selectedSymbols);');
- rep("m2PushUndo('Fonksiyon çoğaltma');m2LayoutState.racks.push(...result.racks);",`const originalRacks=m2LayoutState.racks,originalSymbols=m2LayoutSymbols;
-  try{
-   m2LayoutState.racks=originalRacks.concat(result.racks);m2LayoutSymbols=originalSymbols.concat(result.symbols);
-   if(result.symbols.some(s=>!window.rafexColumnV204.valid(s)))throw Error('Yeni sembol raf, kolon veya başka engelle çakışıyor. Hiçbir kopya eklenmedi.');
-  }finally{m2LayoutState.racks=originalRacks;m2LayoutSymbols=originalSymbols;}
+ rep("m2PushUndo('Fonksiyon çoğaltma');m2LayoutState.racks.push(...result.racks);",`if(result.symbols.length&&!window.rafexColumnV204.validCopies(result.racks,result.symbols))throw Error('Yeni sembol raf, kolon veya başka engelle çakışıyor. Hiçbir kopya eklenmedi.');
   m2PushUndo('Fonksiyon çoğaltma');m2LayoutState.racks.push(...result.racks);`);
  rep('m2LayoutState.selected=result.racks[0].id;m2SelectedSymbolId=null;', 'm2LayoutState.selected=result.racks[0]?.id??null;m2SelectedSymbolId=result.racks.length?null:result.symbols[0]?.id??null;');
  rep("result.racks.length+' yeni raf eklendi.", "result.racks.length+' yeni raf ve '+result.symbols.length+' yeni sembol eklendi.");

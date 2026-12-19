@@ -527,6 +527,8 @@ node scripts/drive-frame-capacity.mjs
 node scripts/verify-drive-frame-capacity.mjs dist/index.html
 node scripts/manual-straight-ties.mjs
 node scripts/large-layout-render.mjs
+node scripts/verify-symbol-space-v236.mjs
+node scripts/verify-array-batch.mjs dist/index.html
 node scripts/verify-layout-edit-index.mjs
 node scripts/plan-foot-contour.mjs
 node scripts/verify-group-placement-worker.mjs

@@ -3,8 +3,9 @@ export function installSymbolSpace(){
  const eps=1e-7,api=window.rafexColumnV204;
  const overlaps=(a,b)=>a.left<b.right-eps&&a.right>b.left+eps&&a.top<b.bottom-eps&&a.bottom>b.top+eps;
  const physical=s=>s.type==='column'||s.type==='barrier';
+ const throughTunnel=(r,s)=>s.type==='barrier'&&r.b2bLayout&&Number(r.b2b?.tunnelHeight)>0;
  function rackBlocks(r,s){
-  if(s.type!=='barrier'||!r.b2bLayout||!(Number(r.b2b?.tunnelHeight)>0))return [m2RackBounds(r)];
+  if(!throughTunnel(r,s))return [m2RackBounds(r)];
   const foot=m2B2BFootWidth(r)*r.w/Math.max(1,Number(r.b2bLayout.sectionWidth)+2*m2B2BFootWidth(r));
   const rad=(Number(r.angle)||0)*Math.PI/180,cx=r.x+r.w/2,cy=r.y+r.h/2;
   return [[-r.w/2,-r.w/2+foot],[r.w/2-foot,r.w/2]].map(([lo,hi])=>{
@@ -14,6 +15,40 @@ export function installSymbolSpace(){
  }
  function obstacles(s){return m2LayoutState.racks.flatMap(r=>rackBlocks(r,s)).concat(m2LayoutSymbols.filter(o=>o.id!==s.id&&(o.type==='column'||o.blocking)).map(o=>m2SymbolBounds(o)));}
  function valid(s,x=s.x,y=s.y){return Number.isFinite(x)&&Number.isFinite(y)&&(!physical(s)||!obstacles(s).some(b=>overlaps(m2SymbolBounds(s,x,y),b)));}
+ // Index the entire proposal without publishing unvalidated copies to the drawing.
+ function validCopies(newRacks,copies){
+  if(copies.some(s=>!Number.isFinite(s.x)||!Number.isFinite(s.y)))return false;
+  const targets=copies.filter(physical);
+  if(!targets.length)return true;
+  const cells=new Map(),large=[],all=[];
+  function visit(b,fn,overflow){
+   const x0=Math.floor(b.left/64),x1=Math.floor(b.right/64),y0=Math.floor(b.top/64),y1=Math.floor(b.bottom/64);
+   if(![x0,x1,y0,y1].every(Number.isSafeInteger)||(x1-x0+1)*(y1-y0+1)>256)return overflow();
+   for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)if(fn(x+','+y))return true;
+   return false;
+  }
+  function add(entry){
+   all.push(entry);
+   visit(entry.bounds,key=>{
+    if(!cells.has(key))cells.set(key,[]);
+    cells.get(key).push(entry);
+   },()=>large.push(entry));
+  }
+  const barrier=targets.find(s=>s.type==='barrier'),hasColumns=targets.some(s=>s.type==='column');
+  for(const r of m2LayoutState.racks.concat(newRacks)){
+   if(barrier&&throughTunnel(r,barrier)){
+    // The tunnel's rotated feet are the only obstacles for a barrier.
+    for(const bounds of rackBlocks(r,barrier))add({only:'barrier',bounds});
+    if(hasColumns)add({only:'column',bounds:m2RackBounds(r)});
+   }else add({bounds:m2RackBounds(r)});
+  }
+  for(const s of m2LayoutSymbols.concat(copies))if(s.type==='column'||s.blocking)add({symbol:s,bounds:m2SymbolBounds(s)});
+  return targets.every(s=>{
+   const box=m2SymbolBounds(s);
+   const hits=entry=>(!entry.only||entry.only===s.type)&&(!entry.symbol||entry.symbol.id!==s.id)&&overlaps(box,entry.bounds);
+   return !large.some(hits)&&!visit(box,key=>cells.get(key)?.some(hits),()=>all.some(hits));
+  });
+ }
  function move(s,x,y){
   if(!Number.isFinite(x)||!Number.isFinite(y))return false;
   if(!physical(s)){s.x=x;s.y=y;return true;}
@@ -30,7 +65,7 @@ export function installSymbolSpace(){
   candidates.sort((a,b)=>Math.hypot(a.x-s.x,a.y-s.y)-Math.hypot(b.x-s.x,b.y-s.y));
   for(const p of candidates)if(valid(s,p.x,p.y)){s.x=p.x;s.y=p.y;return true;}return false;
  }
- Object.assign(api,{valid,move,place});
+ Object.assign(api,{valid,validCopies,move,place});
  m2BarrierHostRack=function(s){if(s?.type!=='barrier')return null;const b=m2SymbolBounds(s);return m2LayoutState.racks.find(r=>r.b2bLayout&&Number(r.b2b?.tunnelHeight)>0&&overlaps(b,m2RackBounds(r))&&!rackBlocks(r,s).some(o=>overlaps(b,o)))||null;};
  m2RackOverlapsBlockingSymbol=function(r,x=r.x,y=r.y,angle=r.angle){const probe={...r,x,y,angle};return m2LayoutSymbols.some(s=>(s.type==='column'||s.blocking)&&rackBlocks(probe,s).some(b=>overlaps(b,m2SymbolBounds(s))));};
  const finish=typeof m2FinalizeFastDrag==='function'?m2FinalizeFastDrag:null;

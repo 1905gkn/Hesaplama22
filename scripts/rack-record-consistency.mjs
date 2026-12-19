@@ -74,7 +74,11 @@ export function transform(html) {
         };
         `+html.slice(constructorEnd);
  replace('    const types=window.rafexProjectTypesV133||[];\n    for(const rack of exactDraft?', '    const types=window.rafexProjectTypesV133||[];\n    rafexRestoreMissingRackDetails(v.racks||[],types,rafexCollectionOnlyRack);\n    for(const rack of exactDraft?');
- replace('function b2bOptions(d){const storedV135=', 'function b2bOptions(d){d=rafexCollectionOnlyRack(d);const storedV135=');
+ // Only the viewer needs the heights of neighboring end frames. For inventory
+ // the shared foot stations already determine those products independently.
+ replace('function b2bOptions(d){const storedV135=', 'function b2bOptions(d,options){const levelsOnly=options?.levelsOnly===true;d=rafexCollectionOnlyRack(d);const storedV135=');
+ replace('if(storedV135)return window.rafexEndFrameOptions?', 'if(storedV135)return !levelsOnly&&window.rafexEndFrameOptions?');
+ replace('return window.rafexEndFrameOptions?window.rafexEndFrameOptions(d,o):o}', 'return !levelsOnly&&window.rafexEndFrameOptions?window.rafexEndFrameOptions(d,o):o}');
  replace('function m2B2BRecordV108(drawing){', 'function m2B2BRecordV108(drawing){drawing=rafexCollectionOnlyRack(drawing);');
  replace('function meta(source,name,sys){var d=source.__rafexSnapshot||source.drawing||source,', 'function meta(source,name,sys){var d=rafexCollectionOnlyRack(source.__rafexSnapshot||source.drawing||source),');
  replace("['Kat',Math.round(Number(d.levels||b.levels||k.levels)||0)]","['Kat',Math.round(Number(d.levels??b.levels??k.levels)||0)]");
@@ -92,12 +96,14 @@ export function transform(html) {
  const from=html.indexOf('        var levelCount=Math.max(1,n(rack.levels));');
  const to=html.indexOf("        add('Emniyet pimi',traverseQty*2,'');",from);
  if(from<0||to<0)throw Error('B2B traverse inventory missing');
- html=html.slice(0,from)+`        const levelOptions=window.rafexB2BDetailOptionsV117(rack);
+ html=html.slice(0,from)+`        const levelOptions=window.rafexB2BDetailOptionsV117(rack,{levelsOnly:true});
         const traverses=rafexB2BTraverseProducts(rack,levelOptions,window.rafexPhysicalLevelsV121);
         for(const {width,profile} of traverses)add('Travers',2*rowCount,(width?textNumber(width)+' mm · ':'')+profile);
         var traverseQty=traverses.length*2*rowCount;
 `+html.slice(to);
- replace('  function b2bAccessoryRows(rack){','  function b2bAccessoryRows(rack){rack=rafexCollectionOnlyRack(rack);');
+ replace('  function b2bAccessoryRows(rack){','  function b2bAccessoryRows(rack,levelOptions){rack=rafexCollectionOnlyRack(rack);');
+ replace('b2bAccessoryRows(rack).forEach(', 'b2bAccessoryRows(rack,levelOptions).forEach(');
+ replace('rafexKatWireV392.inventory(rack,item)', 'rafexKatWireV392.inventory(rack,item,levelOptions)');
  replace('(Array.isArray(state.accessories)?state.accessories:[]).forEach(function(item){','(rack.levels!==0&&Array.isArray(state.accessories)?state.accessories:[]).forEach(function(item){');
  replace('state.levels,state.tunnelHeight,JSON.stringify(state.accessories||[])','state.levels,state.tunnelHeight,state.firstPalletPosition,state.firstFloorGap,state.palletTraverseGap,state.traverseType,JSON.stringify(state.manualLevelSpecs||[]),JSON.stringify(state.accessories||[])');
  replace('d={...(d.rackDetail?.views?.[system]||d.rackDetail?.views?.mekik2||{}),...d};','d={...d};rafexRestoreMissingRackDetails([d],[]);');
