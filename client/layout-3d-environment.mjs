@@ -65,12 +65,32 @@ export function planWallSegments(state){
  const out=[],seen=new Set();const add=(a,b)=>{if(!a||!b||![a.x,a.y,b.x,b.y].every(v=>Number.isFinite(Number(v)))||Math.hypot(b.x-a.x,b.y-a.y)<1e-8)return;const first=[Number(a.x),Number(a.y)],last=[Number(b.x),Number(b.y)],key=[first.join(':'),last.join(':')].sort().join('|');if(seen.has(key))return;seen.add(key);out.push({a:{x:first[0],y:first[1]},b:{x:last[0],y:last[1]}})};
  const path=(p,closed,breaks=[])=>{for(let i=0;i<(closed?p.length:p.length-1);i++)if(!breaks.includes(i))add(p[i],p[(i+1)%p.length])};path(state.points||[],state.closed,state.pathBreaks||[]);for(const e of state.cadElements||[])if(e.type==='wall')path(e.points||[],e.closed);return out;
 }
+// Keep plan graphics separate from collidable and countable equipment.
+function floorMarkSnapshot(symbols,unit){
+ const marks=[];
+ for(const s of symbols){
+  if(!['person','mark-rect','mark-circle','mark-arrow'].includes(s.type))continue;
+  const width=Number(s.w)*unit,depth=Number(s.h)*unit,x=Number(s.x)*unit+width/2,z=Number(s.y)*unit+depth/2;
+  if(![x,z,width,depth].every(Number.isFinite)||width<0||depth<0||!(width+depth))continue;
+  const stroke=Math.max(.5,Math.min(12,Number(s.stroke)||2));
+  const mark={type:s.type,x,z,width,depth,angle:-(Number(s.angle)||0)*Math.PI/180,
+   color:/^#[0-9a-f]{6}$/i.test(s.color)?s.color:'#d34b23',stroke:stroke*unit};
+  if(s.type==='mark-arrow'){
+   mark.ax=Number(s.ax)||0;mark.ay=Number(s.ay)||0;
+   mark.bx=Number(s.bx??1);mark.by=Number(s.by??1);
+   mark.head=Math.min(Math.hypot(width,depth)*.28,Math.max(5,stroke*3+3)*unit);
+  }else if(!width||!depth)continue;
+  marks.push(mark);
+ }
+ return marks;
+}
+
 export function environmentSnapshot(state,symbols){
  const authoritative=Array.isArray(symbols)||Array.isArray(state.symbols);symbols=Array.isArray(symbols)?symbols:Array.isArray(state.symbols)?state.symbols:[];
  const unit=1/(positive(state.scale,.04)*1000),segments=planWallSegments(state),all=symbols.filter(s=>['column','door','uaks','uakz','barrier'].includes(s.type)).slice(),represented=new Set(all.filter(s=>s.cadElement).map(s=>JSON.stringify([s.cadElement.type,s.cadElement.points])));
  for(const e of state.cadElements||[]){if(authoritative&&e.type==='column')continue;if(!['column','door'].includes(e.type)||represented.has(JSON.stringify([e.type,e.points]))||!e.points?.length)continue;const xs=e.points.map(p=>Number(p.x)),ys=e.points.map(p=>Number(p.y));all.push({id:e.id,type:e.type,x:Math.min(...xs),y:Math.min(...ys),w:Math.max(...xs)-Math.min(...xs),h:Math.max(...ys)-Math.min(...ys)});}
  const worldSegments=segments.map(s=>({a:{x:s.a.x*unit,z:s.a.y*unit},b:{x:s.b.x*unit,z:s.b.y*unit}}));
- return {floorLoops:closedWallFloors(worldSegments),wallless:!segments.length,wallSegments:segments.map(s=>({a:{x:s.a.x*unit,z:s.a.y*unit},b:{x:s.b.x*unit,z:s.b.y*unit}})),symbols:all.map(s=>{
+ return {floorMarks:floorMarkSnapshot(symbols,unit),floorLoops:closedWallFloors(worldSegments),wallless:!segments.length,wallSegments:segments.map(s=>({a:{x:s.a.x*unit,z:s.a.y*unit},b:{x:s.b.x*unit,z:s.b.y*unit}})),symbols:all.map(s=>{
  const out={id:s.id,type:s.type,x:(Number(s.x)+Number(s.w)/2)*unit,z:(Number(s.y)+Number(s.h)/2)*unit,width:positive(s.widthMm,Math.max(1,Number(s.w))*unit*1000)/1000,depth:positive(s.depthMm,Math.max(1,Number(s.h))*unit*1000)/1000,angle:-(Number(s.angle)||0)*Math.PI/180,ral:s.ral||'1007'};
  if(s.type==="door")out.height=positive(s.heightMm,1000)/1000;
  if(['uaks','uakz'].includes(s.type)&&s.rackId!=null){
@@ -103,7 +123,7 @@ export function environmentParts(data){
   for(const [start,end] of cuts.sort((a,b)=>a[0]-b[0])){if(start>cursor)wall(cursor,start);cursor=Math.max(cursor,end);}wall(cursor,length);
  }
  for(const s of symbols){
-  if(s.type==='column'){box('column',s.x,.5,s.z,s.width,1,s.depth,s.angle);continue;}
+  if(s.type==='column'){box('column',s.x,wallHeight/2,s.z,s.width,wallHeight,s.depth,s.angle);continue;}
   if(s.type!=='door')continue;
   const height=positive(s.height,1),leafHeight=Math.max(.05,height-.1),c=Math.cos(s.angle),sn=Math.sin(s.angle),post=.05,position=x=>[s.x+x*c,s.z-x*sn];
   for(const side of [-1,1]){const [x,z]=position(side*(s.width-post)/2);box('door',x,height/2,z,post,height,Math.max(.07,s.depth),s.angle);}
@@ -113,4 +133,21 @@ export function environmentParts(data){
   box('doorLeaf',hinge[0]+Math.cos(angle)*width/2,leafHeight/2,hinge[1]-Math.sin(angle)*width/2,width,leafHeight,.025,angle);
  }
  return out;
+}
+
+export function updateEnvironmentHeight(group,dummy,height){
+ for(const mesh of group.children){
+  if(!['wall','column'].includes(mesh.userData.environmentKind))continue;
+  mesh.userData.environmentParts.forEach((p,i)=>{
+   p.h=height;p.y=height/2;
+   dummy.position.set(p.x,p.y,p.z);
+   dummy.rotation.set(0,p.ry,0);
+   dummy.scale.set(p.w,p.h,p.d);
+   dummy.updateMatrix();
+   mesh.setMatrixAt(i,dummy.matrix);
+  });
+  mesh.instanceMatrix.needsUpdate=true;
+  mesh.computeBoundingSphere();
+  mesh.computeBoundingBox();
+ }
 }

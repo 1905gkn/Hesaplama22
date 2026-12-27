@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import {prepareCad} from '../client/layout-3d-cad.mjs';
 import assert from 'node:assert/strict';
-import {environmentSnapshot,environmentParts,rackVisualTop,gridOutsideWalls} from '../client/layout-3d-environment.mjs';
+import {environmentSnapshot,environmentParts,rackVisualTop,gridOutsideWalls,updateEnvironmentHeight} from '../client/layout-3d-environment.mjs';
+import {createFloorMarks} from '../client/layout-3d-floor-marks.mjs';
 import {layoutSnapshot} from '../client/layout-3d-data.mjs';
 import {rackParts} from '../client/layout-3d-geometry.mjs';
 import {fixtures} from './verify-layout-3d.mjs';
@@ -47,3 +48,45 @@ assert.equal(tallerDoor.symbols[0].height,2.4);
 const tallParts=environmentParts(tallerDoor);
 assert(tallParts.some(p=>p.kind==='door'&&p.h===2.4));
 assert(tallParts.some(p=>p.kind==='doorLeaf'&&Math.abs(p.h-2.3)<1e-9));
+
+const marks=[
+ {type:'mark-rect',x:50,y:200,w:200,h:100,angle:90,color:'#ff0000'},
+ {type:'mark-arrow',x:100,y:200,w:200,h:0,ax:1,ay:0,bx:0,by:0},
+ {type:'mark-arrow',x:200,y:100,w:0,h:200,ax:0,ay:1,bx:0,by:0},
+ ...['mark-circle','forklift','person'].map((type,i)=>({type,x:400+i*100,y:300,w:80,h:80}))
+];
+const marked=JSON.parse(JSON.stringify(environmentSnapshot(state,[...symbols,...marks])));
+assert.deepEqual(marked.symbols,JSON.parse(JSON.stringify(snap.symbols)));
+assert.equal(marked.floorMarks.length,5);
+assert.ok(!marked.floorMarks.some(m=>m.type==='forklift'));
+const pedestrian=createFloorMarks(marked.floorMarks.filter(m=>m.type==='person'));
+assert.equal(new Set(pedestrian.geometry.attributes.color.array).size,4);
+assert.ok(pedestrian.geometry.boundingBox.getSize(new THREE.Vector3()).x>=1.09);
+assert.equal(createFloorMarks([]),null);
+const painted=createFloorMarks(marked.floorMarks);
+assert.equal(painted.geometry.boundingBox.min.y,0);
+assert.equal(painted.geometry.boundingBox.max.y,0);
+assert.ok(painted.geometry.attributes.position.array.every(Number.isFinite));
+const rotated=createFloorMarks(marked.floorMarks.slice(0,1));
+assert.deepEqual(rotated.geometry.attributes.color.array.slice(0,3),new Float32Array([1,0,0]));
+assert.ok(rotated.geometry.boundingBox.getCenter(new THREE.Vector3()).distanceTo(new THREE.Vector3(1.5,0,2.5))<1e-5);
+assert.ok(rotated.geometry.boundingBox.getSize(new THREE.Vector3()).distanceTo(new THREE.Vector3(1.02,0,2.02))<1e-5);
+const group=new THREE.Group(),dummy=new THREE.Object3D();
+group.add(painted);
+const initial=environmentParts({...marked,wallHeight:3.5});
+for(const kind of ['column','wall','door','doorLeaf']){
+ const list=initial.filter(p=>p.kind===kind);
+ const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(),new THREE.MeshBasicMaterial(),list.length);
+ mesh.userData={environmentKind:kind,environmentParts:list};
+ if(kind==='column'||kind==='wall')assert.ok(list.length&&list.every(p=>p.h===3.5&&p.y===1.75));
+ group.add(mesh);
+}
+for(const h of [6,.1,1]){
+ updateEnvironmentHeight(group,dummy,h);
+ for(const mesh of group.children.slice(1,3)){
+  assert.ok(Math.abs(mesh.boundingBox.min.y)<1e-6&&Math.abs(mesh.boundingBox.max.y-h)<1e-6);
+  assert.ok(mesh.userData.environmentParts.every(p=>p.h===h&&p.y===h/2));
+ }
+ assert.deepEqual(initial.filter(p=>p.kind.startsWith('door')),environmentParts(marked).filter(p=>p.kind.startsWith('door')));
+}
+console.log('PASS wall and column heights, unchanged doors, flat plan marks and arrows');
