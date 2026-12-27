@@ -1,25 +1,5 @@
 import * as THREE from 'three';
 
-// Walking pedestrian, in a 100 x 100 sign. Cut the silhouette out of the
-// background so the two colours never overlap, even at shallow camera angles.
-function pedestrianSign(){
- const ring=(x,y,r,n)=>Array.from({length:n},(_,i)=>{
-  const a=i*2*Math.PI/n;
-  return new THREE.Vector2(x+r*Math.cos(a),y+r*Math.sin(a));
- });
- const disc=ring(50,50,50,48),head=ring(57,17,8,24);
- const body=[[44,27],[53,28],[57,31],[64,43],[77,49],[79,52],[77,56],[74,57],
-  [59,50],[54,43],[51,55],[64,66],[69,84],[68,87],[64,89],[60,87],[55,72],
-  [43,63],[39,74],[27,86],[23,86],[20,83],[20,79],[31,67],[36,50],[39,38],
-  [31,43],[28,54],[25,56],[21,55],[20,52],[24,37],[27,35]]
-  .map(([x,y])=>new THREE.Vector2(x,y));
- const points=[...disc,...head,...body];
- const faces=(outer,holes,vertices)=>THREE.ShapeUtils.triangulateShape(outer,holes)
-  .flatMap(face=>face.map(i=>vertices[i]));
- return [faces(disc,[head,body],points),faces(head,[],head).concat(faces(body,[],body))];
-}
-let pedestrian;
-
 // One flat, depth-tested draw for the entire plan. All coordinates are metres.
 export function createFloorMarks(marks){
  if(!marks?.length)return null;
@@ -62,15 +42,7 @@ export function createFloorMarks(marks){
     for(const da of [-.48,.48])line(t,r,t-m.head*Math.cos(dir+da),r-m.head*Math.sin(dir+da),stroke);
     break;
    }
-   case 'person':{
-    pedestrian??=pedestrianSign();
-    const scale=Math.max(1.1,Math.min(w,d))/100;
-    for(const [i,points] of pedestrian.entries()){
-     ink.set(i?'#ffffff':'#0755ad');
-     for(const p of points)vertex([w/2+(p.x-50)*scale,d/2+(p.y-50)*scale]);
-    }
-    break;
-   }
+
   }
  }
  if(!positions.length)return null;

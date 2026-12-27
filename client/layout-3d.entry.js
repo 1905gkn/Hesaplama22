@@ -36,6 +36,7 @@ import {layoutSnapshot} from './layout-3d-data.mjs';
 import {customerOverviewParts} from './customer-prepared-overview.mjs';
 import {rackParts} from './layout-3d-geometry.mjs';
 import {loadLayoutCad,cadPlacements,driveVisualLevel609,deepBeamScale} from './layout-3d-cad.mjs';
+import {createPeople} from './layout-3d-people.mjs';
 import {createFloorMarks} from './layout-3d-floor-marks.mjs';
 import {environmentSnapshot,environmentParts,updateEnvironmentHeight,rackVisualTop,gridOutsideWalls} from './layout-3d-environment.mjs';
 import {readRackClearances,visiblePlanClearances,layoutClearances} from './layout-3d-clearances.mjs';
@@ -116,6 +117,13 @@ async function makeViewer(host,data,templates,accessoryGeometries=new Map(),opti
  const nameLayer=createStatic3DLabels(data.racks.map(r=>({text:r.name,detail:r.detailLabel||'',color:CSS.supports('color',r.typeColor)?r.typeColor:'#247fba',fontSize:13,position:[r.x,rackVisualTop(r)+.5,r.z]})),{maxTextureSize:renderer.capabilities.maxTextureSize,anchorY:.5});scene.add(nameLayer.group);renderer.domElement.dataset.nameLabels=String(data.racks.length);renderer.domElement.dataset.nameAtlases=String(nameLayer.atlasPages);
  const bounds=new THREE.Box3();for(const r of data.racks){const radius=Math.hypot(r.width,r.depth)/2;bounds.expandByPoint(new THREE.Vector3(r.x-radius,0,r.z-radius));bounds.expandByPoint(new THREE.Vector3(r.x+radius,rackVisualTop(r)+.6,r.z+radius));}for(const p of surroundingParts){const ex=(Math.abs(p.w*Math.cos(p.ry))+Math.abs(p.d*Math.sin(p.ry)))/2,ez=(Math.abs(p.w*Math.sin(p.ry))+Math.abs(p.d*Math.cos(p.ry)))/2;bounds.expandByPoint(new THREE.Vector3(p.x-ex,0,p.z-ez));bounds.expandByPoint(new THREE.Vector3(p.x+ex,p.h,p.z+ez));}for(const p of data.points)bounds.expandByPoint(new THREE.Vector3(p.x,0,p.z));
  for(const p of data.symbols||[]){const t=templates.protections?.[p.type];if(!t)continue;const radius=Math.hypot(p.type==='barrier'?p.width:t.width,p.type==='barrier'?p.depth:t.depth)/2;bounds.expandByPoint(new THREE.Vector3(p.x-radius,0,p.z-radius));bounds.expandByPoint(new THREE.Vector3(p.x+radius,t.height,p.z+radius));}
+ const people=createPeople(data.floorMarks);
+ if(people){
+  surroundings.add(people);
+  geometries.push(people.geometry);
+  materials.push(people.material);
+  bounds.union(people.boundingBox);
+ }
  const floorMarks=createFloorMarks(data.floorMarks);
  if(floorMarks){
   surroundings.add(floorMarks);

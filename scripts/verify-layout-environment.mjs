@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {prepareCad} from '../client/layout-3d-cad.mjs';
 import assert from 'node:assert/strict';
 import {environmentSnapshot,environmentParts,rackVisualTop,gridOutsideWalls,updateEnvironmentHeight} from '../client/layout-3d-environment.mjs';
+import {createPeople} from '../client/layout-3d-people.mjs';
 import {createFloorMarks} from '../client/layout-3d-floor-marks.mjs';
 import {layoutSnapshot} from '../client/layout-3d-data.mjs';
 import {rackParts} from '../client/layout-3d-geometry.mjs';
@@ -59,9 +60,21 @@ const marked=JSON.parse(JSON.stringify(environmentSnapshot(state,[...symbols,...
 assert.deepEqual(marked.symbols,JSON.parse(JSON.stringify(snap.symbols)));
 assert.equal(marked.floorMarks.length,5);
 assert.ok(!marked.floorMarks.some(m=>m.type==='forklift'));
-const pedestrian=createFloorMarks(marked.floorMarks.filter(m=>m.type==='person'));
-assert.equal(new Set(pedestrian.geometry.attributes.color.array).size,4);
-assert.ok(pedestrian.geometry.boundingBox.getSize(new THREE.Vector3()).x>=1.09);
+const people=marked.floorMarks.filter(m=>m.type==='person');
+assert.equal(createFloorMarks(people),null);
+assert.equal(createPeople([]),null);
+const pedestrian=createPeople([...marked.floorMarks,{...people[0],x:9,angle:Math.PI/2}]);
+assert.equal(pedestrian.isInstancedMesh,true);
+assert.equal(pedestrian.count,2);
+assert.equal(pedestrian.boundingBox.min.y,0);
+assert.ok(Math.abs(pedestrian.boundingBox.max.y-1.8)<1e-6);
+const personMatrix=new THREE.Matrix4();
+pedestrian.getMatrixAt(0,personMatrix);
+assert.ok(Math.abs(personMatrix.elements[12]-6.4)<1e-5);
+assert.ok(Math.abs(personMatrix.elements[14]-3.4)<1e-5);
+pedestrian.getMatrixAt(1,personMatrix);
+assert.ok(new THREE.Vector3(0,0,1).transformDirection(personMatrix).x>.999);
+assert.ok(pedestrian.geometry.attributes.normal.array.every(Number.isFinite));
 assert.equal(createFloorMarks([]),null);
 const painted=createFloorMarks(marked.floorMarks);
 assert.equal(painted.geometry.boundingBox.min.y,0);
@@ -81,8 +94,10 @@ for(const kind of ['column','wall','door','doorLeaf']){
  if(kind==='column'||kind==='wall')assert.ok(list.length&&list.every(p=>p.h===3.5&&p.y===1.75));
  group.add(mesh);
 }
+group.add(pedestrian);
 for(const h of [6,.1,1]){
  updateEnvironmentHeight(group,dummy,h);
+ assert.ok(Math.abs(pedestrian.boundingBox.max.y-1.8)<1e-6);
  for(const mesh of group.children.slice(1,3)){
   assert.ok(Math.abs(mesh.boundingBox.min.y)<1e-6&&Math.abs(mesh.boundingBox.max.y-h)<1e-6);
   assert.ok(mesh.userData.environmentParts.every(p=>p.h===h&&p.y===h/2));
