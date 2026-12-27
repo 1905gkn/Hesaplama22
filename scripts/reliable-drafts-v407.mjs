@@ -84,13 +84,15 @@ function largeProjectRuntimeV416(){
  function metadata(raw,kind,catalogId){const root={};let payload;for(const span of members(raw,raw.search(/\S/))){if(span.key==='payload')payload=span;else if(['projectName','module','revision'].includes(span.key))root[span.key]=smallValue(raw,span);}if(kind==='catalog')return {catalogId,revision:root.revision};if(!payload)throw Error('Proje verisi eksik.');const summary={};for(const span of members(raw,payload.start)){if(span.key==='layout')summary.layout={};else if(span.key==='projectIdentity'){const identity={};for(const item of members(raw,span.start))if(['uuid','createdAt','displayNumber','creationNameV253','independent','schemaVersion'].includes(item.key))identity[item.key]=smallValue(raw,item);summary.projectIdentity=identity;}else if(['version','crm','module','rafexCommonDrawing','p','productSnapshotV372'].includes(span.key))summary[span.key]=smallValue(raw,span);}return {projectName:root.projectName,module:root.module||'drive-in',payload:summary};}
  function cached(key,value){try{const k='rafex-project-transfer-v416-'+key;if(value===null)localStorage.removeItem(k);else if(value)localStorage.setItem(k,JSON.stringify(value));else return JSON.parse(localStorage.getItem(k)||'null');}catch{return null;}}
  window.rafexPrepareWireV244=async function(url,opt){
-  const method=String(opt.method||'GET').toUpperCase(),path=String(url).split('?')[0],catalog=path.match(/^\/api\/drawing-projects\/(\d+)\/types$/),kind=path==='/api/projects'&&method==='POST'?'history':catalog&&method==='PUT'?'catalog':null;
+  const method=String(opt.method||'GET').toUpperCase(),path=String(url).split('?')[0],catalog=path.match(/^\/api\/drawing-projects\/(\d+)\/types$/);
+  const history=(path==='/api/projects'&&method==='POST')||(/^\/api\/projects\/\d+$/.test(path)&&method==='PUT');
+  const kind=history?'history':catalog&&method==='PUT'?'catalog':null;
   if(!kind||typeof opt.body!=='string')return basePrepare(url,opt);
   const blob=new Blob([opt.body],{type:'application/json'});if(blob.size<1000000)return basePrepare(url,opt);if(blob.size>MAX)throw Error('Proje en fazla 256 MB olabilir. Yerel taslağınız korunuyor.');
   try{
    const meta=metadata(opt.body,kind,catalog?Number(catalog[1]):null),count=Math.ceil(blob.size/PART),hashes=[];progress('Büyük proje hazırlanıyor… 0 / '+count,0,count);
    for(let i=0;i<count;i++){hashes.push(await digest(await blob.slice(i*PART,(i+1)*PART).arrayBuffer()));progress('Büyük proje hazırlanıyor… '+(i+1)+' / '+count,i+1,count);await pause();}
-   const key=await digest(new TextEncoder().encode(kind+'|'+JSON.stringify(meta)+'|'+blob.size+'|'+hashes.join('|')));let transfer=cached(key),state=null;
+   const key=await digest(new TextEncoder().encode(method+'|'+url+'|'+kind+'|'+JSON.stringify(meta)+'|'+blob.size+'|'+hashes.join('|')));let transfer=cached(key),state=null;
    if(transfer){try{state=await transferRequest('/api/project-transfers/'+transfer.id);if(state.parts.some(p=>hashes[p.part_no]!==p.sha256)||state.byteLength!==blob.size){state=null;transfer=null;}}catch{transfer=null;}}
    if(!transfer){transfer=await transferRequest('/api/project-transfers',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({kind,byteLength:blob.size,metadata:meta})});cached(key,{id:transfer.id});state={nextPart:0,partCount:count};}
    active.set(opt.body,{id:transfer.id,key});

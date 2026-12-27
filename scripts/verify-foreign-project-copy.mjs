@@ -15,10 +15,35 @@ for(const scenario of ['foreign','super-foreign','own','new','failed','retry','c
   ctx.window.rafexProjectSavedV156=(_,d)=>{ctx.window.rafexProjectIdentityV133=d.payload.projectIdentity;};
   vm.createContext(ctx);vm.runInContext(`(${installForeignProjectCopy.toString()})();`+saveCode,ctx);
   const original={created_by:scenario==='own'?7:8,payload:{projectIdentity:{uuid:'source-uuid',independent:true,drawingCatalogId:99}}};
+  ui.m2ProjectReviseButton={};
+  ctx.document.getElementById=id=>ui[id];
+  Object.assign(original,{id:12,serial_no:176,history_revision:0});
+  original.payload.projectIdentity.historySerialNo=176;
   ctx.m2ApplyProjectRecord(original);
+  assert.equal(ui.m2ProjectReviseButton.disabled,scenario!=='own');
+  if(scenario==='own'){
+    const send=ctx.req, writes=[];
+    ctx.req=async(url,opt)=>{
+      writes.push([url,opt.method]);
+      return {ok:true,id:12,serialNo:176,historyRevision:writes.length};
+    };
+    await Promise.all([ctx.m2SaveProject('revise'),ctx.m2SaveProject('revise')]);
+    await ctx.m2SaveProject('revise');
+    assert.deepEqual(writes,[['/api/projects/12?serial=176&revision=0','PUT'],['/api/projects/12?serial=176&revision=1','PUT']]);
+    assert.equal(catalogWrites,0);
+    ctx.req=async()=>{throw Error('old version');};
+    await ctx.m2SaveProject('revise');
+    assert.match(ui.m2ProjectSaveMsg.textContent,/old version/);
+    assert.equal(ui.m2ProjectReviseButton.disabled,false);
+    ctx.req=send;
+  }else{
+    await ctx.m2SaveProject('revise');
+    assert.equal(calls.length,0);
+  }
   if(scenario==='new')ctx.window.rafexProjectIdentityV133={uuid:'fresh-uuid'};
   if(scenario==='cancelled-open')ctx.m2ApplyProjectRecord({cancel:true});
   await ctx.m2SaveProject();
+  assert.equal(ui.m2ProjectReviseButton.disabled,true);
   const foreign=!['own','new'].includes(scenario);
   assert.equal(calls[0].payload.projectIdentity.uuid,foreign?'new-uuid':scenario==='own'?'source-uuid':'fresh-uuid',scenario);
   assert.equal(catalogWrites,foreign?0:1,'Foreign save never writes source catalog');

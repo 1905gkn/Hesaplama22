@@ -108,7 +108,13 @@ try{
   console.log('PASS: rejected untrusted browser origins and verified the session before accepting bounded gzip writes.');
   const products=await proxy.fetch(new Request('https://example.test/api/projects/by-number/1234/products',{headers:{cookie:'rafex_session=test-only'}}));
   assert.equal(products.status,200);assert.equal(received.at(-1).url,'/api/projects/by-number/1234/products');assert.equal(received.at(-1).method,'GET');assert.equal(received.at(-1).headers.cookie,'rafex_session=test-only');
+  const revisionPath='/api/projects/42?serial=176&revision=3';
+  const revision=await proxy.fetch(new Request('https://example.test'+revisionPath,{method:'PUT',body:JSON.stringify({projectName:'Test',payload:{layout:{},rackTypes:[]}}),headers:{'content-type':'application/json'}}));
+  assert.equal(revision.status,200);
+  assert.equal(received.at(-1).url,revisionPath);
+  assert.equal(received.at(-1).method,'PUT');
   for(const [path,method,body]of [
+    [revisionPath,'PUT',{payload:{rackTypes:[{id:1,system:'b2b'},{id:1,system:'b2b'}]}}],
     ['/api/drawing-projects/48/types','PUT',{revision:0,rackTypes:[{id:1,system:'b2b'},{id:1,system:'b2b'}]}],
     ['/api/projects','POST',{payload:{rackTypes:[{id:1,system:'b2b'},{id:'1',system:'b2b'}]}}],
     ['/api/drawing-projects/48/types','PUT',{rackTypes:[]}]

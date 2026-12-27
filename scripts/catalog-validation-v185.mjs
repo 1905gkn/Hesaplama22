@@ -2,7 +2,7 @@
 // ambiguous catalog to the persistent store. No mutation or automatic repair.
 export function validateCatalogWrite(path,method,body){
  const catalog=/^\/api\/drawing-projects\/\d+\/types$/.test(path)&&method==='PUT';
- const history=path==='/api/projects'&&method==='POST';
+ const history=(path==='/api/projects'&&method==='POST')||(/^\/api\/projects\/\d+$/.test(path)&&method==='PUT');
  if(!catalog&&!history)return null;
  if(catalog&&(!Number.isSafeInteger(body?.revision)||body.revision<0))return 'Katalog sürümü geçersiz; kayıt değiştirilmedi.';
  const types=catalog?body?.rackTypes:body?.payload?.rackTypes;

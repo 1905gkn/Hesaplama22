@@ -176,7 +176,7 @@ const application = {
     if(path==='/api/crm-work-state')return Response.json({error:'Yetkisiz.'},{status:403});
     if(path==='/api/crm-work')return crmWork(request,{proxyApi});
     if(path==='/api/layout-agent') return layoutAgent(request,{proxyApi});
-    if((request.method==='PUT'&&/^\/api\/drawing-projects\/\d+\/types$/.test(path))||(request.method==='POST'&&path==='/api/projects')){
+    if((request.method==='PUT'&&(/^\/api\/drawing-projects\/\d+\/types$/.test(path)||/^\/api\/projects\/\d+$/.test(path)))||(request.method==='POST'&&path==='/api/projects')){
       let body;try{body=await request.clone().json()}catch{return Response.json({error:'Kayıt verisi okunamadı; kayıt değiştirilmedi.'},{status:400});}
       const error=validateCatalogWrite(path,request.method,body);
       if(error)return Response.json({error},{status:400});
