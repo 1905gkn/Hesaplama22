@@ -151,10 +151,7 @@ export function limitLayoutClickWork(html){
               overlay.innerHTML=m2WallDistanceGuides(rack,{left:true,right:true,top:true,bottom:true,gap:true})+m2RackDistanceGuide(rack)+m2ColumnDistanceGuide(rack);
               window.rafexDimensionLayoutV499?.(overlay);
             }`, `            const overlay=m2PerfEnsureDragOverlay(layer,id);
-            overlay.innerHTML=rack?m2WallDistanceGuides(rack,{left:true,right:true,top:true,bottom:true,gap:true})+m2RackDistanceGuide(rack)+m2ColumnDistanceGuide(rack):m2PinnedLayoutRacks().map(pinned=>{
-              const pins=m2PinnedForRack(pinned.id);
-              return m2WallDistanceGuides(pinned,pins)+(pins.gap?m2RackDistanceGuide(pinned)+m2ColumnDistanceGuide(pinned):'');
-            }).join('');
+            overlay.innerHTML=m2VisibleDistanceGuides(rack);
             window.rafexDimensionLayoutV499?.(overlay);`);
   replace('distanceBounds:new Map(),distanceGrid:new Map()};','distanceBounds:new Map(),distanceGrid:new Map(),gapBasis:null};');
   replace('m2EditingIndex.racks=racks;','m2EditingIndex.racks=racks;m2EditingIndex.gapBasis=m2LayoutState.rackGapBasis;');
@@ -840,11 +837,14 @@ export function retainLayoutEdits(html) {
         if(m2EditingIndexReady(racks)&&entry&&racks[entry.order]===entry.rack)return entry.rack;
         return racks.find(rack=>rack.id===id);
       }
+      ${m2VisibleDistanceGuides.toString()}
       function m2PinnedLayoutRacks(){
+        const ids=Object.keys(m2PinnedDimensionsByRack||{});
+        if(!ids.length)return [];
         const racks=m2LayoutState.racks,records=m2EditingIndex.records;
         if(m2EditingIndex.racks!==racks||records.size!==racks.length)
           return racks.filter(rack=>Object.hasOwn(m2PinnedDimensionsByRack||{},String(rack.id)));
-        return Object.keys(m2PinnedDimensionsByRack||{}).map(id=>records.get(Number(id))??records.get(id))
+        return ids.map(id=>records.get(Number(id))??records.get(id))
           .filter(Boolean).sort((a,b)=>a.order-b.order).map(entry=>entry.rack);
       }
       function m2IndexedGapCandidates(bounds,racks){`);
@@ -854,10 +854,14 @@ export function retainLayoutEdits(html) {
     'm2IndexedRacksForIds(m2MultiSelect.rackIds):null,boxes=');
   replace('m2LayoutState.racks.filter(r=>m2MultiSelect.rackIds.has(r.id)):m2JoinedRackMembers(rack),boxes=',
     'm2IndexedRacksForIds(m2MultiSelect.rackIds):m2JoinedRackMembers(rack),boxes=');
-  replace('overlay.innerHTML=m2LayoutState.racks.map(rack=>{const p=m2PinnedForRack(rack.id);',
-    'overlay.innerHTML=m2PinnedLayoutRacks().map(rack=>{const p=m2PinnedForRack(rack.id);');
-  replace('m2LayoutState.racks.forEach((rack)=>{if(selectedRack||rack.id===selectedRack?.id)return;const pinned=m2PinnedForRack(rack.id);',
-    'if(!selectedRack)m2PinnedLayoutRacks().forEach((rack)=>{const pinned=m2PinnedForRack(rack.id);');
+  replace('overlay.innerHTML=m2LayoutState.racks.map(rack=>{const p=m2PinnedForRack(rack.id);return Object.values(p).some(Boolean)?m2WallDistanceGuides(rack,p)+(p.gap?m2RackDistanceGuide(rack)+m2ColumnDistanceGuide(rack):""):""}).join("");',
+    'overlay.innerHTML=m2VisibleDistanceGuides(null);');
+  replace(`if(selectedRack)html+=m2WallDistanceGuides(selectedRack,{left:true,right:true,top:true,bottom:true,gap:true})+m2RackDistanceGuide(selectedRack)+m2ColumnDistanceGuide(selectedRack);
+        m2LayoutState.racks.forEach((rack)=>{if(selectedRack||rack.id===selectedRack?.id)return;const pinned=m2PinnedForRack(rack.id);if(!Object.values(pinned).some(Boolean))return;html+=m2WallDistanceGuides(rack,pinned)+(pinned.gap?m2RackDistanceGuide(rack)+m2ColumnDistanceGuide(rack):"");});`,
+    'html+=m2VisibleDistanceGuides(selectedRack);');
+  replace('if (m2LayoutState.pinnedRackId === m2LayoutState.selected) { m2LayoutState.pinnedRackId = null; m2ClearPinnedDimensions(); }',
+    `delete m2PinnedDimensionsByRack[String(m2LayoutState.selected)];
+        if (m2LayoutState.pinnedRackId === m2LayoutState.selected) { m2LayoutState.pinnedRackId = null; m2PinnedDimensions=m2EmptyPinnedDimensions(); }`);
   replace('var active=activeId==null?null:racks.find(function(rack){return Number(rack.id)===Number(activeId);});',
     'var active=activeId==null?null:m2IndexedRackById(activeId);');
   replace("a=racks.find(function(r){return Number(r.id)===ids[0];}),b=racks.find(function(r){return Number(r.id)===ids[1];}),pair=pairCandidate(a,b);",
@@ -998,6 +1002,19 @@ export function retainLayoutEdits(html) {
           m2ClearMultiSelection();m2ClearAllSelections(snapshot.label+" geri alındı.");m2UpdateUndoButton();return;
         }
         if(snapshot.fastDrag){`);
+  return html;
+}
+
+// Injected into the editor. The active rack already includes its own pinned guides.
+export function m2VisibleDistanceGuides(active){
+  let html=active?m2WallDistanceGuides(active)+m2RackDistanceGuide(active)+m2ColumnDistanceGuide(active):'';
+  for(const rack of m2PinnedLayoutRacks()){
+    if(active && String(active.id)===String(rack.id))continue;
+    const pins=m2PinnedForRack(rack.id);
+    if(!Object.values(pins).some(Boolean))continue;
+    html+=m2WallDistanceGuides(rack,pins);
+    if(pins.gap)html+=m2RackDistanceGuide(rack)+m2ColumnDistanceGuide(rack);
+  }
   return html;
 }
 
