@@ -837,7 +837,6 @@ export function retainLayoutEdits(html) {
         if(m2EditingIndexReady(racks)&&entry&&racks[entry.order]===entry.rack)return entry.rack;
         return racks.find(rack=>rack.id===id);
       }
-      ${m2VisibleDistanceGuides.toString()}
       function m2PinnedLayoutRacks(){
         const ids=Object.keys(m2PinnedDimensionsByRack||{});
         if(!ids.length)return [];
@@ -849,7 +848,7 @@ export function retainLayoutEdits(html) {
       }
       function m2IndexedGapCandidates(bounds,racks){`);
   replace('function m2SelectedRack() { return m2LayoutState.racks.find((item) => item.id === m2LayoutState.selected); }',
-    'function m2SelectedRack() {const id=m2LayoutState.selected;return id==null?undefined:m2IndexedRackByExactId(id);}');
+    m2VisibleDistanceGuides.toString()+'\n      function m2SelectedRack() {const id=m2LayoutState.selected;return id==null?undefined:m2IndexedRackByExactId(id);}');
   replace('m2LayoutState.racks.filter((member)=>m2MultiSelect.rackIds.has(member.id)):null,boxes=',
     'm2IndexedRacksForIds(m2MultiSelect.rackIds):null,boxes=');
   replace('m2LayoutState.racks.filter(r=>m2MultiSelect.rackIds.has(r.id)):m2JoinedRackMembers(rack),boxes=',
