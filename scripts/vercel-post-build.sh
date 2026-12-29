@@ -538,6 +538,8 @@ node scripts/other-project-menu.mjs
 node scripts/foreign-project-copy.mjs
 node scripts/verify-foreign-project-copy.mjs dist/index.html
 node scripts/verify-audit-consistency.mjs dist/index.html
+node scripts/rack-angle.mjs
+node scripts/verify-rack-angle.mjs
 node scripts/split-login-entry.mjs
 node scripts/verify-browser-input.mjs
 node scripts/verify-output-consistency.mjs
